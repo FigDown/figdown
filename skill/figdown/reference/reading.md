@@ -77,7 +77,7 @@ Three cases where a single number is a **misreading**:
    the drawn rows: the drawing shows at most TWO occurrences — the first
    element and the last — whatever the count.
 
-**`table`.** The logical grid is the pipe rows plus the `^^` / `||` merges.
+**`table`.** The logical grid is the pipe rows plus the `^^` / `<<` merges (`||` before `figdown 0.6`).
 Widths, colours and alignment never change it.
 
 **`timing`.** Cycle *t* is the *t*-th character of the lane. `.` continues
@@ -87,7 +87,7 @@ the previous value, and cycles stay contiguous across a gap.
 the machine is *in* — and edges are **transitions** on an event. This is the
 one reading you may not derive from the drawing: a cyclic figure with a
 self-loop is just as likely to be a polling `flowchart`, and the word "state
-machine" in a `title` decides nothing. Only line 1 decides. What you may and
+machine" in a `title` decides nothing. Only the header line decides (the first line that is not blank or a comment). What you may and
 may not conclude is in `experimental/statechart.md`; the short version is that
 there is no current state, no initial state and no final state in the
 language, so reading any of the three out of a figure is invention.

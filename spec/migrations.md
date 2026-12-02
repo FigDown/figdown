@@ -141,6 +141,12 @@ EXPERIMENTAL and say so in their own documents; a real document that used
 one nevertheless stops parsing. The full account, and the only list an
 author can act on, is the `0.2 → 0.3` entry below.
 
+**Superseded at 0.5 (owner decision 2026-11-13).** The withdrawals
+now read the declared version: under `figdown 0.2` or earlier every one of
+them is accepted again, and "stops parsing" holds only for a document that
+declares `figdown 0.3` or later (core §13.7.2b). The paragraph above is what
+`v0.3.0` through `v0.5.4` did.
+
 **The reading contract.** [`read/0.3/`](../read/0.3/reading.md) is the
 reading contract for `figdown 0.3` and is the **live** one from this release
 on: `read/0.2/` is frozen at the bytes `v0.2.0` shipped and is never edited
@@ -484,6 +490,85 @@ their header**, and none is version-gated.
 Everything else moves no accepted document. Each engine and editor change is
 entered in full, with its measurements, in the development entries below. This paragraph is the summary that ships.
 
+## 0.6  (2026-12-02, releasing as `v0.6.0`)
+
+The sixth released language version, and the project's **fifth `Y`**. It adds
+**four spellings**, every one gated at `figdown 0.6`: `<<` for a table cell
+that merges into the cell on its left, `mark=highlight` for a table row mark,
+`class=` on a timing `signal`, and `description=` on the block, topology,
+flowchart and statechart node directives. It removes nothing from the language
+a document that declares `figdown 0.1`–`0.5` can write: every document legal
+at `v0.5.4` still parses, to the same model, under this release. Two spellings
+that `0.5` accepted change meaning only for a document that **raises its header
+to `figdown 0.6`**: an empty table segment (`||`) and the bare word
+`highlight` become line errors there, each with the one-step fix named in the
+message, and `node tools/migrate-figdown.js --write --to-0.6` rewrites a file
+to the new spellings. Nothing makes a document raise its header.
+
+**Four changes act on documents that do not move their header**, and none is
+version-gated. They are the sentences to read first.
+
+1. **A spelling withdrawn at `0.3` parses again under a `figdown 0.2` or older
+   header**. The version gate engaged on adding and renaming a
+   spelling and not on withdrawing one, so the header did not determine the
+   language. This refuses less: a document that declared `figdown 0.3` or
+   later behaves as before.
+2. **A table column with an explicit width wraps its text to that width, and a
+   node with an explicit width wraps its label**. A
+   cell or label that used to run out of its box now breaks at the spaces
+   inside it. Two shipped figures changed their drawing:
+   `figures/census-summary` (one more line, 296 → 309 px high) and
+   `examples/reference/experimental/flowchart` (two labels at 13 px, the canvas
+   946 → 962 px high). To keep a cell on one line, give its column `auto`; to
+   keep a label on one line, lengthen or drop the `width=`.
+3. **A `block` of five or more nodes with no edge, group, rank, pin, external
+   or bundle is dealt into a grid**. It used to draw every node
+   in one lane. Two tracked sources change their drawing, both to a squarer
+   figure; add a `rank` line to keep a list in one lane.
+4. **Two overlapping node boxes now print a warning**. The
+   figure is drawn exactly as before; the build prints `warning: Line N: …` and
+   the library returns a `warnings` list beside `errors`.
+
+Everything else refuses less or moves nothing: in `sequence` a `state` is
+compared only with the previous `state` of the same container, so a real
+transition back out of a fragment is no longer refused as a restatement; a diagnostic about an unresolved name may end ` — did you mean
+"x"?` (advisory text outside the conformance contract); three
+diagnostics name the fix they used to hide, a chain of about 6,000 nodes draws
+instead of overflowing the stack, and detour routing on a figure with one hub
+and N leaves is several times faster with the same bytes; one fault reports one error.
+
+**The reading contract.** [`read/0.6/`](../read/0.6/reading.md) is the reading
+contract for `figdown 0.6` and is the **live** one from this release on:
+`read/0.5/` is frozen at the bytes `v0.5.4` shipped and is never edited again,
+on the same terms as `read/0.1/`–`read/0.4/`.
+
+**The editor.** The GUI editor ships with this release as a layout tool: every
+layout expectation a currently supported `.fd` can state (position and size,
+group membership and origin, rank, flow, pins and unpinning, table merges,
+tiers, rows and columns, sequence fragments and ordering, timing signals and
+gaps, annotations, bundles, regions and charts) can be set from the page, and
+each control writes ordinary source text through one transaction that
+re-parses the result and refuses an invalid one. [`EDITOR-LAYOUT.md`](../EDITOR-LAYOUT.md)
+is the how-to, and `gate:editor-sweep` applies the controls to every example,
+figure and conformance source. The header's version and genre and the `---`
+section boundaries stay typed in the source by decision: they are not layout.
+The editor changes no engine byte.
+
+**The archive (§13.5).**
+
+| | |
+|---|---|
+| **tag** | `v0.6.0` — created by the release act |
+| **runnable page** | `archive/0.6/figdown.html` — the published engine stamped `0.6.0` |
+
+`node tools/archive-check.js --write 0.6` appends the `0.6` rows to
+[`archive/MANIFEST.tsv`](../archive/MANIFEST.tsv), after which `gate:archive`
+holds them byte-frozen. An engine that stops at `0.5` rejects a `figdown 0.6`
+document by name (`unsupported version "0.6"`), which is core §13.0.1's `Y` < `y`
+branch working as specified. Each change above is entered in full, with its
+measurements, in the development entries below. This paragraph is the summary
+that ships.
+
 ## Entry format
 
 ```
@@ -615,6 +700,14 @@ Change:  **SOMETHING IS FORCED THIS TIME, AND IT IS NOT THE HEADER.** A
          That is the sentence to act on first. Everything else in this
          release is a capability rather than an obligation, and `note=`
          is the only reason a header ever has to move.
+
+         **Superseded at 0.5 (owner decision 2026-11-13).** The
+         withdrawals below DO read the declared version now: a `figdown 0.2`
+         document that writes one of them parses and draws as it did under
+         `v0.2`, and "staying at `figdown 0.2` does not escape them" is no
+         longer true (core §13.7.2b). The list is still the list of what a
+         document must give up to declare `figdown 0.3`. Everything below
+         describes `v0.3.0` through `v0.5.4`.
 
          **1. THE WITHDRAWALS — what a `figdown 0.2` document may have
          written that a `figdown 0.3` document may not.** Subject
@@ -1206,3 +1299,57 @@ Ruling:  `CONNECTOR-IDENTITY-KEY` (the `id=` key, the gate, and the restated dis
          a migration item); core §13.0 (a new key is a `Y`), §13.0.4 (`N`
          never resets), §13.5 (the archive promise), §13.7, §13.7.2,
          §13.7.2a and §13.7.5.
+
+## 0.5 → 0.6  (2026-12-02, what a document must change to declare `figdown 0.6`)
+Change:  **NOTHING IS FORCED BY THE HEADER, AND FOUR CHANGES ACT WITHOUT IT.** A
+         `figdown 0.5` document does not have to move: every document legal at
+         `v0.5.4` parses to the same model under this release. `figdown 0.6`
+         buys four spellings and takes two away (items 1–4 below are
+         the ones that need a header of `figdown 0.6`; items 5–8 do not read the
+         header, so staying at `figdown 0.5` does not escape them).
+
+         **1. `<<` — a table cell that merges into the cell on its left**. Under `figdown 0.6` a pipe-row cell whose whole content
+         is `<<` is the left merge, an empty segment (`||`) is a line error
+         naming the fix, and a cell that is literally `<<` is written `\<<`.
+         Under `figdown 0.5` or earlier `||` merges and `<<` is text, as
+         before.
+         **2. `mark=highlight` — a table row mark**. Under
+         `figdown 0.6` a row is highlighted by `cell <row> mark=highlight` and
+         the bare word `highlight` is a line error naming the fix.
+         **3. `class=` on a timing `signal`**. The class's
+         `stroke=` paints the wave and its `fill=` the data boxes; under an
+         earlier header the line stays an error that names `0.6`.
+         **4. `description=` on `node`, `state`, `process`, `decision` and
+         `terminator`**. Drawn as an SVG `<title>`; quoted;
+         under an earlier header an error that names `0.6`.
+         **5. Withdrawn spellings are accepted again under `figdown 0.2` or an
+         older header**; a document at `0.3` or later behaves as
+         before.
+         **6. An explicit table column width, or an explicit node width, wraps
+         the text**: `figures/census-summary` and
+         `examples/reference/experimental/flowchart` are the two shipped
+         figures whose drawing moved.
+         **7. A `block` of five or more nodes with nothing to place them is
+         drawn as a grid**.
+         **8. A `sequence` `state` is compared only inside its own container**: a document that was refused as a restatement may now be
+         accepted; none that was accepted is refused.
+
+         Also new, advisory, and not part of the conformance contract: an
+         overlap warning, `— did you mean "x"?` after an
+         unresolved name, and `build-svg.js --version`.
+
+Rewrite: Nothing is forced. To move a table section to the new spellings:
+         `node tools/migrate-figdown.js --write --to-0.6 <file|dir>`, or by
+         hand: raise the header to `figdown 0.6`, replace each empty segment in
+         a pipe row with ` << `, write a cell that was exactly `<<` as `\<<`,
+         and write each `cell <row> highlight` as `cell <row> mark=highlight`.
+
+Example: `figdown 0.5 table` … `| Route || Forwarding || |` and `cell 2 highlight`
+         → `figdown 0.6 table` … `| Route | << | Forwarding | << |` and
+         `cell 2 mark=highlight`.
+
+Ruling:  core §13.0 (a new spelling is a `Y`), §13.7.2a, §13.7.2b, §13.7.6; the
+         development entries 0.5 … 0.6 below carry each
+         ruling and its corpus measurement.
+
+---

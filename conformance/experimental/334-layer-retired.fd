@@ -1,4 +1,4 @@
-figdown 0.1 block
+figdown 0.3 block
 # `PLANE-KEYWORD-SPELLING`: `layer`/`layer=` became `plane`/`plane=`.
 # `LANE-ALPHABET-KEY-RESERVATION`: the stacking key `z=` became `z-index=`.
 # `PAINT-ORDER-CONSTRUCT`: `plane`, `plane=` and `z-index=` are WITHDRAWN from the

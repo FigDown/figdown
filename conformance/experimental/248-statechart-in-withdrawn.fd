@@ -20,7 +20,7 @@
 # state a transition names would add an `unknown endpoint` cascade whose
 # subject is error RECOVERY (conformance/README.md, exception 2), not this
 # withdrawal.
-figdown 0.2 statechart
+figdown 0.3 statechart
 state idle "IDLE"
 state open "OPEN"
 transition idle -> open

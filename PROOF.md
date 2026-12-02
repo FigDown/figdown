@@ -31,7 +31,7 @@ npm test          # every gate, in order, with a pass/fail line each
 npm run gates:list # the enumeration alone, without running anything
 ```
 
-There are **38 gates**. Each note below is the tool's own
+There are **41 gates**. Each note below is the tool's own
 one-line description of itself, read out of its header comment, so a note cannot
 drift from the tool it describes; 10 are stated here instead, where the
 header's first line does not stand alone:
@@ -42,6 +42,7 @@ header's first line does not stand alone:
 | `gate:conformance-experimental` | `node conformance/run.js --experimental` | the same runner over `conformance/experimental/`, whose subject sits outside the v0.1 surface |
 | `gate:comment` | `node tools/comment-check.js --strict` | the gate over `.fd` PROSE, which the engine never reads |
 | `gate:editor` | `node tools/editor-check.js --strict` | the round-trip gate for everything the editor WRITES |
+| `gate:editor-sweep` | `node tools/editor-sweep.js` | every layout control of the editor, applied to every shipped figure and every conformance case, without a browser |
 | `gate:fence` | `node tools/fence-check.js --strict` | engine-verify every figdown fence AND every FigDown directive written in an inline code span, across the Markdown corpus |
 | `gate:page` | `node tools/page-check.js` | the editor page must actually load in a browser |
 | `gate:shape` | `node tools/shape-check.js --strict` | render-side geometry check for non-rectangular shapes |
@@ -75,6 +76,8 @@ header's first line does not stand alone:
 | `gate:vocab` | `node tools/vocab-check.js --strict` | `spec/vocabulary-sources.tsv` is shape-clean (every row the header's column count, no empty or stray-whitespace cell), its `layer`/`stage` columns are in the GRAMMAR-LAYERING-MODEL vocabulary, and it agrees two-way with `spec/core.md` §10 on option keys (the check that would have caught the missing `id=` row), on live keywords, and on the option-key and genre totals — and it refuses to verify a `source` claim's truth, judge whether a `layer`/`stage` value is the right one, or cross-check retired keywords, positionals or marks, for which core.md carries no comprehensive registry table |
 | `gate:actor` | `node tools/actor-check.js --strict` | the conformance-class declaration is where CONFORMANCE-CLASS-LIST put it (core §0.2, both languages, all six classes, the closed-list statement, the label sentence and the maintainers-out-of-scope sentence), every party `spec/` calls *conforming* or *conformant* is one of those six classes or a declared label or a declared non-party, and every profile names core §0.2 and the class it binds — and it refuses to decide which class any given normative sentence binds, which is reading and is what the per-section audit core §0.2 schedules |
 | `gate:harness` | `node tools/harness-check.js --strict` | the language-agnostic harness contract is ALIVE: the conformance runner's subprocess mode still feeds a `.fd` on stdin, still compares an external command's stdout against the same goldens the in-process path uses, and still refuses a command that breaks a rule |
+| `gate:semantic` | `node tools/semantic-check.js --strict` | render-side MEANING oracles |
+| `gate:check-mode` | `node tools/check-mode-check.js` | `build-svg.js --check` says what it promises to say |
 | `gate:reference` | `node tools/reference-gate.js` | makes tools/reference-coverage.js a GATE |
 
 ## 2. What the language promises, and where that is pinned
@@ -91,16 +94,16 @@ node conformance/run.js                  # the normative surface
 node conformance/run.js --experimental   # the corpus outside it
 ```
 
-- **219 normative fixtures**, 219 passing, 0 failing. This is the number that may
+- **227 normative fixtures**, 227 passing, 0 failing. This is the number that may
   be quoted as "the conformance suite" — `conformance/cases/`.
-- **91 experimental fixtures**, 91 passing, 0 failing (76 by genre, 48 by demoted construct, 33 both). They pin
+- **99 experimental fixtures**, 99 passing, 0 failing (84 by genre, 48 by demoted construct, 33 both). They pin
   reference-engine behaviour and are required to pass, but their subject is
   outside the v0.1 surface, so a second implementation may skip the whole
   directory and still conform. The reason for each is recorded in
   `conformance/STATUS.txt`.
-- **310 fixtures run in total**, 310 passing, 0 failing.
+- **326 fixtures run in total**, 326 passing, 0 failing.
 
-The corpus on disk is **219** `.fd` files under `conformance/cases/` and **91**
+The corpus on disk is **227** `.fd` files under `conformance/cases/` and **99**
 under `conformance/experimental/` — the same counts the runner reports, so no fixture is present and unrun.
 
 Every audited engine-vs-spec deviation is written down in
@@ -119,7 +122,7 @@ matching a row, the bytes are wrong, not the row.
 node tools/archive-check.js --strict     # gate:archive
 ```
 
-The manifest carries **659 rows** across **5 released versions**: `0.1`, `0.2`, `0.3`, `0.4`, `0.5`.
+The manifest carries **1348 rows** across **6 released versions**: `0.1`, `0.2`, `0.3`, `0.4`, `0.5`, `0.6`.
 
 | surface | on disk | in the manifest |
 |---|---|---|
@@ -128,11 +131,13 @@ The manifest carries **659 rows** across **5 released versions**: `0.1`, `0.2`, 
 | `archive/0.3/` | 1 engine page | yes, 1 row |
 | `archive/0.4/` | 1 engine page | yes, 1 row |
 | `archive/0.5/` | 1 engine page | yes, 596 rows |
+| `archive/0.6/` | 1 engine page | yes, 676 rows |
 | `read/0.1/` | 10 `.md` | yes, 10 rows |
 | `read/0.2/` | 11 `.md` | yes, 11 rows |
 | `read/0.3/` | 12 `.md` | yes, 12 rows |
 | `read/0.4/` | 13 `.md` | yes, 13 rows |
 | `read/0.5/` | 13 `.md` | yes, 13 rows |
+| `read/0.6/` | 13 `.md` | yes, 13 rows |
 
 The gate asserts five things, and they are different failures: **modification**
 (re-hash every listed path), **deletion** (a listed path that no longer exists —
@@ -165,8 +170,8 @@ The engine is one hand-edited file, `editor/figdown.html`; the other copies are
 generated from it and byte-gated against it. It stamps its own version into every
 artifact it builds, because the reproducibility promise is per-renderer-version.
 
-- `FIGDOWN_VERSION` — **`0.5.4`** (read from `editor/figdown.html`).
-- package version — **`0.5.4`**.
+- `FIGDOWN_VERSION` — **`0.6.0`** (read from `editor/figdown.html`).
+- package version — **`0.6.0`**.
 - engine copies present, each gated against that source copy — **4**: `editor/figdown.html`, `skill/figdown/figdown.html`, `dist/figdown.js`, `dist/figdown.mjs`.
 
 ## 4. What was measured rather than asserted

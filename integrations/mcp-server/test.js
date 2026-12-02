@@ -23,6 +23,10 @@ const { spawn } = require('node:child_process');
 const HERE = __dirname;
 const ROOT = path.join(HERE, '..', '..');
 const SERVER = path.join(HERE, 'server.js');
+// The tool tests below read examples/ and write under os.tmpdir(), which share
+// no ancestor but `/`; the fence itself is tested in testFence(), which sets its
+// own roots. Everything else runs unfenced so it keeps testing what it tests.
+process.env.FIGDOWN_ROOT = '/';
 const { handle, TOOLS, HANDLERS } = require('./server.js');
 
 const TCP = path.join(ROOT, 'examples', 'showcase', 'tcp-handshake.fd');
@@ -204,6 +208,15 @@ function testDiagnostics() {
   assert.ok(c.includes('ok: false') && c.includes('1 with diagnostics'));
   assert.ok(c.includes('Line 5:'));
   ok('check reports the same diagnostics and states its file count');
+
+  // A retired spelling's long explanation is shown once; the same text on a
+  // later line is a reference. The ENGINE's messages are untouched.
+  const OLD = 'figdown 0.6 statechart\nnode a "A"\nnode b "B"\nnode c "C"\n';
+  const rep = joined(call('figdown_build', { source: OLD }));
+  const full = (rep.match(/is not the word/g) || []).length;
+  assert.ok(/Line 3: same as line 2/.test(rep) && /Line 4: same as line 2/.test(rep), 'repeats collapse: ' + rep.slice(0, 400));
+  assert.ok(full === 1, 'the first occurrence stays whole');
+  ok('a repeated long diagnostic is shown once and then as "same as line N"');
 }
 
 // The OTHER error channel (spec core §8, and the 0.4 dist defect). A
@@ -395,6 +408,84 @@ function testReference() {
   ok('reference names that are Object.prototype members -> the ordinary unknown-reference answer');
 }
 
+// ---------------------------------------------------------------------------
+// The fence: what a `path` argument may reach, and how long a render may run.
+// ---------------------------------------------------------------------------
+function testFence() {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'figdown-mcp-fence-'));
+  const root = path.join(base, 'root'), outside = path.join(base, 'outside');
+  fs.mkdirSync(root); fs.mkdirSync(outside);
+  const GOOD = 'figdown 0.5 block\nnode a "A"\n';
+  const SECRET = 'api-key-0123456789abcdef\nsecond secret line\n';
+  fs.writeFileSync(path.join(root, 'in.fd'), GOOD);
+  fs.writeFileSync(path.join(outside, 'creds.txt'), SECRET);
+  fs.writeFileSync(path.join(outside, 'out.fd'), GOOD);
+  const saved = process.env.FIGDOWN_ROOT;
+  process.env.FIGDOWN_ROOT = root;
+  try {
+    // 1. Inside the root works, relative to the root rather than to the cwd.
+    assert.ok(joined(call('figdown_check', { path: 'in.fd' })).startsWith('ok: true'));
+    assert.ok(joined(call('figdown_build', { path: 'in.fd' })).includes('<svg'));
+    ok('fence: a path inside FIGDOWN_ROOT works, and a relative path resolves against the root');
+
+    // 2. Outside by name — absolute and `..` — is refused, and the answer is the
+    //    same whether or not the target exists (no existence oracle).
+    for (const tool of ['figdown_check', 'figdown_build', 'figdown_read']) {
+      for (const p of [path.join(outside, 'creds.txt'), path.join(outside, 'nope.fd'), '../outside/out.fd', '/etc/hostname']) {
+        const r = call(tool, { path: p });
+        assert.ok(r.isError && /outside the directory/.test(joined(r)), tool + ' ' + p + ' -> ' + joined(r).slice(0, 80));
+        assert.ok(!joined(r).includes('api-key'), 'a refusal must not quote file content');
+      }
+    }
+    ok('fence: check/build/read refuse absolute and ".." paths outside the root, existing or not, quoting nothing');
+
+    // 3. A symlink inside the root that leads out is refused (file and directory).
+    fs.symlinkSync(path.join(outside, 'creds.txt'), path.join(root, 'leak.fd'));
+    fs.symlinkSync(outside, path.join(root, 'linkdir'));
+    for (const p of ['leak.fd', 'linkdir/out.fd', 'linkdir']) {
+      const r = call('figdown_check', { path: p });
+      assert.ok(r.isError && /outside the directory/.test(joined(r)) && !joined(r).includes('api-key'), p + ' -> ' + joined(r).slice(0, 80));
+    }
+    const walk = joined(call('figdown_check', { path: '.' }));
+    assert.ok(/checked 1 document\(s\)/.test(walk) && /skipped: 2 entries/.test(walk) && !walk.includes('api-key'), walk);
+    ok('fence: symlinks leading outside the root are refused by name and skipped (and counted) in a directory walk');
+
+    // 4. A single non-.fd file is not a document for figdown_check.
+    fs.writeFileSync(path.join(root, 'notes.txt'), SECRET);
+    const t = call('figdown_check', { path: 'notes.txt' });
+    assert.ok(t.isError && /not a \.fd file/.test(joined(t)) && !joined(t).includes('api-key'));
+    ok('fence: figdown_check on a single non-.fd file is refused without quoting it');
+
+    // 5. A sidecar write never goes outside, even through a link named like the sidecar.
+    fs.writeFileSync(path.join(outside, 'victim.svg'), 'untouched');
+    fs.symlinkSync(path.join(outside, 'victim.svg'), path.join(root, 'in.svg'));
+    const w = call('figdown_build', { path: 'in.fd', write: true });
+    assert.ok(w.isError && /symlink/.test(joined(w)), joined(w).slice(0, 120));
+    assert.strictEqual(fs.readFileSync(path.join(outside, 'victim.svg'), 'utf8'), 'untouched');
+    fs.symlinkSync(path.join(outside, 'created-by-write.svg'), path.join(root, 'dangling.svg'));
+    fs.writeFileSync(path.join(root, 'dangling.fd'), GOOD);
+    const w2 = call('figdown_build', { path: 'dangling.fd', write: true });
+    assert.ok(w2.isError && !fs.existsSync(path.join(outside, 'created-by-write.svg')));
+    ok('fence: write:true refuses a sidecar that is a symlink out of the root (existing or dangling target)');
+
+    // 6. The size limit and the render timeout.
+    process.env.FIGDOWN_MAX_SOURCE_BYTES = '40';
+    const big = call('figdown_check', { source: GOOD + '# ' + 'x'.repeat(100) + '\n' });
+    assert.ok(big.isError && /FIGDOWN_MAX_SOURCE_BYTES/.test(joined(big)));
+    delete process.env.FIGDOWN_MAX_SOURCE_BYTES;
+    process.env.FIGDOWN_RENDER_TIMEOUT_MS = '1';
+    const slow = call('figdown_check', { source: GOOD });
+    assert.ok(slow.isError && /exceeded 1 ms/.test(joined(slow)), joined(slow).slice(0, 120));
+    delete process.env.FIGDOWN_RENDER_TIMEOUT_MS;
+    assert.ok(joined(call('figdown_check', { source: GOOD })).startsWith('ok: true'), 'the server still works after a timeout');
+    ok('fence: an oversize source and a render past its deadline are tool errors, and the server carries on');
+  } finally {
+    process.env.FIGDOWN_ROOT = saved;
+    delete process.env.FIGDOWN_MAX_SOURCE_BYTES; delete process.env.FIGDOWN_RENDER_TIMEOUT_MS;
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+}
+
 function testHygiene() {
   assert.strictEqual(TOOLS.length, Object.keys(HANDLERS).length, 'every declared tool needs a handler');
   for (const t of TOOLS) assert.ok(HANDLERS[t.name], 'no handler for ' + t.name);
@@ -414,6 +505,7 @@ function testHygiene() {
   testCheck();
   testRead();
   testReference();
+  testFence();
   testHygiene();
   console.log('\nOK  ' + n + ' assertion groups passed');
 })().catch(e => {

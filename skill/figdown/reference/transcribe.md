@@ -26,9 +26,9 @@ at all** — a source's diamond is not evidence of a decision, its question is.
 - **Colours that classify become classes.** One `class` per category, joined
   with `class=`. A bare `fill=` carrying unstated meaning loses that meaning
   the moment anyone reads the text instead of the picture.
-- **Conditional encodings** go in `description="valid when …"` — which draws
-  no ink beyond a tooltip, so if a human must see the condition, put it in
-  the label too.
+- **Conditional encodings** go in the genre's condition key — `present=`
+  on a bitfield `field` — and, if a human must see the condition, in the
+  label too.
 - **Composite originals split.** One `.fd` per concept; the Markdown around
   them composes the page. A single figure trying to be four figures is
   harder to edit and harder to read.

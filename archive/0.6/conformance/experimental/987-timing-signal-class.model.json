@@ -1,0 +1,84 @@
+{
+  "header": {
+    "version": "0.6",
+    "genre": "timing"
+  },
+  "flow": "right",
+  "classes": [
+    {
+      "id": "meas",
+      "meaning": "Measured separately",
+      "stroke": "#dc2626",
+      "line": 7
+    },
+    {
+      "id": "bus",
+      "meaning": "Bus data",
+      "fill": "#fde68a",
+      "stroke": "#b45309",
+      "line": 8
+    },
+    {
+      "id": "tint",
+      "meaning": "Highlighted",
+      "fill": "#e0f2fe",
+      "line": 9
+    }
+  ],
+  "planes": [
+    {
+      "id": "base",
+      "z": 0
+    }
+  ],
+  "nodes": [],
+  "groups": [],
+  "edges": [],
+  "ranks": [],
+  "pins": [],
+  "thresholds": [],
+  "bands": [],
+  "bundles": [],
+  "regions": [
+    {
+      "genre": "timing",
+      "id": "t",
+      "label": "Read",
+      "signals": [
+        {
+          "name": "clk",
+          "lane": "pppp"
+        },
+        {
+          "name": "rdy",
+          "lane": "0011",
+          "class": [
+            "meas"
+          ]
+        },
+        {
+          "name": "d",
+          "lane": "=.==",
+          "data": [
+            "A",
+            "B",
+            "C"
+          ],
+          "class": [
+            "bus"
+          ]
+        },
+        {
+          "name": "q",
+          "lane": "0110",
+          "stroke": "#16a34a",
+          "class": [
+            "meas",
+            "tint"
+          ]
+        }
+      ],
+      "line": 10
+    }
+  ]
+}

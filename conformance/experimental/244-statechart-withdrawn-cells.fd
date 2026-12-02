@@ -26,7 +26,7 @@
 #
 # Three authored statechart figures, all transcribed from RFCs, reach for
 # none of the five.
-figdown 0.2 statechart
+figdown 0.3 statechart
 state idle "IDLE"
 group g "G"
 external x "X"

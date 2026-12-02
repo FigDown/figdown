@@ -38,81 +38,7 @@
 //      for the same line, that the option span begins at endpoint `b`'s last
 //      byte, and that malformed and non-connector input returns `{ok:false}`
 //      instead of throwing.
-const fs = require('fs');
-const path = require('path');
-
-const ENGINE = [
-  process.env.FIGDOWN_HTML,
-  path.join(__dirname, 'figdown.html'),
-  path.join(__dirname, '..', 'editor', 'figdown.html'),
-].filter(Boolean).find(p => fs.existsSync(p));
-
-if (!ENGINE) { console.error('figdown.html not found'); process.exit(2); }
-const html = fs.readFileSync(ENGINE, 'utf8');
-
-function loadEngine() {
-  const start = html.indexOf('const SHAPES');
-  const end = html.indexOf('// 3. UI');
-  if (start < 0 || end < 0) throw new Error('cannot locate engine in ' + ENGINE);
-  return new Function(html.slice(start, end) +
-    '\nreturn {parse,render,findComment,scanConnectorLine,connectorKwAt,GENRE_NODE_KW,GENRE_NODE_COLL,GENRE_KW,CHILD_KW,directiveOpts,docNodes,isId,tokenize,splitOpts,belowOptVersion,FIGDOWN_VERSION};')();
-}
-const engine = loadEngine();
-
-// Load exact UI functions by source sentinels. Each function is sliced up to
-// the next top-level function declaration; no copy of its behavior lives here.
-function uiFunction(name) {
-  let at = html.indexOf('function ' + name + '(');
-  if (at >= 6 && html.slice(at - 6, at) === 'async ') at -= 6;
-  if (at < 0) throw new Error('cannot locate UI function ' + name);
-  const a = html.indexOf('\nfunction ', at + 10);
-  const b = html.indexOf('\nasync function ', at + 10);
-  const next = a < 0 ? b : b < 0 ? a : Math.min(a, b);
-  if (next < 0) throw new Error('cannot locate end of UI function ' + name);
-  return html.slice(at, next);
-}
-function loadEditorCore() {
-  const names = ['sectionRanges','sectionBounds','sectionText','sourceLineIn','candidateResult','validateGuiEdit','prepareGuiEdit',
-    'lastContentLineIdx','contentZoneInsertIndex','connectorSelectionId','connectorModels','connectorSourceInfo','spliceConnector','edgeModel','connectorLabelText',
-    'encodeConnectorLabel','connectorWithMid','spliceConnectorSpan','rewriteConnectorLabel','rewriteConnectorOperator','rewriteConnectorEndpoint',
-    'authoredOptionSpan','connectorOptionSpan','rewriteConnectorOption','connectorOptionAbsent','flipConnector','deleteConnector',
-    'splitLineComment','joinCodeComment','escapeFdString','guiGenre','guiVersion',
-    'regexEscape','nextFreeId','declarationLineIdx','declarationModel','authoredQuotedValueSpan','declarationSourceInfo',
-    'rewriteDeclarationLabel','rewriteTitle','rewriteFlow','classInsertIndex','upsertClassDeclaration','stripClassIdFromLine',
-    'deleteClassDeclaration','insertExternalDeclaration','rewriteExternalLabel','rewriteBundleWithoutEndpoint','deleteExternalDeclaration',
-    'stripExactOptionValue','ungroupDeclaration','buildLabelEdit','labelEditMatches','optionSpanOutsideLabel','rewriteOption',
-    'declarationOptionAbsent',
-    'docForSection','ensureFlowDirective',
-    'afterLastCodeLine','ensureLayoutMarker','upsertLayoutDirective','mergePinKeys','upsertPin',
-    'splitPipeSource','buildPipeSource','delimiterParts','tableSourceInfo','tableRowsInfo','tableCellId','parseTableCellId',
-    'firstTypedBlock','tableActionTarget','tableSelectionModel','tableMark','dropLinePreserveComment','rewriteTableCellOption','tableCellOptionAbsent','setTableCellText',
-    'cellLineAddress','rewriteTableCellRefsRange','tableWidthValues','setTableWidths','setTableRowHighlight',
-    'insertTableRow','insertTableColumn','deleteTableRow','deleteTableColumn',
-    'sourceTokenSpans','commaElementSpans','classicFieldParts','bitfieldSourceInfo','bitfieldItems','bitfieldSelectionId',
-    'parseBitfieldSelectionId','bitfieldSelectionModel','encodeCompactName','compactItemParts','rewriteClassicFieldName',
-    'rewriteClassicFieldWidth','rewriteCompactFieldItem','rewriteFieldOption','fieldOptionAbsent','fieldOptionWritten','setBitfieldOption',
-    'addBitfieldField','addBitfieldBreak','deleteBitfieldItem','moveBitfieldLine','moveBitfieldLineBefore','bitfieldBudget',
-    'moveNodeLineSource','moveNodeOrderMatches','linkAddedOne','dropEmptyContainers',
-    'sourceLineContexts','sourceHighlightLine','inspectorHtml','rewriteThresholdOffset','nodeLineIdx','groupNodesSource','emitPins'];
-  // ensureFlowDirective reads the parsed sections through docForSection.
-  const src = 'const lastDocs=[];\n'+names.map(uiFunction).join('\n');
-  return new Function('parse','render','findComment','scanConnectorLine','connectorKwAt','GENRE_NODE_KW','GENRE_KW','CHILD_KW',
-    'directiveOpts','docNodes','isId','tokenize','splitOpts','belowOptVersion',
-    src+
-    '\nreturn {buildLabelEdit,labelEditMatches,validateGuiEdit,prepareGuiEdit,sectionRanges,nextFreeId,rewriteOption,upsertPin,ensureFlowDirective,'+
-    'rewriteConnectorLabel,rewriteConnectorOperator,rewriteConnectorEndpoint,rewriteConnectorOption,flipConnector,deleteConnector,'+
-    'rewriteTitle,rewriteFlow,upsertClassDeclaration,deleteClassDeclaration,insertExternalDeclaration,rewriteExternalLabel,'+
-    'deleteExternalDeclaration,ungroupDeclaration,declarationOptionAbsent,connectorOptionAbsent,connectorSelectionId,'+
-    'tableRowsInfo,tableSelectionModel,tableActionTarget,tableCellId,rewriteTableCellOption,tableCellOptionAbsent,setTableCellText,setTableWidths,setTableRowHighlight,'+
-    'insertTableRow,insertTableColumn,deleteTableRow,deleteTableColumn,bitfieldItems,bitfieldSelectionId,bitfieldSelectionModel,'+
-    'rewriteClassicFieldName,rewriteClassicFieldWidth,rewriteCompactFieldItem,rewriteFieldOption,fieldOptionAbsent,fieldOptionWritten,setBitfieldOption,'+
-    'escapeFdString,'+
-    'addBitfieldField,addBitfieldBreak,deleteBitfieldItem,moveBitfieldLine,moveBitfieldLineBefore,bitfieldBudget,'+
-    'moveNodeLineSource,moveNodeOrderMatches,linkAddedOne,dropEmptyContainers,sourceLineContexts,sourceHighlightLine,rewriteThresholdOffset,groupNodesSource,emitPins,declarationLineIdx};')(
-      engine.parse,engine.render,engine.findComment,engine.scanConnectorLine,engine.connectorKwAt,engine.GENRE_NODE_KW,
-      engine.GENRE_KW,engine.CHILD_KW,engine.directiveOpts,engine.docNodes,engine.isId,engine.tokenize,engine.splitOpts,engine.belowOptVersion);
-}
-const editorCore = loadEditorCore();
+const { fs, path, html, ENGINE, engine, uiFunction, editorCore } = require('./editor-core');
 // `svgArtifact` is hoisted VERBATIM out of the browser file, so it reaches for
 // the WebCrypto global a browser always has. Node only exposes that global from
 // v19; on v18 it lives at `node:crypto`.webcrypto and the hoisted function
@@ -605,6 +531,262 @@ const groupDependent=['figdown 0.1 block','group g "G"','node a "A" in=g','thres
 const dependentUngroup=editorCore.ungroupDeclaration(groupDependent.slice(),0,'g');
 check('ungroup refuses a group still referenced by threshold/band with a concrete reason',
   dependentUngroup&&dependentUngroup.ok===false&&/threshold\/band/.test(dependentUngroup.error),JSON.stringify(dependentUngroup));
+// A member's pin is group-local; ungrouping must translate it to canvas px so
+// no node moves (the group origin plus the local offset), and refuse when the
+// origin is unknown rather than shift the node.
+{
+  const pg=['figdown 0.1 block','group g "G"','node a "A" in=g','node b "B" in=g','node c "C"','layout','pin g at=(100,50)','pin a at=(10,20)','pin b at=(40,20)','pin c at=(5,5)'];
+  const nodeXY=ls=>{const r=engine.render(engine.parse(ls.join('\n')).docs[0],{});const m={};(r.svg.match(/<g data-node="[^"]+"[^>]*>/g)||[]).forEach(t=>{m[/data-node="([^"]+)"/.exec(t)[1]]=[+/data-x="([^"]+)"/.exec(t)[1],+/data-y="([^"]+)"/.exec(t)[1]];});return {m,w:r.sceneMeta};};
+  const before=nodeXY(pg), u=editorCore.ungroupDeclaration(pg.slice(),0,'g'), after=u.ok&&nodeXY(u.lines);
+  check('ungroup translates group-local member pins to canvas coordinates',u.ok&&u.lines.includes('pin a at=(110,70)')&&u.lines.includes('pin b at=(140,70)')&&u.lines.includes('pin c at=(5,5)'),JSON.stringify(u));
+  check('ungroup leaves every node where it was drawn',u.ok&&['a','b','c'].every(k=>Math.abs(before.m[k][0]-after.m[k][0])<1e-6&&Math.abs(before.m[k][1]-after.m[k][1])<1e-6),JSON.stringify([before.m,after&&after.m]));
+  const np=['figdown 0.1 block','group g "G"','node a "A" in=g','layout','pin a at=(10,20)'];
+  const rg1=editorCore.ungroupDeclaration(np.slice(),0,'g'), r2=editorCore.ungroupDeclaration(np.slice(),0,'g',{x:7,y:9});
+  check('ungroup of an unpinned group with pinned members is refused without a known origin',rg1.ok===false&&/pin the group first/.test(rg1.error),JSON.stringify(rg1));
+  check('ungroup uses the supplied rendered origin when the group has no pin',r2.ok&&r2.lines.includes('pin a at=(17,29)'),JSON.stringify(r2));
+}
+// Unpin / auto-size: the pin line loses only the named keys, a pin left with no
+// key goes (its comment stays), and clearing every pin leaves a document that
+// parses and renders under auto layout (GUI-WRITEBACK-STRUCTURE).
+{
+  const base=['figdown 0.1 block','flow right','node a "A"','node b "B"','edge a -> b','layout','pin a at=(10,20) width=90 height=40 # keep','pin b at=(50,60)'];
+  const un=editorCore.clearPinKeys(base.slice(),0,'a',['at']);
+  check('unpin removes only at= and keeps the extent and the comment',un.ok&&un.lines.includes('pin a width=90 height=40 # keep')&&!engine.parse(un.lines.join('\n')).errs.length,JSON.stringify(un));
+  const au=editorCore.clearPinKeys(base.slice(),0,'a',['width','height']);
+  check('auto size removes width and height and keeps the position',au.ok&&au.lines.includes('pin a at=(10,20) # keep'),JSON.stringify(au));
+  const gone=editorCore.clearPinKeys(editorCore.clearPinKeys(base.slice(),0,'b',['at']).lines,0,'a',['at','width','height']);
+  check('a pin left with no key is removed and only its comment stays',gone.ok&&!gone.lines.some(l=>/^pin b/.test(l))&&gone.lines.includes('# keep')&&!engine.parse(gone.lines.join('\n')).errs.length,JSON.stringify(gone));
+  const all=editorCore.clearAllPins(base.slice(),0);
+  const ad=all.ok&&engine.parse(all.lines.join('\n'));
+  check('unpin all drops every pin and the empty layout opener, and the document still renders',all.ok&&!ad.errs.length&&!Object.keys(ad.docs[0].pins).length&&!all.lines.includes('layout')&&!engine.render(ad.docs[0],{}).errs.length,JSON.stringify(all));
+  check('unpin all on an unpinned section is refused',editorCore.clearAllPins(['figdown 0.1 block','node a "A"'],0).ok===false);
+}
+// flow and bitfield word= can be returned to their default (empty value removes).
+{
+  const f=['figdown 0.1 block','flow down # dir','node a "A"'];
+  const r=editorCore.rewriteFlow(f.slice(),0,'');
+  check('empty flow removes the line and keeps its comment',r.ok&&!r.lines.some(l=>/^flow/.test(l))&&r.lines.includes('# dir')&&!engine.parse(r.lines.join('\n')).errs.length,JSON.stringify(r));
+  check('empty flow with no flow line is a no-op success',editorCore.rewriteFlow(['figdown 0.1 block','node a "A"'],0,'').ok===true);
+  check('a bad flow direction is still refused',editorCore.rewriteFlow(f.slice(),0,'sideways').ok===false);
+  const bf=['figdown 0.1 bitfield','bitfield pkt "P" numbering=lsb0 word=16','field "a" 8'];
+  const w=editorCore.setBitfieldOption(bf.slice(),0,'pkt','word','');
+  check('empty bitfield word removes word=',w.ok&&!/word=/.test(w.lines.join('\n'))&&!engine.parse(w.lines.join('\n')).errs.length,JSON.stringify(w));
+}
+// rank: add a peer set, edit it, remove it; every result re-parses.
+{
+  const rb=['figdown 0.1 block','flow right','node a "A"','node b "B"','node c "C"','edge a -> b','layout','pin a at=(0,0)'];
+  const ad=editorCore.insertRankLine(rb.slice(),0,['a','b','c']);
+  const ap=ad.ok&&engine.parse(ad.lines.join('\n'));
+  check('rank is inserted in the content zone, before layout',ad.ok&&!ap.errs.length&&ap.docs[0].ranks.length===1&&ad.lines.indexOf('rank a,b,c')<ad.lines.indexOf('layout'),JSON.stringify(ad));
+  const ed=editorCore.rewriteRankLine((ad.lines||[]).slice().map((l,i)=>i===ad.line?l+' # peers':l),0,ap.docs[0].ranks[0].line,['a','c']);
+  check('rank edit keeps the comment',ed.ok&&ed.lines.includes('rank a,c # peers'),JSON.stringify(ed));
+  const dl=editorCore.rewriteRankLine((ad.lines||[]).slice(),0,ap.docs[0].ranks[0].line,null);
+  check('rank delete removes the line and the document stays valid',dl.ok&&!dl.lines.some(l=>/^rank/.test(l))&&!engine.parse(dl.lines.join('\n')).errs.length,JSON.stringify(dl));
+  check('rank needs two ids and a genre that has rank',editorCore.insertRankLine(rb.slice(),0,['a']).ok===false&&editorCore.insertRankLine(['figdown 0.1 bitfield','bitfield p "P" numbering=lsb0','field "a" 8'],0,['a','b']).ok===false);
+}
+// Membership: in=<group> is added, changed and removed; a pinned node keeps its
+// canvas position because its group-local at= is re-expressed against the new frame.
+{
+  const mb=['figdown 0.1 block','group g "G"','node a "A"','node b "B" in=g','node c "C"','layout','pin g at=(100,50)','pin b at=(10,20)','pin c at=(300,300)'];
+  const i1=editorCore.setNodeGroup(mb.slice(),0,'a','g'), d1=i1.ok&&engine.parse(i1.lines.join('\n'));
+  check('a node joins an existing group',i1.ok&&!d1.errs.length&&d1.docs[0].nodes.find(n=>n.id==='a').group==='g',JSON.stringify(i1));
+  const i2=editorCore.setNodeGroup(mb.slice(),0,'c','g',{x:300,y:300},{x:100,y:50}), d2=i2.ok&&engine.parse(i2.lines.join('\n'));
+  check('a pinned node joining a group keeps its canvas position (at= re-expressed)',i2.ok&&!d2.errs.length&&i2.lines.includes('pin c at=(200,250)'),JSON.stringify(i2));
+  const i3=editorCore.setNodeGroup(mb.slice(),0,'b','',{x:110,y:70}), d3=i3.ok&&engine.parse(i3.lines.join('\n'));
+  check('a pinned node leaving its group gets canvas coordinates',i3.ok&&!d3.errs.length&&i3.lines.includes('pin b at=(110,70)')&&d3.docs[0].nodes.find(n=>n.id==='b').group==null,JSON.stringify(i3));
+  check('a pinned node without a known position is refused rather than moved',editorCore.setNodeGroup(mb.slice(),0,'c','g').ok===false);
+  check('same group and unknown group are refused',editorCore.setNodeGroup(mb.slice(),0,'b','g').ok===false&&editorCore.setNodeGroup(mb.slice(),0,'a','nope').ok===false);
+}
+// note= and description= are quoted phrases: the GUI writes them through rewriteOption with a quoted value.
+{
+  const nb=['figdown 0.6 block','node a "A"'];
+  const nr=editorCore.rewriteOption(nb.slice(),0,'node','a','note','"two words, ok"'), dr=editorCore.rewriteOption((nr.lines||[]).slice(),0,'node','a','description','"tip"');
+  const pd=dr.lines&&engine.parse(dr.lines.join('\n'));
+  check('node note= and description= round-trip as quoted phrases',!!pd&&!pd.errs.length&&pd.docs[0].nodes[0].note==='two words, ok'&&pd.docs[0].nodes[0].desc==='tip',JSON.stringify(dr));
+}
+// Table merges: the absorbed cell becomes `<<` (right) or `^^` (down); unmerge
+// leaves an empty cell; a cell with text is never silently absorbed.
+{
+  const tb=['figdown 0.6 table','table t "T"','| A | B | C |','|---|---|---|','| 1 |   | 3 |','| 4 |   | 6 |'];
+  const gridOf=ls=>{const d=engine.parse(ls.join('\n'));return d.errs.length?null:d.docs[0].blocks[0];};
+  const mr=editorCore.tableMergeEdit(tb.slice(),0,'t',1,1,'right'), mt=mr.ok&&gridOf(mr.lines);
+  check('merge right writes << into the empty cell to the right and the table still parses',mr.ok&&mt&&mt.rows[0].cells[1].m==='left',JSON.stringify(mr));
+  const md=editorCore.tableMergeEdit(tb.slice(),0,'t',1,2,'down'), mdt=md.ok&&gridOf(md.lines);
+  check('merge down writes ^^ into the cell below and the table still parses',md.ok&&mdt&&mdt.rows[1].cells[1].m==='up',JSON.stringify(md));
+  const ud=md.ok&&editorCore.tableMergeEdit(md.lines.slice(),0,'t',1,2,'undown');
+  check('unmerge down restores an empty cell',!!ud&&ud.ok&&!gridOf(ud.lines).rows[1].cells[1].m,JSON.stringify(ud));
+  const full=editorCore.tableMergeEdit(['figdown 0.6 table','table t "T"','| A | B |','|---|---|','| 1 | x |'],0,'t',1,1,'right');
+  check('merging over a cell with text is refused, not silently dropped',full.ok===false&&/clear it first/.test(full.error),JSON.stringify(full));
+  const un=editorCore.tableMergeEdit(mr.lines.slice(),0,'t',1,1,'unright'), ut=un.ok&&gridOf(un.lines);
+  check('unmerge right restores an ordinary empty cell',un.ok&&ut&&!ut.rows[0].cells[1].m,JSON.stringify(un));
+  check('unmerge where nothing is merged is refused',editorCore.tableMergeEdit(tb.slice(),0,'t',1,1,'unright').ok===false&&editorCore.tableMergeEdit(tb.slice(),0,'t',2,3,'right').ok===false&&editorCore.tableMergeEdit(tb.slice(),0,'t',2,1,'down').ok===false);
+}
+// Table alignment, reorder and header tiers: each result re-parses, addresses follow the cells.
+{
+  const tb=['figdown 0.6 table','table t "T"','| A | B | C |','|---|---|---|','| 1 | 2 | 3 |','| 4 | 5 | 6 |','| 7 | 8 | 9 |','width 10,20,30','cell (1,1) fill=#fee2e2','cell 2 mark=highlight'];
+  const P=ls=>{const d=engine.parse(ls.join('\n'));return d.errs.length?null:d.docs[0].blocks[0];};
+  const al=editorCore.setTableColumnAlign(tb.slice(),0,'t',2,'center'), alp=al.ok&&P(al.lines);
+  check('column alignment is written in the delimiter row and clears again',al.ok&&!!alp&&al.lines.includes('|---|:---:|---|')&&editorCore.setTableColumnAlign(al.lines.slice(),0,'t',2,'').lines.includes('|---|---|---|'),JSON.stringify(al));
+  const mr=editorCore.moveTableRow(tb.slice(),0,'t',1,1), mp=mr.ok&&P(mr.lines);
+  check('row move swaps the rows and the cell addresses that name them',mr.ok&&!!mp&&mr.lines.indexOf('| 4 | 5 | 6 |')<mr.lines.indexOf('| 1 | 2 | 3 |')&&mr.lines.includes('cell (2,1) fill=#fee2e2')&&mr.lines.includes('cell 1 mark=highlight'),JSON.stringify(mr));
+  check('row move off either end is refused',editorCore.moveTableRow(tb.slice(),0,'t',1,-1).ok===false&&editorCore.moveTableRow(tb.slice(),0,'t',3,1).ok===false);
+  const mc=editorCore.moveTableColumn(tb.slice(),0,'t',1,1), mcp=mc.ok&&P(mc.lines);
+  check('column move swaps cells, header, widths and addresses',mc.ok&&!!mcp&&mc.lines.includes('| B | A | C |')&&mc.lines.includes('| 2 | 1 | 3 |')&&mc.lines.includes('width 20,10,30')&&mc.lines.includes('cell (1,2) fill=#fee2e2'),JSON.stringify(mc));
+  const sp=['figdown 0.6 table','table t "T"','| A | B |','|---|---|','| 1 | 2 |','| ^^ | 3 |','| 4 | 5 |'];
+  check('a row move across a rowspan is refused',editorCore.moveTableRow(sp.slice(),0,'t',1,1).ok===false&&editorCore.moveTableRow(sp.slice(),0,'t',3,-1).ok===false);
+  const ht=editorCore.addTableHeaderTier(tb.slice(),0,'t'), htp=ht.ok&&P(ht.lines);
+  check('a header tier is added under the last one and the table parses',ht.ok&&!!htp&&htp.heads.length===2,JSON.stringify(ht));
+  const wt=['figdown 0.6 table','table t "T"','| A | B |','| a | b |','|---|---|','| 1 | 2 |','cell (h2,1) fill=#fee2e2','cell (h1,2) fill=#dbeafe'];
+  const rt=editorCore.removeTableHeaderTier(wt.slice(),0,'t',1), rtp=rt.ok&&P(rt.lines);
+  check('removing header tier 1 renumbers the addresses below and drops those naming it',rt.ok&&!!rtp&&rtp.heads.length===1&&rt.lines.includes('cell (h1,1) fill=#fee2e2')&&!rt.lines.some(l=>l.includes('#dbeafe')),JSON.stringify(rt));
+  check('the last header tier cannot be removed',editorCore.removeTableHeaderTier(tb.slice(),0,'t',1).ok===false);
+}
+// Connector order: swap with the neighbouring time-ordered line; under sequence that includes state lines.
+{
+  const eb=['figdown 0.1 block','node a "A"','node b "B"','node c "C"','edge a -> b # first','edge b -> c','edge a -> c'];
+  const mv=editorCore.moveConnectorLine(eb.slice(),0,'5',1);
+  check('an edge moves later by swapping source lines, comments travelling with them',mv.ok&&mv.lines[4]==='edge b -> c'&&mv.lines[5]==='edge a -> b # first',JSON.stringify(mv));
+  check('the first edge cannot move earlier and the last cannot move later',editorCore.moveConnectorLine(eb.slice(),0,'5',-1).ok===false&&editorCore.moveConnectorLine(eb.slice(),0,'7',1).ok===false);
+  const ec=['figdown 0.1 block','node a "A"','node b "B"','node c "C"','# why ab','edge a -> b','# why bc','edge b -> c'];
+  const mc=editorCore.moveConnectorLine(ec.slice(),0,'6',1);
+  check('a standalone comment above an edge moves with it when the edge moves later',mc.ok&&mc.lines.slice(4).join('|')==='# why bc|edge b -> c|# why ab|edge a -> b',JSON.stringify(mc));
+  const mu=editorCore.moveConnectorLine(ec.slice(),0,'8',-1);
+  check('a standalone comment above an edge moves with it when the edge moves earlier',mu.ok&&mu.lines.slice(4).join('|')==='# why bc|edge b -> c|# why ab|edge a -> b',JSON.stringify(mu));
+  const sq=['figdown 0.5 sequence','lifeline a "A"','lifeline b "B"','message a -> b "one" id=m1','state b "ready"','message b -> a "two" id=m2'];
+  const sm=editorCore.moveConnectorLine(sq.slice(),0,'m1',1);
+  check('under sequence a message moves across the state occurrence, not past the next message',sm.ok&&sm.lines.indexOf('state b "ready"')<sm.lines.indexOf('message a -> b "one" id=m1')&&sm.lines.indexOf('message a -> b "one" id=m1')<sm.lines.indexOf('message b -> a "two" id=m2')&&!engine.parse(sm.lines.join('\n')).errs.length,JSON.stringify(sm));
+}
+// Threshold and band: create, edit (label, offset, range, extend) and delete, comment kept, document re-parses.
+{
+  const ab=['figdown 0.6 block','group g "G"','node a "A" in=g','threshold "Cap" in=g offset=80% # why','band "Safe" 10..40% in=g extend=down fill=#bbf7d0'];
+  const P=ls=>{const d=engine.parse(ls.join('\n'));return d.errs.length?null:d.docs[0];};
+  const at=editorCore.addAnnotation(ab.slice(),0,'threshold','a'), ad=at.ok&&P(at.lines);
+  check('a threshold is added on a node and the document parses',at.ok&&!!ad&&ad.thresholds.some(t=>t.target==='a'&&t.pct===50),JSON.stringify(at));
+  const ba=editorCore.addAnnotation(ab.slice(),0,'band','g'), bd=ba.ok&&P(ba.lines);
+  check('a band is added on a group and the document parses',ba.ok&&!!bd&&bd.bands.some(b=>b.target==='g'&&b.from===25&&b.to===75),JSON.stringify(ba));
+  const e1=editorCore.rewriteAnnotation(ab.slice(),0,'threshold',4,{pct:35,label:'Limit'}), e1d=e1.ok&&P(e1.lines);
+  check('threshold offset and label change keep the comment',e1.ok&&!!e1d&&e1d.thresholds[0].pct===35&&e1d.thresholds[0].label==='Limit'&&e1.lines.some(l=>l.endsWith('# why')),JSON.stringify(e1));
+  const e2=editorCore.rewriteAnnotation(ab.slice(),0,'band',5,{from:20,to:60,dir:'up'}), e2d=e2.ok&&P(e2.lines);
+  check('band range and extend change keep the fill',e2.ok&&!!e2d&&e2d.bands[0].from===20&&e2d.bands[0].to===60&&e2d.bands[0].dir==='up'&&e2d.bands[0].fill==='#bbf7d0',JSON.stringify(e2));
+  const e3=editorCore.rewriteAnnotation(ab.slice(),0,'band',5,{from:60,to:20});
+  check('an invalid band range is left to the parser to refuse',e3.ok&&P(e3.lines)===null);
+  const dl=editorCore.rewriteAnnotation(ab.slice(),0,'threshold',4,null);
+  check('delete removes the threshold and keeps its comment line',dl.ok&&!!P(dl.lines)&&P(dl.lines).thresholds.length===0&&dl.lines.includes('# why'),JSON.stringify(dl));
+  check('genres without threshold refuse to add one',editorCore.addAnnotation(['figdown 0.1 table','table t "T"','| A |','|---|'],0,'threshold','t').ok===false);
+}
+// Bundles: add, relabel, change members, delete.
+{
+  const bb=['figdown 0.5 topology','node a "A"','node b "B"','edge a -- b id=e1','edge a -- b id=e2','bundle t "LAG" e1,e2 # ring'];
+  const P=ls=>{const d=engine.parse(ls.join('\n'));return d.errs.length?null:d.docs[0];};
+  const ad=editorCore.addBundle(['figdown 0.5 topology','node a "A"','node b "B"','edge a -- b id=e1'],0,['a--b']), adp=ad.ok&&P(ad.lines);
+  check('a bundle is added with a free id and parses',ad.ok&&!!adp&&adp.trunks.length===1,JSON.stringify(ad));
+  const lb=editorCore.rewriteBundle(bb.slice(),0,6,{label:'Uplinks'}), lp=lb.ok&&P(lb.lines);
+  check('bundle relabel keeps members and the comment',lb.ok&&!!lp&&lp.trunks[0].label==='Uplinks'&&lp.trunks[0].members.length===2&&lb.lines.some(l=>l.endsWith('# ring')),JSON.stringify(lb));
+  const mb=editorCore.rewriteBundle(bb.slice(),0,6,{membersText:['e1']}), mp=mb.ok&&P(mb.lines);
+  check('bundle members change to one id',mb.ok&&!!mp&&mp.trunks[0].members.length===1,JSON.stringify(mb));
+  const db=editorCore.rewriteBundle(bb.slice(),0,6,null);
+  check('bundle delete keeps its comment line',db.ok&&!!P(db.lines)&&P(db.lines).trunks.length===0&&db.lines.includes('# ring'),JSON.stringify(db));
+  check('an empty member list and a genre without bundle are refused',editorCore.addBundle(bb.slice(),0,[]).ok===false&&editorCore.addBundle(['figdown 0.1 table','table t "T"','| A |','|---|'],0,['a--b']).ok===false);
+}
+// Sequence structure: states, fragments, operands, containment.
+{
+  const sb=['figdown 0.5 sequence','lifeline c "C"','lifeline s "S"','message c -> s "one"','message s -> c "two"'];
+  const P=ls=>{const d=engine.parse(ls.join('\n'));return d.errs.length?null:d.docs[0];};
+  const as=editorCore.addSeqState(sb.slice(),0,'c','BOUND'), asp=as.ok&&P(as.lines);
+  check('a state is appended to the time order and parses',as.ok&&!!asp&&asp.states.length===1&&as.lines[as.lines.length-1]==='state c "BOUND"',JSON.stringify(as));
+  const rn=editorCore.renameSeqState(as.lines.slice(),0,as.lines.length,'LISTEN');
+  check('a state is renamed in place',rn.ok&&rn.lines.includes('state c "LISTEN"'),JSON.stringify(rn));
+  const ds=editorCore.dropSeqLine(as.lines.slice(),0,as.lines.length);
+  check('a state is deleted',ds.ok&&!!P(ds.lines)&&P(ds.lines).states.length===0,JSON.stringify(ds));
+  const fr=editorCore.addSeqFragment(sb.slice(),0,'opt'), fp=fr.ok&&P(fr.lines);
+  check('a fragment with one operand wrapping the last message is created and parses',fr.ok&&!!fp&&fp.fragments.length===1&&fp.operands.length===1&&fp.messages[1].in===fr.oid,JSON.stringify(fr));
+  const wd=fr.ok&&editorCore.setSeqIn(fr.lines.slice(),0,'message',4,fr.oid), wdp=wd&&wd.ok&&P(wd.lines);
+  check('widening the fragment to the previous message keeps contiguity and parses',!!wdp&&wdp.messages[0].in===fr.oid&&wdp.messages[1].in===fr.oid,JSON.stringify(wd));
+  const gap=['figdown 0.5 sequence','lifeline c "C"','lifeline s "S"','message c -> s "a"','message s -> c "b" in=o','message c -> s "c"','fragment f "F" type=opt','operand o "g" in=f'];
+  const sp=editorCore.setSeqIn(gap.slice(),0,'message',4,'o'), spp=sp.ok&&P(sp.lines);
+  check('a message next to the operand joins it',sp.ok&&!!spp&&spp.messages[0].in==='o'&&spp.messages[1].in==='o',JSON.stringify(sp));
+  const split=editorCore.setSeqIn(gap.map(l=>l==='message s -> c "b" in=o'?'message s -> c "b"':l==='message c -> s "c"'?'message c -> s "c" in=o':l),0,'message',4,'o');
+  check('a non-contiguous member run is left to the parser to refuse',split.ok&&P(split.lines)===null);
+  const dc=fr.ok&&editorCore.deleteSeqContainer(fr.lines.slice(),0,'fragment',fr.fid), dcp=dc&&dc.ok&&P(dc.lines);
+  check('deleting a fragment removes its operands and strips the members',!!dcp&&dcp.fragments.length===0&&dcp.operands.length===0&&dcp.messages.every(m=>!m.in),JSON.stringify(dc));
+  check('sequence-only edits refuse other genres and unknown operators',editorCore.addSeqState(['figdown 0.1 block','node a "A"'],0,'a','x').ok===false&&(()=>{const x=editorCore.addSeqFragment(sb.slice(),0,'nope');return x.ok&&P(x.lines)===null;})());
+  const mv=fr.ok&&editorCore.moveConnectorLine(fr.lines.slice(),0,'4',1);
+  check('moving a message across a fragment boundary is left to the parser',mv&&mv.ok);
+}
+// Timing: signals (lane, data names, order) and gaps.
+{
+  const tb=['figdown 0.6 timing','timing rd "Read"','signal clk pppppppp','signal cs 10000000','signal data x..==..x data=D0,D1','gap 4'];
+  const P=ls=>{const d=engine.parse(ls.join('\n'));return d.errs.length?null:d.docs[0].blocks[0];};
+  const as=editorCore.addTimingSignal(tb.slice(),0,'rd'), asp=as.ok&&P(as.lines);
+  check('a signal is added after the last child line with a lane of the same length',as.ok&&!!asp&&asp.signals.length===4&&asp.signals[3].lane.length===8,JSON.stringify(as));
+  const ln=editorCore.rewriteTimingSignal(tb.slice(),0,4,{lane:'1.......'}), lp=ln.ok&&P(ln.lines);
+  check('a lane edit is rewritten and parses',ln.ok&&!!lp&&lp.signals[1].lane==='1.......',JSON.stringify(ln));
+  const dt=editorCore.rewriteTimingSignal(tb.slice(),0,5,{lane:'x.==.=.x'}), dp=dt.ok&&P(dt.lines);
+  check('data names follow the number of = cells (padded with D<n>)',dt.ok&&!!dp&&dp.signals[2].labels.length===3&&dp.signals[2].labels.slice(0,2).join()==='D0,D'+'1',JSON.stringify(dt));
+  const nd=editorCore.rewriteTimingSignal(tb.slice(),0,5,{lane:'x.......'}), ndp=nd.ok&&P(nd.lines);
+  check('a lane without = cells drops data=',nd.ok&&!!ndp&&!/data=/.test(nd.lines.join('\n')),JSON.stringify(nd));
+  const mv=editorCore.moveTimingSignal(tb.slice(),0,'rd',3,1), mp=mv.ok&&P(mv.lines);
+  check('signals swap places (lane order)',mv.ok&&!!mp&&mp.signals[0].name==='cs'&&mp.signals[1].name==='clk',JSON.stringify(mv));
+  const ag=editorCore.addTimingGap(tb.slice(),0,'rd',2), agp=ag.ok&&P(ag.lines);
+  check('a gap is added and a duplicate is left to the parser to refuse',ag.ok&&!!agp&&agp.gaps.length===2&&P(editorCore.addTimingGap(tb.slice(),0,'rd',4).lines)===null,JSON.stringify(ag));
+  const gm=editorCore.rewriteTimingGap(tb.slice(),0,6,5), gmp=gm.ok&&P(gm.lines);
+  check('a gap moves to another cycle',gm.ok&&!!gmp&&gmp.gaps[0].t===5,JSON.stringify(gm));
+  check('deleting a signal and a gap works',editorCore.rewriteTimingSignal(tb.slice(),0,3,null).ok&&editorCore.rewriteTimingGap(tb.slice(),0,6,null).ok&&P(editorCore.rewriteTimingGap(tb.slice(),0,6,null).lines).gaps.length===0);
+  check('a bad gap and a missing block are refused',editorCore.addTimingGap(tb.slice(),0,'rd',-1).ok===false&&editorCore.addTimingSignal(tb.slice(),0,'nope').ok===false);
+}
+// Typed regions: stacking order and the chart attachment.
+{
+  const rb=['figdown 0.6 block','node a "A"','table t "T"','| A | B |','|---|---|','| 1 | 2 |','cell (1,1) fill=#fee2e2','bitfield p "P" numbering=lsb0','field "x" 8','field "y" 8','timing w "W"','signal c pppp'];
+  const P=ls=>{const d=engine.parse(ls.join('\n'));return d.errs.length?null:d.docs[0];};
+  const m1=editorCore.moveRegion(rb.slice(),0,8,-1), p1=m1.ok&&P(m1.lines);
+  check('a bitfield region moves above the table with its fields, and the table keeps its cell lines',m1.ok&&!!p1&&p1.blocks[0].type==='bitfield'&&p1.blocks[1].type==='table'&&m1.lines.indexOf('field "y" 8')<m1.lines.indexOf('table t "T"')&&m1.lines.includes('cell (1,1) fill=#fee2e2'),JSON.stringify(m1));
+  const m2=editorCore.moveRegion(rb.slice(),0,11,-1), p2=m2.ok&&P(m2.lines);
+  check('the last region moves up and the document parses',m2.ok&&!!p2&&p2.blocks.map(b=>b.type).join()==='table,timing,bitfield',JSON.stringify(m2));
+  check('the first region cannot move up and the last cannot move down',editorCore.moveRegion(rb.slice(),0,3,-1).ok===false&&editorCore.moveRegion(rb.slice(),0,11,1).ok===false);
+  const ch=editorCore.addChart(rb.slice(),0,'t'), cp=ch.ok&&P(ch.lines);
+  check('a chart is attached right after its table block and parses',ch.ok&&!!cp&&cp.blocks.some(b=>b.type==='chart'&&b.tid==='t')&&ch.lines.indexOf('chart t type=bar3d')<ch.lines.indexOf('bitfield p "P" numbering=lsb0'),JSON.stringify(ch));
+  check('a second chart for the same table is refused',editorCore.addChart(ch.lines.slice(),0,'t').ok===false);
+  const rc=editorCore.removeChart(ch.lines.slice(),0,'t');
+  check('the chart is removed again',rc.ok&&!!P(rc.lines)&&!rc.lines.some(l=>/^chart/.test(l)),JSON.stringify(rc));
+}
+// flowchart role: the leading word of the node line.
+{
+  const fb=['figdown 0.2 flowchart','node a "A" # keep','process b "B"','flowline a -> b'];
+  const P=ls=>{const d=engine.parse(ls.join('\n'));return d.errs.length?null:d.docs[0];};
+  const rg1=editorCore.setFlowchartRole(fb.slice(),0,'a','decision'), rg1p=rg1.ok&&P(rg1.lines);
+  check('a flowchart node changes role by its leading word, comment kept',rg1.ok&&!!rg1p&&rg1.lines[1]==='decision a "A" # keep',JSON.stringify(rg1));
+  check('same role, unknown role and other genres are refused',editorCore.setFlowchartRole(fb.slice(),0,'b','process').ok===false&&editorCore.setFlowchartRole(fb.slice(),0,'a','banana').ok===false&&editorCore.setFlowchartRole(['figdown 0.1 block','node a "A"'],0,'a','process').ok===false);
+}
+// bitfield field index=: a range, prose, explicit empty, removal — each re-parses.
+{
+  const ib=['figdown 0.6 bitfield','bitfield p "P" numbering=lsb0','field "seg" 16','field "tail" 8'];
+  const P=ls=>{const d=engine.parse(ls.join('\n'));return d.errs.length?null:d.docs[0].blocks[0];};
+  for(const [v,name] of [['0..7','a range'],['"0..Last Entry"','prose'],['""','an explicit empty']]){
+    const r=editorCore.rewriteFieldOption(ib.slice(),0,'p',3,'index',v);
+    check('field index= is written as '+name+' and the bitfield parses',r.ok&&!!P(r.lines)&&r.lines[2].includes('index='+v),JSON.stringify(r));
+  }
+  const w=editorCore.rewriteFieldOption(ib.slice(),0,'p',3,'index','0..7'), c=editorCore.rewriteFieldOption(w.lines.slice(),0,'p',3,'index','');
+  check('field index= is removed again',c.ok&&!/index=/.test(c.lines.join('\n')));
+}
+// compact bitfield line: items swap places, the line's other bytes stay.
+{
+  const cb=['figdown 0.6 bitfield','bitfield p "P" numbering=lsb0','field a:4,b:8,c:* # run'];
+  const m=editorCore.moveCompactFieldItem(cb.slice(),0,'p',3,0,1), md=m.ok&&engine.parse(m.lines.join('\n'));
+  check('compact items swap places and the comment stays',m.ok&&!md.errs.length&&m.lines[2]==='field b:8,a:4,c:* # run',JSON.stringify(m));
+  check('the first item cannot move earlier and the last cannot move later',editorCore.moveCompactFieldItem(cb.slice(),0,'p',3,0,-1).ok===false&&editorCore.moveCompactFieldItem(cb.slice(),0,'p',3,2,1).ok===false);
+}
+// title note=: set, replace, remove; refused without a title.
+{
+  const tb=['figdown 0.6 block','title "T" # keep','node a "A"'];
+  const P=ls=>{const d=engine.parse(ls.join('\n'));return d.errs.length?null:d.docs[0];};
+  const s1=editorCore.setTitleNote(tb.slice(),0,'a note'), p1=s1.ok&&P(s1.lines);
+  check('a title note is added, the comment kept',s1.ok&&!!p1&&p1.note==='a note'&&s1.lines[1].endsWith('# keep'),JSON.stringify(s1));
+  const s2=editorCore.setTitleNote(s1.lines.slice(),0,'other'), p2=s2.ok&&P(s2.lines);
+  check('a title note is replaced in place',s2.ok&&!!p2&&p2.note==='other'&&s2.lines.filter(l=>/^title/.test(l)).length===1,JSON.stringify(s2));
+  const s3=editorCore.setTitleNote(s2.lines.slice(),0,''), p3=s3.ok&&P(s3.lines);
+  check('an empty text removes the title note',s3.ok&&!!p3&&p3.note==null&&!/note=/.test(s3.lines.join('\n')),JSON.stringify(s3));
+  check('no title, no note',editorCore.setTitleNote(['figdown 0.6 block','node a "A"'],0,'x').ok===false);
+}
 // Design record §3.4: an emitter that DROPS a line keeps its trailing comment
 // as a line of its own. Each delete below drops the line the comment sits on.
 const dropKeep=['figdown 0.5 topology','title "T" # t-note','class c "C" # c-note','group g "G" # g-note','node a "A" in=g class=c',
@@ -642,6 +824,9 @@ passBuilt('a pin goes under a commented layout marker, not under a second one',l
 const idEnd=['figdown 0.1 block','node a_ "A"','node a_b "AB"','layout','pin a_ at=(1,2)','pin a_b at=(9,9)'];
 passBuilt('id token-end matcher handles legal trailing underscore ids',idEnd,editorCore.upsertPin(idEnd.slice(),0,'a_',{at:'(3,4)'}),(d,ls)=>d.pins.a_.fx===3&&d.pins.a_b.fx===9&&ls.includes('pin a_b at=(9,9)'));
 const inherited=['figdown 0.1 block','class hot "Hot" fill=#fee2e2 stroke=#111 style=dashed','node a "A" fill=#ffffff stroke=#222 style=dotted class=hot','flow right'].join('\n');
+// `render` copies the model before resolving classes, so the
+// inherited value shows in the DRAWING, not in the parsed model.
+const inheritedDrawn=(svg,key)=>key==='fill'?svg.includes('#fee2e2'):key==='stroke'?svg.includes('#111'):svg.includes('stroke-dasharray');
 for(const key of ['fill','stroke','style']){
   const plan=editorCore.prepareGuiEdit(inherited,0,({lines})=>editorCore.rewriteOption(lines,0,'node','a',key,''),
     ({after})=>editorCore.declarationOptionAbsent(after,0,'node','a',key),{},1);
@@ -649,7 +834,7 @@ for(const key of ['fill','stroke','style']){
   if(plan.ok){
     const parsed=engine.parse(plan.after);
     const rendered=parsed.errs.length?null:engine.render(parsed.doc,{title:true});
-    check('Clear '+key+' keeps the inherited effective model valid',!parsed.errs.length&&rendered&&!(rendered.errs||[]).length&&parsed.doc.nodes[0][key]!==undefined,
+    check('Clear '+key+' keeps the inherited effective model valid',!parsed.errs.length&&rendered&&!(rendered.errs||[]).length&&inheritedDrawn(rendered.svg,key),
       parsed.errs.concat(rendered&&rendered.errs||[]).join('; '));
   }
 }
@@ -813,6 +998,30 @@ const tdA=['figdown 0.1 table','table t "T"','| H0 | H1 | H2 | H3 |','|---|---|-
 passBuilt('row delete on a 2-D span head moves the colspan continuations with it',tdA,editorCore.deleteTableRow(tdA.slice(),0,'t',3),(d,ls)=>ls.some(x=>x==='| T7 || T10 ||'));
 const tdB=['figdown 0.1 table','table t "T"','|  | H0 | H1 | H2 |','|---|---|---|---|','|  | T0 | T1 ||','|  | T2 |^^|^^|'];
 passBuilt('row delete on a 2-D span head in the first data row leaves a valid table',tdB,editorCore.deleteTableRow(tdB.slice(),0,'t',1),(d,ls)=>ls[ls.length-1]==='|  | T2 | T1 ||');
+// COLSPAN-EMPTY-CELL-SPELLING: from `figdown 0.6` a merge is the written token `<<`,
+// and every source-level table edit above must read and write THAT spelling
+// where the section declares it, and the zero-length segment where it does not.
+const tok6=['figdown 0.6 table','table t "T"','| A | << | C |','|---|---|---|','| w | << | o |','| x | y | p |','cell (1,1) fill=#fecaca'];
+check('0.6: a `<<` continuation cell refuses direct text editing',
+  (r=>r&&r.ok===false&&/merged continuation/.test(r.error))(editorCore.setTableCellText(tok6.slice(),0,'t','1',2,'no')));
+passBuilt('0.6: literal text `<<` is written escaped and reads back as text',tok6,editorCore.setTableCellText(tok6.slice(),0,'t','2',1,'<<'),d=>{
+  const c=d.blocks[0].rows[1].cells[0];return c.v==='<<'&&c.m===null;
+});
+passBuilt('0.6: a column inserted inside a `<<` span widens the span with `<<`',tok6,editorCore.insertTableColumn(tok6.slice(),0,'t',1),(d,ls)=>{
+  const t=d.blocks[0];return t.cols.length===4&&t.heads[0][1].m==='left'&&t.heads[0][2].m==='left'&&ls.some(x=>/^\| w \| << \| << \| o \|$/.test(x));
+});
+passBuilt('0.6: column delete on a `<<` span head moves the text and keeps the mark',tok6,editorCore.deleteTableColumn(tok6.slice(),0,'t',1),(d,ls)=>{
+  const mk=d.blocks[0].marks||[];return mk.length===1&&mk[0].r===1&&mk[0].c===1&&d.blocks[0].rows[0].cells[0].v==='w';
+});
+const tdA6=['figdown 0.6 table','table t "T"','| H0 | H1 | H2 | H3 |','|---|---|---|---|','| T0 | T1 | T2 | T3 |','| T4 | << | T5 | T6 |','| T7 | << | T8 | T9 |','|^^|^^| T10 | << |'];
+passBuilt('0.6: row delete on a 2-D span head moves the `<<` continuations with it',tdA6,editorCore.deleteTableRow(tdA6.slice(),0,'t',3),(d,ls)=>ls.some(x=>x==='| T7 | << | T10 | << |'));
+// POSITIONAL-FLAG-SPELLING: from `figdown 0.6` the row mark is `mark=highlight`.
+const mk6=['figdown 0.6 table','table t "T"','| A | B |','|---|---|','| w | o |','| x | p |','cell 2 mark=highlight'];
+passBuilt('0.6: a row highlight is inserted as mark=highlight',mk6.slice(0,6),editorCore.setTableRowHighlight(mk6.slice(0,6),0,'t',1,true),(d,ls)=>
+  d.blocks[0].rowmarks.some(x=>x.r===1)&&ls.some(x=>x==='cell 1 mark=highlight'));
+passBuilt('0.6: row delete re-addresses a mark=highlight line',mk6,editorCore.deleteTableRow(mk6.slice(),0,'t',1),(d,ls)=>
+  d.blocks[0].rowmarks.length===1&&d.blocks[0].rowmarks[0].r===1&&ls.some(x=>x==='cell 1 mark=highlight'));
+passBuilt('0.6: removing a mark=highlight line',mk6,editorCore.setTableRowHighlight(mk6.slice(),0,'t',2,false),d=>!(d.blocks[0].rowmarks||[]).length);
 const gsDelRow=editorCore.deleteTableRow(gsBase.slice(),0,'t',1);
 passBuilt('row delete re-addresses option-first and quoted cell marks and the quoted highlight',gsBase,gsDelRow,(d,ls)=>{
   const mk=(d.blocks[0].marks||[]).map(m=>m.r+','+m.c).sort().join(' ');
@@ -959,7 +1168,7 @@ passBuilt('word= on the SECOND bitfield changes that block and leaves the first 
   twoBits,wordB2,d=>d.blocks.find(x=>x.id==='b1').word===32&&d.blocks.find(x=>x.id==='b2').word===8);
 check('no GUI postcondition re-finds a typed block by position',
   !/firstTypedBlock\(parsed\./.test(html)&&
-  occurrences(uiFunction('buildBitfieldInspector'),"(parsed.docs[sectionIndex].blocks||[]).find(x=>x.type==='bitfield'&&x.id===block.id)")===4&&
+  occurrences(uiFunction('buildBitfieldInspector'),"(parsed.docs[sectionIndex].blocks||[]).find(x=>x.type==='bitfield'&&x.id===block.id)")===5&&
   uiFunction('buildTableInspector').includes("const nt=(parsed.docs[sectionIndex].blocks||[]).find(x=>x.type==='table'&&x.id===t.id);return !!nt&&((nt.rowmarks||[]).some(x=>x.r===row)===on);"),
   '');
 // A numeric option is read back as a NUMBER: `gap=8.0`, `word=08` and
@@ -968,7 +1177,7 @@ check('no GUI postcondition re-finds a typed block by position',
 check('numeric postconditions compare values, not spellings',
   engine.parse('figdown 0.1 table\ntable t "T"\n| A |\n|---|\n| 1 |\nwidth 70.0').doc.blocks[0].width.vals[0].v===70&&
   uiFunction('buildInspector').includes("key==='gap'?Number(x.gap)===Number(val)")&&
-  uiFunction('buildBitfieldInspector').includes('return !!b&&b.word===Number(value);')&&
+  uiFunction('buildBitfieldInspector').includes('return !!b&&(value===\'\'||b.word===Number(value));')&&
   uiFunction('buildTableInspector').includes("String(Number(v.replace(/%$/,'')))+(v.endsWith('%')?'%':'')"),'');
 check('the inspector break postcondition counts breaks rather than asking whether any exists',
   uiFunction('buildBitfieldInspector').includes("(b.fields||[]).filter(f=>f.wrap).length===breaks+1")&&

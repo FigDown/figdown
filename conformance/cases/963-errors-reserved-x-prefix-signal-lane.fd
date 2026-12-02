@@ -2,7 +2,7 @@
 #
 # The lane-mode half of `909-errors-reserved-x-prefix`. A `signal` line is
 # split in lane mode, because a lane may hold `=`, so an unregistered `k=v`
-# stays positional. Until this release an `x-` option key there therefore got
+# stays positional. Until 0.5 an `x-` option key there therefore got
 # `unexpected argument "x-k=1"`, the text a stray word gets, instead of the
 # RESERVED diagnostic every other option-key position gives. Lines 14 and 15
 # pin that diagnostic; line 16 pins that an ordinary unknown key keeps the

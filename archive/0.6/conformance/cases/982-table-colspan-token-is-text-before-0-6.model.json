@@ -1,0 +1,76 @@
+{
+  "header": {
+    "version": "0.5",
+    "genre": "table"
+  },
+  "flow": "right",
+  "classes": [],
+  "planes": [
+    {
+      "id": "base",
+      "z": 0
+    }
+  ],
+  "nodes": [],
+  "groups": [],
+  "edges": [],
+  "ranks": [],
+  "pins": [],
+  "thresholds": [],
+  "bands": [],
+  "bundles": [],
+  "regions": [
+    {
+      "genre": "table",
+      "id": "t",
+      "label": "Before 0.6",
+      "heads": [
+        [
+          {
+            "v": "A"
+          },
+          {
+            "v": "",
+            "merge": "left"
+          },
+          {
+            "v": "C"
+          }
+        ],
+        [
+          {
+            "v": "A"
+          },
+          {
+            "v": "B"
+          },
+          {
+            "v": "C"
+          }
+        ]
+      ],
+      "aligns": [
+        "none",
+        "none",
+        "none"
+      ],
+      "rows": [
+        {
+          "cells": [
+            {
+              "v": "<<"
+            },
+            {
+              "v": "x"
+            },
+            {
+              "v": "y"
+            }
+          ],
+          "line": 10
+        }
+      ],
+      "line": 6
+    }
+  ]
+}

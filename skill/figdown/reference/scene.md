@@ -9,7 +9,7 @@ vocabulary; nothing below is authority for any other genre.
 **Every scene genre declares its own words.** There are four, and each one's
 vocabulary is declared once, in its own file:
 
-| genre on line 1 | where its vocabulary is declared |
+| genre on the header line | where its vocabulary is declared |
 |---|---|
 | `block` | this file |
 | `topology` | `experimental/topology.md` |
@@ -118,9 +118,8 @@ declarations are separate.
 carries no meaning. Use `group` plus `in=` on each member, and `gap=0` when
 the source drawing shows the parts flush.
 
-**Presentation attributes work on everything.** `style=dashed`, `fill=` and
-`stroke=` are legal on any element, groups included. There is no restriction
-by element kind — only the two-channel rule: an `edge` has no
+**Presentation attributes work on most elements; which element takes which is
+listed in core §5.** Beyond that, the two-channel rule: an `edge` has no
 interior, so `fill=` on one is an error naming `stroke=`.
 
 **Colour that means something must be a `class` with `stroke=`.** The
@@ -206,7 +205,8 @@ do not infer a participant, an edge or a category from it. A `note=` on
 `title` is about the **figure** and about no element.
 
 **What it is not.** It is not `description=`. The two divide by AUDIENCE:
-`description=` is machine-facing and draws nothing beyond an SVG `<title>`;
+`description=` is machine-facing and draws nothing beyond an SVG `<title>`
+(on a node from `figdown 0.6`, and it is not visible when the SVG is embedded as an image);
 `note=` is human-facing and always draws. And **where a typed slot exists,
 a note is never where the fact lives** — a category is a `class` meaning, a
 containment is `in=`, a direction is the operator. If a note's text looks

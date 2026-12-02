@@ -307,11 +307,12 @@ const RETIRED_SHAPES = {
 };
 
 function parseArgs(argv) {
-  const out = { write: false, flagExp: false, colorMeans: null, paths: [] };
+  const out = { write: false, flagExp: false, colorMeans: null, colspanToken: false, paths: [] };
   for (const a of argv) {
     if (a === '--write') out.write = true;
     else if (a === '--dry-run') out.write = false;
     else if (a === '--flag-experimental') out.flagExp = true;
+    else if (a === '--to-0.6') out.colspanToken = true;
     else if (a === '--color-means=fill') out.colorMeans = 'fill';
     else if (a === '--color-means=text') out.colorMeans = 'text';
     else if (a.startsWith('-')) throw new Error('unknown flag ' + a);
@@ -863,7 +864,81 @@ function applySizeMerge(lines, changes) {
   }
 }
 
-function migrateText(text, colorMeans) {
+function migrateText(text, colorMeans, opts) {
+  const r = migrateTextCore(text, colorMeans);
+  if (!(opts && opts.colspanToken)) return r;
+  const c = colspanTokenText(r.text);
+  if (!c.changes.length) return r;
+  const changes = r.changes.concat(c.changes);
+  changes.sort((a, b) => a.line - b.line);
+  return Object.assign({}, r, { text: c.text, changes });
+}
+
+// OPT-IN (`--to-0.6`), because nothing forces it: a section that declares
+// `figdown 0.5` or earlier keeps reading an empty segment as a merge (core
+// §13.7.2b), so this rewrite is not part of the default chain. It moves a
+// SECTION's tables to the 0.6 spellings: (`COLSPAN-EMPTY-CELL-SPELLING`) every empty `||` segment
+// becomes ` << `, and a cell whose whole text was `<<` becomes `\<<` so no text
+// changes meaning (a cell whose whole text is `\<<` has no 0.6 spelling, core
+// genres/table.md); and (`POSITIONAL-FLAG-SPELLING`) a bare row flag `cell <row> highlight` becomes
+// `cell <row> mark=highlight`. Both ship in `figdown 0.6`, so ONE flag moves both:
+// raising the header for one and leaving the other would hand back a document
+// the new header refuses. (genres/table.md), and the header is
+// raised to `figdown 0.6`. A section with no pipe row is left alone. A section
+// whose other lines would not parse under 0.6 is refused by the tool's own
+// parse-the-output check, as every rewrite is.
+function colspanTokenText(text) {
+  const lines = text.split('\n');
+  const changes = [];
+  const secs = [];                       // [{hdr, ver, rows:[{i,out}], marks:[i]}]
+  let cur = null;
+  lines.forEach((line, i) => {
+    const bare = stripComment(line).trim();
+    const hm = /^figdown\s+(0\.\d+)(\s+\S+)?/.exec(bare);
+    if (hm) { cur = { hdr: i, ver: hm[1], rows: [], marks: [] }; secs.push(cur); return; }
+    if (cur && /^cell(\s|$)/.test(bare) && /(^|\s)highlight(\s|$)/.test(bare)) { cur.marks.push(i); return; }
+    const t = line.trim();
+    if (!cur || !t.startsWith('|') || !t.endsWith('|') || t.length < 2) return;
+    const inner = t.slice(1, -1), segs = []; let acc = '';
+    for (let k = 0; k < inner.length; k++) {
+      if (inner[k] === '\\' && inner[k + 1] === '|') { acc += '\\|'; k++; }
+      else if (inner[k] === '|') { segs.push(acc); acc = ''; }
+      else acc += inner[k];
+    }
+    segs.push(acc);
+    if (segs.every(x => /^\s*:?-+:?\s*$/.test(x))) { cur.rows.push({ i, out: line }); return; }
+    const next = segs.map((x, c) => {
+      if (x.length === 0) return c === 0 ? x : ' << ';
+      const tx = x.trim();
+      if (tx === '<<') return x.replace('<<', '\\<<');
+      return x;
+    });
+    const out = line.slice(0, line.indexOf('|')) + '|' + next.join('|') + '|' + line.slice(line.lastIndexOf('|') + 1);
+    cur.rows.push({ i, out });
+  });
+  for (const sec of secs) {
+    if (!(sec.ver < '0.6') || !(sec.rows.length || sec.marks.length)) continue;
+    const old = lines[sec.hdr];
+    lines[sec.hdr] = old.replace(/figdown(\s+)0\.\d+/, 'figdown$10.6');
+    changes.push({ line: sec.hdr + 1, rule: 'colspan-token-header (`COLSPAN-EMPTY-CELL-SPELLING`)', before: old.trim(), after: lines[sec.hdr].trim() });
+    for (const r of sec.rows) {
+      if (r.out === lines[r.i]) continue;
+      changes.push({ line: r.i + 1, rule: 'colspan-token (`COLSPAN-EMPTY-CELL-SPELLING`)', before: lines[r.i].trim(), after: r.out.trim() });
+      lines[r.i] = r.out;
+    }
+    for (const i of sec.marks) {
+      const cm = commentOf(lines[i]);
+      const code = cm ? lines[i].slice(0, lines[i].length - cm.length) : lines[i];
+      const out = code.replace(/(^|\s)highlight(?=\s|$)/, '$1mark=highlight') + (cm || '');
+      if (out === lines[i]) continue;
+      changes.push({ line: i + 1, rule: 'row-mark-key (`POSITIONAL-FLAG-SPELLING`)', before: lines[i].trim(), after: out.trim() });
+      lines[i] = out;
+    }
+  }
+  return { text: lines.join('\n'), changes };
+}
+
+function migrateTextCore(text, colorMeans) {
   // See the `color=` block below for the full idempotence argument.
   const bare = text.split('\n').map(stripComment).join('\n');
   const hasText = /(^|\s)text\s*=/m.test(bare);
@@ -1973,7 +2048,7 @@ function main() {
 
   for (const f of files) {
     const text = fs.readFileSync(f, 'utf8');
-    const r = migrateText(text, args.colorMeans);
+    const r = migrateText(text, args.colorMeans, args);
     let reports = r.reports;
     if (args.flagExp) {
       reports = r.rawReports.filter(x =>
@@ -2040,7 +2115,7 @@ function main() {
 // never a second copy of the rewrite table. `introducedErrors` is exported for
 // the same reason: tools/migrate-check.js proves REFUSAL (c) against the code
 // that actually runs.
-module.exports = { migrateText, introducedErrors };
+module.exports = { migrateText, introducedErrors, colspanTokenText };
 
 if (require.main === module) {
   try {

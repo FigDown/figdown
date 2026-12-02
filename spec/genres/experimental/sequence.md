@@ -245,12 +245,31 @@ an `InteractionFragment` and an `InteractionOperand` contains the fragments
 that occur when its branch is taken (UML 2.5.1 §17.12.13), which is where the
 scope comes from.
 
-Two consequences are deliberate. An occurrence inside an operand still
-restates one written OUTSIDE it, because the outer state is on every path into
-the branch. And an occurrence AFTER a fragment is compared with the last one
-outside it, not with whatever an operand left behind — **which branch ran is
-exactly what the figure does not say**. Outside operands nothing changed: a
-linear restatement is the same error it always was.
+**A FRAGMENT BOUNDARY RESETS THE COMPARISON (owner decision
+2026-11-13).** The scope rule above went on to compare an occurrence AFTER a
+fragment with the last one written outside it, and to compare an occurrence
+INSIDE an operand with one written outside the fragment. Both were wrong about
+the figure. Which branch of an `alt` ran is exactly what the figure does not say,
+so `state c "IDLE"`, an operand that writes `state c "WAIT"`, then `state c
+"IDLE"` again is a real transition back and was refused as a restatement; and
+`state c "IDLE"` outside followed by `state c "IDLE"` inside an operand is not
+something the author can tell from the figure either. The rule is now one
+sentence: **an occurrence is compared only with the lifeline's previous `state`
+when both sit in the SAME container and no fragment or operand opens between
+them.** Entering a fragment and leaving one both reset it. What is still
+refused is the linear restatement, two occurrences inside one operand, and two
+in one container with nothing between them; what stopped being refused is a pair
+across a boundary, which is a restatement the figure cannot show. The cost is
+stated: a genuine restatement across a boundary is no longer caught (rare;
+`description=` is where such a fact goes). Pinned by case 986; case 296 keeps
+the two refusals that stand. Siblings are unchanged — occurrences in different
+operands of one fragment are exclusive and never restate each other.
+
+A third consequence follows from core §8.3.1 (one fault is one error). A
+`state` whose `in=` names no fragment or operand has lost its scope, so it is
+compared with nothing, and the lifeline's NEXT `state` is compared with nothing
+before it either — the lost scope could sit anywhere between the two. The
+unknown `in=` is the one error; it does not also produce a restatement.
 
 ### `fragment` is a PARTIAL borrow, and the debt is larger than a head-noun reduction
 
@@ -390,6 +409,53 @@ on the unknown-option path rather than on the inapplicable-key path — a
 refusal can be named without the spelling being registered, and no other
 genre accepts it either.
 
+### Reserved, not landed — a phase bracket over a run of messages (OPEN GAP, owner decision 2026-11-14)
+
+**This genre has no spelling for a labelled bracket over a contiguous run of
+messages that states no ordering of its own, and the gap is real and open.**
+RFC 8446 §2 Figure 1 draws three such brackets (Key Exchange, Server Parameters,
+Authentication); the PoC figure `decisions/registry.md` is
+the measured case, and it is **one figure** — no other sequence figure in the
+repository wants one, and the production corpus has not been measured for it.
+
+**Why nothing was added.** UML 2.5.1 and ITU-T Z.120 have no such construct, so
+there is no standard to take the word from (single-source vocabulary, `UNSAFE-DEFAULT-ELIMINATION`).
+Every one of `fragment`'s twelve `type=` values carries an ordering or
+conditional meaning, so borrowing one for a phase would tell a reading agent
+something the RFC does not say. A thirteenth `type=` value would leave UML's
+closed set. Mermaid's `rect` and PlantUML's `== title ==` are tool spellings,
+not standards. One figure is not the evidence that spends a language-wide
+spelling.
+
+**Write instead:** put the phase name in the first message's label of the run,
+or in `description=`; do not use a `fragment` whose operator the figure does not
+mean.
+
+**Rejected.** `fragment type=phase` or a new `phase` keyword (a coinage, and a
+non-UML member of a UML set); `fragment type=seq` as a stand-in (asserts weak
+sequencing). **The second layer is separate:** a bracket over the SUB-messages
+inside one arrow is blocked by the locator problem (`CROSS-BLOCK-REFERENCES`/`ANNOTATION-LOCATOR-SPLIT`), not by
+vocabulary.
+
+**Reopens if** a corpus audit of real sequence figures finds phase-style
+groupings at a rate that clears the bar `decision` cleared (22% over 216
+nodes), or a standard that attests the construct is found. Until then this
+section is the pointer: the gap is **to be filled, not denied**.
+
+**First measured evidence (2026-11-21, hand counts, steps about +/-10%, a skim of headings and
+key sections of private multi-party flow documents, not sequence figures).** Of 27 flows, 18 name
+their phases, 4 imply them and 5 have none; of the 22 flows with phases, 7 nest, 21 have a phase
+spanning only a subset of the lifelines, and 9 hold an alt or loop inside a phase; typical 2-5
+phases, long runbooks 7-17. Only 8 of the 27 are machine-to-machine exchanges (3 name phases, 1
+implies them, all four of 6 or more messages; the four of 2-6 messages have none); the other 19 are
+operator runbooks whose lifelines are roles. **Why this is not yet the audit above:** the unit is
+a flow, not a node, so it cannot be set against the 22% bar; the sources are step lists and
+headings, which show that documents group phases, not that a figure needs a bracket. **What it does
+fix for any future spelling:** a bracket must be able to span only some lifelines, must nest, and
+must coexist with a fragment (today one level of fragment nesting is the limit). The gap stays
+open; the next measurement wanted is machine-to-machine flows whose source actually draws a
+labelled band.
+
 ### Reserved, not landed — the source's own escape from a partial order
 
 **UML's escape hatch is `GeneralOrdering`, and this genre deliberately leaves
@@ -459,7 +525,7 @@ and the bars fell with it. This is a limit stated, not a gap apologised for.
 ### `note=` draws in a note column
 
 `note=` on a `lifeline`, `message`, `state`, `fragment` or `operand` draws,
-under core §2.9's contract; until this release only the `title` note did. A
+under core §2.9's contract; until 0.5 only the `title` note did. A
 ladder has no free space between its rows — the row pitch is chosen so that
 labels clear each other and nothing more — so the one site a note has is a
 **note column** to the right of all other ink. The placement, normative
@@ -711,8 +777,8 @@ own constructs. The profile is the core profile plus:
 - `operand` with no `in=`, a container with **no members**, an `in=` naming a
   lifeline, a **split run**, a **cycle**, a fragment nested **two levels
   deep**, a `state` with no quoted name, a `state` that restates its
-  lifeline's current state in an enclosing scope (sibling operands never
-  restate each other), and a message endpoint that is not a declared
+  lifeline's previous state in the same container with no fragment between
+  them (a fragment boundary resets the check), and a message endpoint that is not a declared
   lifeline — each has
   its own sentence, and each states the model fact it rests on.
 

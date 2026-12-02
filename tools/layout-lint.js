@@ -674,8 +674,37 @@ function f5AntiParallel(a, b, tol) {
 // Returns { flagged: [text,...], considered } for one rendered scene SVG.
 // Faithful port of the verified F5 prototype (turnstile 0, 9 real defects).
 // It reuses this file's own readers.
-function computeF5(svgText, tx, ty, edges, nodes, labels) {
+//
+// F5o — the OWNER-AWARE twin (owner decision 2026-11-13), the same
+// function with `doc` supplied. §14.3's rule is geometric on purpose: it needs
+// nothing but the drawing, so any second implementation can check it. That is
+// also its blind spot — it compares the two nearest edges whoever they belong
+// to, so a label sitting on someone else's edge passes whenever its own edge is
+// the second nearest and far enough behind the first. The reference engine's
+// OWN output carries the answer (`data-edge` names each drawn edge and the
+// document says which connector the label text belongs to — the key F6 uses),
+// so this tool can ask the question the floor is really about: margin =
+// d(nearest OTHER edge) - d(OWN edge), negative when the label is nearer to
+// someone else's. A label whose text names no single drawn edge (a repeated
+// text, a label the document does not carry) keeps the geometric pair, so
+// nothing is measured less than before. It is an ADVISORY axis beside F5, not a
+// replacement, because §14.3 is normative and its argument — a reader has no
+// more knowledge of ownership than a checker — is about the drawing alone.
+function f5OwnKeys(doc) {
+  const owners = new Map();
+  for (const e of ((doc && doc.edges) || [])) {
+    const key = e.id !== undefined && e.id !== null ? String(e.id) : String(e.line);
+    for (const t of [e.mid, e.tail, e.head]) {
+      if (typeof t !== 'string' || !t) continue;
+      if (!owners.has(t)) owners.set(t, new Set());
+      owners.get(t).add(key);
+    }
+  }
+  return owners;
+}
+function computeF5(svgText, tx, ty, edges, nodes, labels, doc) {
   if (!edges.length) return { flagged: [], considered: 0 };
+  const owners = doc ? f5OwnKeys(doc) : null;
   const halos = f5HaloKeys(svgText, tx, ty);
   const flagged = [];
   let considered = 0;
@@ -709,11 +738,14 @@ function computeF5(svgText, tx, ty, edges, nodes, labels) {
     // question, "which line does this word name", has one answer here: the
     // trunk. Members of DIFFERENT buses, and a bus against any other edge, are
     // compared exactly as before.
-    const perEdge = edges.map(e => ({ e, d: f5EdgeMin(C, e) }));
-    const busMin = new Map();
+    const mine = owners ? owners.get(L.text) : null;
+    const perEdge = edges.map(e => ({ e, d: f5EdgeMin(C, e),
+      own: !!mine && e.line !== null && e.line !== undefined && mine.has(String(e.line)) }));
+    const busMin = new Map(), busOwn = new Map();
     for (const r of perEdge) if (r.e.bus) {
       const cur = busMin.get(r.e.bus);
       if (cur === undefined || r.d < cur) busMin.set(r.e.bus, r.d);
+      if (r.own) busOwn.set(r.e.bus, true);
     }
     const seenBus = new Set();
     const ds = perEdge.filter(r => {
@@ -721,13 +753,19 @@ function computeF5(svgText, tx, ty, edges, nodes, labels) {
       if (seenBus.has(r.e.bus)) return false;
       seenBus.add(r.e.bus);
       r.d = busMin.get(r.e.bus);
+      r.own = !!busOwn.get(r.e.bus);
       return true;
     }).sort((a, b) => a.d - b.d);
     if (ds.length < 2) continue;
     considered++;
-    const margin = ds[1].d - ds[0].d;
+    let a0 = ds[0], b0 = ds[1];
+    if (owners) {
+      const ownRows = ds.filter(r => r.own), otherRows = ds.filter(r => !r.own);
+      if (ownRows.length && otherRows.length) { a0 = ownRows[0]; b0 = otherRows[0]; }
+    }
+    const margin = b0.d - a0.d;
     const nodeD = nodes.length ? Math.min(...nodes.map(n => f5NodeBorderDist(C, n))) : Infinity;
-    const anti = f5AntiParallel(ds[0].e, ds[1].e, 5);   // filter (4)
+    const anti = f5AntiParallel(a0.e, b0.e, 5);   // filter (4)
     const nodeBorderFP = nodeD < 18;                     // filter (2)
     if (margin < F5_M && !anti && !nodeBorderFP) flagged.push(L.text);
   }
@@ -1293,6 +1331,10 @@ function analyzeSvg(svgText, doc) {
   m.f5 = f5.flagged.length;
   m.f5Flagged = f5.flagged;
   m.f5Considered = f5.considered;
+  const f5o = computeF5(svgText, tx, ty, edges, nodes, labels, doc);
+  m.f5o = f5o.flagged.length;
+  m.f5oFlagged = f5o.flagged;
+  m.f5oConsidered = f5o.considered;
   const f6 = computeF6(svgText, tx, ty, edges, doc);
   m.f6 = f6.flagged.length;
   m.f6Flagged = f6.flagged;
@@ -1375,8 +1417,43 @@ const NOT_JUDGED = [
 // clean figure that gains its first — is reported as a regression. F6 is
 // ADVISORY: it is absent from score(), from --max-score and from --strict, so
 // the regression is printed and does not fail the gate while the axis soaks.
+// ── F5o RATCHET BASELINE (the owner-aware twin of F5) ────────────
+// Same contract as F6_BASELINE: a TOLERATED count, never a target; ADVISORY, so a
+// regression is printed and does not fail the gate while the axis soaks. The
+// numbers are what the owner-aware question measures over figures nobody moved
+// to produce them, and they are the honest residue of the placement work in
+// engine-backlog items 26/27. Examples are real: link-bundle-lag's `ge-0/0/1`
+// sits 0.5 px from the neighbouring member's line and 6.5 px from its own; tcp's
+// `rcv FIN,ACK / snd ACK` is 65 px from its own edge and 37 px from another.
+const F5O_BASELINE = {
+  'examples/statechart/bfd-session.fd':           6,
+  'examples/statechart/dhcp-client.fd':           6,
+  'examples/link-bundle-lag.fd':                  3,
+  'examples/packet-ingress.fd':                   1,
+  'examples/patterns/state-b.fd':                 1,
+  'examples/showcase/tcp-state-machine.fd':       2,
+};
+// ── AUTO RATCHET BASELINE (the pin-stripped score) ───────────────
+// A pinned figure scores what its author's hand made it score, so the engine's
+// own placement is invisible exactly where it is weakest. `auto` is the weighted
+// score of the same figure with its `pin` lines removed. ADVISORY, like F6 and
+// f5o: a figure whose `auto` exceeds its entry is printed as REGRESSED and does
+// not fail the gate while the axis soaks. An entry is a TOLERATED score, never a
+// target; a figure with no entry is expected to score 0 stripped, and the eight
+// below (of 16 pinned figures) are the whole of the non-zero set at the day the
+// axis was added.
+const AUTO_BASELINE = {
+  'examples/statechart/dhcp-client.fd':                        18,
+  'examples/reference/experimental/block-experimental.fd':      2,
+  'examples/reference/experimental/flowchart.fd':               2,
+  'examples/reference/experimental/topology.fd':                6,
+  'examples/patterns/state-a.fd':                               4,
+  'examples/reference/block.fd':                               16,
+  'examples/showcase/tcp-state-machine.fd':                    40,
+  'examples/srl-evpn-irb.fd':                                   8,
+};
 const F6_BASELINE = {
-  // A shaft grazing the band name at 2.8 px, not a strike. Until this release
+  // A shaft grazing the band name at 2.8 px, not a strike. Until 0.5
   // this edge was drawn as a plain <line> because `routeAround` reported
   // "boxed in" for it — the detour the padded name obstacle asked for was
   // blocked by the neighbouring group rects. GROUP-BOUNDARY-OBSTACLE makes it a
@@ -1684,6 +1761,18 @@ function main() {
       continue;
     }
 
+    // `auto` (owner decision 2026-11-13): the same figure with its
+    // `pin` lines removed, so the engine's OWN placement is measured where the
+    // author's hand placement would otherwise hide it. Null when the figure has
+    // no pin or the stripped source does not render.
+    metrics.auto = null;
+    if (/^\s*pin\s/m.test(src.split('\n').map(l => l.trim().startsWith('#') ? '' : l).join('\n'))) {
+      const stripped = src.split('\n').filter(l => !/^\s*pin\s/.test(l)).join('\n');
+      const r2 = renderWithRetry(engine, stripped, fdPath);
+      if (r2.ok) {
+        try { const m2 = analyzeSvg(r2.svg, r2.doc); m2.offcv = 0; metrics.auto = score(m2); } catch (e) { /* unmeasured */ }
+      }
+    }
     rows.push({ file: rel, relRoot: path.relative(projectRoot, fdPath),
                 ...metrics, score: score(metrics) });
   }
@@ -1969,6 +2058,62 @@ function main() {
     console.log('  This axis DOES NOT GATE while it soaks: not in score(), not in');
     console.log('  --max-score, not in --strict. It becomes a floor rule when it reaches 0,');
     console.log('  by the route F5 is taking.');
+  }
+
+  // ── F5o — owner-aware label association, ADVISORY ──────────────────────────
+  {
+    let flagged = 0, considered = 0;
+    const residue = [], regressed = [], cleared = [];
+    for (const r of rows) {
+      considered += (r.f5oConsidered || 0);
+      flagged    += (r.f5o || 0);
+      const base = F5O_BASELINE[r.relRoot] || 0;
+      if (r.f5o > base) regressed.push({ file: r.relRoot, base, now: r.f5o, labels: r.f5oFlagged || [] });
+      else if (r.f5o > 0) residue.push({ file: r.relRoot, now: r.f5o, base, labels: r.f5oFlagged || [] });
+      else if (base > 0) cleared.push({ file: r.relRoot, base });
+    }
+    console.log('');
+    console.log('F5o — owner-aware label association (§14.3 read with the document; ADVISORY ratchet, M='
+                + F5_M + 'px):');
+    console.log('  ' + flagged + ' flagged / ' + considered
+                + ' edge labels considered   (a label nearer to ANOTHER edge than to its own, or within '
+                + F5_M + 'px of one)');
+    for (const x of residue)
+      console.log('  baseline  ' + pad(x.file, 46) + 'F5o ' + x.now + '/' + x.base
+                  + '  ' + x.labels.join(', '));
+    for (const x of cleared)
+      console.log('  cleared   ' + pad(x.file, 46) + 'F5o 0/' + x.base + '  — baseline may be lowered');
+    for (const x of regressed)
+      console.log('  REGRESSED ' + pad(x.file, 46) + 'F5o ' + x.now + ' > baseline ' + x.base
+                  + '  ' + x.labels.join(', '));
+    console.log('  This axis DOES NOT GATE while it soaks: not in score(), not in --max-score, not');
+    console.log('  in --strict. It stays beside F5 because §14.3 is normative and geometric.');
+  }
+
+  // ── auto — the engine's own placement, pins removed, ADVISORY ──────────────
+  {
+    const residue = [], regressed = [], cleared = [];
+    let measured = 0;
+    for (const r of rows) {
+      if (r.auto === null || r.auto === undefined) continue;
+      measured++;
+      const base = AUTO_BASELINE[r.relRoot] || 0;
+      if (r.auto > base) regressed.push({ file: r.relRoot, base, now: r.auto });
+      else if (r.auto > 0) residue.push({ file: r.relRoot, now: r.auto, base });
+      else if (base > 0) cleared.push({ file: r.relRoot, base });
+    }
+    console.log('');
+    console.log('auto — pin-stripped layout (ADVISORY ratchet): the weighted score of each pinned figure');
+    console.log('  with its `pin` lines removed, so the engine\'s own placement is measured where a');
+    console.log('  hand placement hides it.   ' + measured + ' pinned figure(s) measured');
+    for (const x of residue)
+      console.log('  baseline  ' + pad(x.file, 46) + 'auto ' + x.now + '/' + x.base);
+    for (const x of cleared)
+      console.log('  cleared   ' + pad(x.file, 46) + 'auto 0/' + x.base + '  — baseline may be lowered');
+    for (const x of regressed)
+      console.log('  REGRESSED ' + pad(x.file, 46) + 'auto ' + x.now + ' > baseline ' + x.base);
+    console.log('  This axis DOES NOT GATE while it soaks: not in score(), not in --max-score, not');
+    console.log('  in --strict. It is the first thing that notices the auto-layout getting worse.');
   }
 
   // ── align — axis-free orthogonality, ADVISORY, WIRED INTO NOTHING ──────────

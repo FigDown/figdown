@@ -1,0 +1,1 @@
+Line 6: "a--b" matches 2 edges — the pair form addresses a connector only where ONE runs between the two nodes. Give the connector you mean an id= and write that id as the member (figdown 0.5)

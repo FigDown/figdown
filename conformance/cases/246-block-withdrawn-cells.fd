@@ -1,4 +1,4 @@
-figdown 0.1 block
+figdown 0.3 block
 # `SCENE-KEYWORD-MEMBERSHIP`/`PAINT-ORDER-CONSTRUCT`: the cells WITHDRAWN from `block`. There are two,
 # and they are withdrawn by DIFFERENT rulings with different diagnostics —
 # which is the whole point of writing them in one file. The KEEP half of the

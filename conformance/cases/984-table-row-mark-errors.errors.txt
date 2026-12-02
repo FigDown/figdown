@@ -1,0 +1,8 @@
+Line 11: `highlight` as a bare word is not a row mark from figdown 0.6 — write `cell <row> mark=highlight`: a bare flag has no terminator, so a second one could not follow it, and the key form can. A section that declares figdown 0.5 or earlier still has the bare word: the header names the language the document was written in
+Line 12: unknown row mark "bold" — mark= takes a comma list of highlight
+Line 13: this position takes a BARE value: write mark=highlight — quoting a value drawn from a closed set suggests the position accepts arbitrary text, when it accepts only the listed spellings (SYNTAX-STYLE RULE 2.4)
+Line 14: duplicate row mark in mark=highlight,highlight
+Line 15: highlight is a ROW mark and takes the single-valued row form (cell <row> mark=highlight) — on a cell address it was SILENTLY DISCARDED and never reached the model, while the cell fill drew. A row tint and a cell fill paint the same channel, so writing both for one cell has no honest resolution: tint the row (cell <row> mark=highlight) or paint the cell (cell (<row>,<col>) fill=…/class=…), not both (MIGRATIONS 0.1)
+Line 16: highlight applies to data rows only
+Line 17: cell <row> mark=highlight takes no fill=, stroke= or class= — the row tint is fixed, and these keys were SILENTLY DROPPED: they never reached the model and nothing drew them. Tint the row (cell <row> mark=highlight), or paint a cell instead (cell (<row>,<col>) fill=…/class=…) (MIGRATIONS 0.5)
+Line 18: cell needs ([h]<row>,<col>) with fill=…/class=…, or <row> mark=highlight

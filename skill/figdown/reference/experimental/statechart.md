@@ -3,7 +3,7 @@
 The genre itself is outside the conformance surface: it may change or be
 **withdrawn** in a later `0.x` without a migration. A portable figure uses
 `block` instead — that is what these figures were spelled as before `figdown
-0.2`, and the rewrite back is one line.
+0.2`, and the rewrite back is one line per `state` and `transition` line.
 
 **It needs `figdown 0.2` on line 1.** `figdown 0.1 statechart` is a line
 error, and a deliberately named one: `genre "statechart" requires figdown 0.2`.
@@ -76,8 +76,9 @@ flow right
 spaces. Values from a fixed list are bare (`shape=box`, `style=dashed`,
 `flow right`); labels always take quotes.
 
-`shape=` is pure geometry and changes only the drawing — `shape=box` (the
-default), `shape=rounded`, `shape=circle`, `shape=ellipse`, `shape=diamond`,
+`shape=` is pure geometry and changes only the drawing — `shape=rounded`
+(the default for a `state`), `shape=box`, `shape=circle`, `shape=ellipse`,
+`shape=diamond`,
 `shape=cylinder`. `style=` takes `style=solid`, `style=dashed` or
 `style=dotted`. A class a transition joins MUST NOT declare `fill=` with no
 `stroke=` — that is an error naming `stroke=`; a class that declares **no

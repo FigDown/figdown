@@ -31,6 +31,18 @@ the figure do prose's job.
 2. Build + validate: `node <this-skill-dir>/build-svg.js X.fd`
    Errors come as `Line N: message` — fix and rerun until `OK`. Titles are not
    drawn by default (Markdown supplies the caption); `--with-title` opts in.
+   `build-svg.js --check <dir>` writes nothing and reports ok / engine-lag /
+   would-change / STALE / missing per figure (exit 1 on the last three).
+   `build-svg.js --version` prints the engine version alone; compare it with a
+   figure's `data-engine-version` to see whether the figure is behind.
+   `--report-pt[=WxH]` (default 660x340 pt, a 16:9 slide) writes nothing and
+   prints the body text size in points once each figure is scaled to that box;
+   FAIL under 14 pt (exit 1), WARN under 18. A figure that is too small is
+   fixed by splitting it, not by a font option.
+   `build-svg.js --model <file.fd|file.svg>` prints the figure's parsed meaning
+   (nodes, edges, classes) as JSON; for an `.svg` it reads the embedded source.
+   A long diagnostic that repeats on later lines is printed once; the later
+   lines read `same as line N`.
 3. Embed in Markdown — the SVG only, never `.fd` content. Below, `X` is the
    basename from step 1 and both paths are written relative to the **host
    document**, not to this skill. The source footer is the convention that
@@ -225,13 +237,14 @@ figdown 0.1 block           # REQUIRED first significant line; comments and
                             # A later `figdown 0.1 <genre>` starts a new
                             # section with its own genre; one file still
                             # renders to one SVG.
-                            # The VERSION is `0.1` to `0.5`. Write the
+                            # The VERSION is `0.1` to `0.6`. Write the
                             # LOWEST one that carries what the figure needs.
                             # `0.1` carries every other genre. `0.2` is the
                             # floor for `statechart` and `0.4` the floor for
                             # `sequence`: neither exists at `0.1`, and a
                             # version below a genre's floor is a line error
-                            # (`figdown 0.3 sequence` does not parse).
+                            # (`figdown 0.3 sequence` does not parse). A genre file names the
+                            # features that need `0.6`.
                             # Sections may differ; each declares its own.
 title "Some Title"          # optional; the quotes are REQUIRED
 # comments start with '#'; inside quotes the only escapes are \n \" \\

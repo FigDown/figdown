@@ -5,9 +5,12 @@
 > compatibility promise** (`CONSTRUCT-STATUS-TIERS`, 0.1; core
 > [§10](core.md#10-keyword-registry-conformance-modes-extensions)). An
 > implementation MAY support any of it; none of it is required **for a
-> document to be portable**, and any of it may change or be withdrawn in a
-> later `0.x` **without a migration entry**. A document that uses any of it
-> is not a portable v0.1 document.
+> document to be portable**, and any of it may change or be absent from a
+> later language version. **A withdrawal never reaches a document that
+> declares a version in which the construct was legal** (core
+> [§13.7.2b](core.md#1372b-a-withdrawal-is-gated-on-the-declared-version-05-dev152)):
+> it changes what the later version declares, not what the earlier one does.
+> A document that uses any of it is not a portable v0.1 document.
 >
 > **One exception, measured and stated: an implementation
 > that skips this file entirely CANNOT pass the normative conformance

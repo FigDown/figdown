@@ -49,9 +49,8 @@
         "planes": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 1,
-          "items": { "$ref": "#/$defs/plane" },
-          "$comment": "Always exactly one entry: `PAINT-ORDER-CONSTRUCT` withdrew the only directive that could declare a second."
+          "items": { "oneOf": [ { "$ref": "#/$defs/basePlane" }, { "$ref": "#/$defs/plane" } ] },
+          "$comment": "The implicit base is always the FIRST entry (an order the schema leaves to the prose). Exactly that one entry for every document that declares figdown 0.3 or later (`PAINT-ORDER-CONSTRUCT` withdrew the only directive that could declare a second); a scene-genre document that declares figdown 0.2 or earlier still has `plane` (core §13.7.2b) and carries one further entry per `plane` line, in document order."
         },
         "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
         "groups": { "type": "array", "items": { "$ref": "#/$defs/group" } },
@@ -85,7 +84,7 @@
         "version": {
           "type": "string",
           "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
-          "$comment": "The wire-grammar version AS THE DOCUMENT DECLARED IT (§13.7) — `0.1` … `0.5` today. A pattern rather than an enum by the policy above: the set gains exactly one token per language release, which is bookkeeping, and the authoritative acceptance test is the engine's own version gate, not this file. NOT the dev increment (0.5), which never appears in a model."
+          "$comment": "The wire-grammar version AS THE DOCUMENT DECLARED IT (§13.7) — `0.1` … `0.6` today. A pattern rather than an enum by the policy above: the set gains exactly one token per language release, which is bookkeeping, and the authoritative acceptance test is the engine's own version gate, not this file. NOT the dev increment (0.5), which never appears in a model."
         },
         "genre": {
           "type": "string",
@@ -109,20 +108,33 @@
         "fill": { "$ref": "#/$defs/color" },
         "stroke": { "$ref": "#/$defs/color" },
         "style": { "$ref": "#/$defs/style" },
+        "plane": { "$ref": "#/$defs/id", "$comment": "Only under a header that still declares `plane` (core §13.7.2b), and only when the class wrote one." },
         "line": { "$ref": "#/$defs/line" }
       }
     },
 
-    "plane": {
-      "title": "Plane (§12.2) — the implicit base, and nothing else",
+    "basePlane": {
+      "title": "Plane (§12.2) — the implicit base",
       "type": "object",
       "required": ["id", "z"],
       "additionalProperties": false,
       "properties": {
-        "id": { "const": "base", "$comment": "The only plane id the language can produce (`PAINT-ORDER-CONSTRUCT`)." },
-        "z": { "const": 0, "$comment": "Paint order among elements is DOCUMENT ORDER; z is 0 for the one plane there is." }
+        "id": { "const": "base" },
+        "z": { "const": 0 }
       },
-      "$comment": "A Plane carries NO `line`: the engine records none, and the one plane is never declared."
+      "$comment": "A Plane carries NO `line`: the engine records none, and the base is never declared. Under figdown 0.3 or later it is the only plane."
+    },
+
+    "plane": {
+      "title": "Plane (§12.2) — a plane declared under a header that still has `plane` (core §13.7.2b)",
+      "type": "object",
+      "required": ["id", "label", "z"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": ["string", "null"], "$comment": "The quoted label, null when none was written." },
+        "z": { "type": "integer", "$comment": "The `z-index=` integer, else the plane's 1-based position among the declared planes; need be neither unique nor contiguous, ties keep document order." }
+      }
     },
 
     "node": {
@@ -160,6 +172,7 @@
       "required": ["id", "line"],
       "additionalProperties": false,
       "properties": {
+        "plane": { "$ref": "#/$defs/id", "$comment": "Only under a header that still declares `plane` (core §13.7.2b), and only when the element wrote one." },
         "id": { "$ref": "#/$defs/id" },
         "label": { "type": "string" },
         "gap": { "type": "number", "minimum": 0, "$comment": "Member spacing in px (presentation)." },
@@ -179,6 +192,7 @@
       "required": ["id", "line"],
       "additionalProperties": false,
       "properties": {
+        "plane": { "$ref": "#/$defs/id", "$comment": "Only under a header that still declares `plane` (core §13.7.2b), and only when the element wrote one." },
         "id": { "$ref": "#/$defs/id" },
         "label": { "type": "string", "$comment": "No id fallback: an unlabelled external draws no text, and so does \"\"." },
         "line": { "$ref": "#/$defs/line" }
@@ -259,6 +273,7 @@
       "required": ["label", "in", "offset", "line"],
       "additionalProperties": false,
       "properties": {
+        "plane": { "$ref": "#/$defs/id", "$comment": "Only under a header that still declares `plane` (core §13.7.2b), and only when the element wrote one." },
         "label": { "type": "string", "$comment": "MANDATORY on the directive, so never absent." },
         "in": { "$ref": "#/$defs/id", "$comment": "The target: a node id OR a group id." },
         "offset": {
@@ -280,6 +295,7 @@
       "required": ["label", "in", "from", "to", "extend", "fill", "line"],
       "additionalProperties": false,
       "properties": {
+        "plane": { "$ref": "#/$defs/id", "$comment": "Only under a header that still declares `plane` (core §13.7.2b), and only when the element wrote one." },
         "label": { "type": "string", "$comment": "MANDATORY (`BAND-LABEL-STATUS`)." },
         "in": { "$ref": "#/$defs/id" },
         "from": { "type": "number", "minimum": 0, "maximum": 100, "$comment": "Percentages without the % sign: `band \"R\" 15%` yields from 0, to 15." },
@@ -302,6 +318,7 @@
       "required": ["id", "members", "line"],
       "additionalProperties": false,
       "properties": {
+        "plane": { "$ref": "#/$defs/id", "$comment": "Only under a header that still declares `plane` (core §13.7.2b), and only when the element wrote one." },
         "id": { "$ref": "#/$defs/id" },
         "label": { "type": "string" },
         "members": {
@@ -579,7 +596,7 @@
     },
 
     "signal": {
-      "$comment": "A Signal carries no `line` — the engine records none, and lane order is carried by array position — and NO `style` (`STYLE-KEY-SCOPE`).",
+      "$comment": "A Signal carries no `line` — the engine records none, and lane order is carried by array position — and NO `style` (`STYLE-KEY-SCOPE`). It takes `class` from figdown 0.6.",
       "type": "object",
       "required": ["name", "lane"],
       "additionalProperties": false,
@@ -597,7 +614,8 @@
           "$comment": "Present when `data=` is written (spelled `labels` until 0.1, `SIGNAL-DATA-KEY-SPELLING`). ABSENCE, never truthiness: an empty list is a line error."
         },
         "fill": { "$ref": "#/$defs/color" },
-        "stroke": { "$ref": "#/$defs/color" }
+        "stroke": { "$ref": "#/$defs/color" },
+        "class": { "$ref": "#/$defs/classRefs", "$comment": "Since figdown 0.6: the classes the signal joins, in written order." }
       }
     },
 
@@ -761,8 +779,8 @@
     },
 
     "planeRef": {
-      "const": "base",
-      "$comment": "Materialized, and since `PAINT-ORDER-CONSTRUCT` \"base\" is its only value. Kept as a declared key rather than dropped because §12.2 lists it on Node and Edge and a second implementation must emit it."
+      "$ref": "#/$defs/id",
+      "$comment": "Materialized: \"base\" for every document that declares figdown 0.3 or later, where `PAINT-ORDER-CONSTRUCT` left it no other value; under an older header it is the id of a declared plane (core §13.7.2b). Kept as a declared key rather than dropped because §12.2 lists it on Node and Edge and a second implementation must emit it."
     },
 
     "classRefs": {

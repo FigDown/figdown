@@ -65,6 +65,131 @@ Statuses referred to above are defined in [`spec/README.md`](spec/README.md).
 
 Nothing yet.
 
+## v0.6.0 — 2026-12-02
+
+**Release `v0.6.0`, language version `figdown 0.6`** — the fifth `Y`. The
+language gains four spellings, each gated at `figdown 0.6`, and takes nothing
+away: every document legal at `v0.5.4` parses to the same model. The release
+also ships the GUI editor as a complete layout tool, new build modes, a
+stricter error model and a larger gate set. **Four changes act on documents
+that do not raise their header**; they are listed first under *Upgrading*.
+`read/0.6/` is the live reading contract; `read/0.5/` is frozen at the bytes
+`v0.5.4` shipped; `archive/0.6/` freezes this release's conformance suite and
+normative text.
+
+### Added — language (`figdown 0.6`)
+
+- **`<<` merges a table cell into the cell on its left.** An empty segment
+  (`||`) is a line error under `figdown 0.6` and still merges under `0.5`.
+  A literal `<<` cell is written `\<<`.
+- **`mark=highlight` marks a table row.** The bare word `highlight` is a line
+  error under `figdown 0.6`.
+- **`class=` on a timing `signal`.** The class's `stroke=` paints the wave and
+  its `fill=` the data boxes.
+- **`description=` on `node`, `state`, `process`, `decision` and `terminator`**
+  (block, topology, flowchart, statechart): an SVG `<title>`, drawn as no ink.
+- `node tools/migrate-figdown.js --write --to-0.6` rewrites a table section to
+  the new spellings. It is opt-in; nothing makes a document raise its header.
+
+### Changed — layout and drawing
+
+- **A table column with an explicit width wraps its text** to that width, and
+  **a node with an explicit width wraps its label.**
+- **A `block` of five or more nodes with no edge, group, rank, pin, external or
+  bundle is drawn as a grid** instead of one lane.
+- **Overlapping node boxes print a warning** (`warning: Line N: …`; the library
+  returns a `warnings` list). The figure is drawn exactly as before.
+- Two shipped figures change their drawing: `figures/census-summary` (one more
+  line in a cell) and `examples/reference/experimental/flowchart` (two labels
+  wrap at 13 px).
+
+### Changed — language behaviour that refuses less
+
+- **A spelling withdrawn at `0.3` parses again under a `figdown 0.2` or older
+  header.** The header now determines the language.
+- **`sequence`: a `state` is compared only with the previous `state` of the
+  same container**, so a real transition back out of a fragment is no longer
+  refused as a restatement.
+- **One fault, one error:** a failed line no longer declares its id, and two
+  checks no longer report a second error for the same fault.
+
+### Added — tools
+
+- **`build-svg.js --check`** reports, without writing, whether committed
+  `.svg` files are what this engine would write now (exit 1 on drift).
+- **`--model`** prints the parsed semantic model as JSON from a `.fd` or from
+  the source embedded in its `.svg`.
+- **`--report-pt=<w>x<h>`** reports body text size in points once a figure is
+  scaled into a slide box, and fails under 14 pt (`--pt-min`, `--pt-warn`).
+- **`--version`** prints the engine version on one line.
+- A repeated long diagnostic prints once, then `same as line N`.
+- Diagnostics for an unresolved name may end ` — did you mean "x"?` (advisory).
+- Three diagnostics now name the fix they used to hide.
+- `tools/layout-lint.js` gains an owner-aware F5 axis and an auto axis that
+  scores each pinned figure with its pins removed.
+- **The MCP server fences every read and write to `FIGDOWN_ROOT`** and bounds
+  source size and render time.
+- Core §7 specifies `data-node` and `data-group` as stable ids.
+
+### Added — the editor as a layout tool
+
+The editor in `editor/figdown.html` (one file, no network) now covers every
+layout expectation a supported `.fd` can state. Each control writes ordinary
+source text through one transaction that re-parses the result and refuses an
+invalid one. [`EDITOR-LAYOUT.md`](EDITOR-LAYOUT.md) is the how-to.
+
+- **Scene:** numeric position and size; `Unpin` and `Unpin all`; group
+  membership, origin, note and description; create, edit and delete `rank`
+  lines; flow direction; ungroup (member pins are translated, so nodes stay in
+  place); threshold, band and bundle create, edit and delete; connector order,
+  id and note; flowchart role.
+- **Table:** merge and unmerge (column and row spans); column alignment; row and
+  column moves; header tiers.
+- **Sequence:** states, fragments, operands and containment; reordering.
+- **Timing:** signals, lanes, data names and gaps.
+- **Bitfield, regions and charts:** word width, index, compact-item moves,
+  region order, chart add and remove, external pin, title note.
+- The page uses the full window width and height.
+- **Typed in the source by decision:** the header's version and genre and the
+  `---` section boundaries; they are not layout.
+- `gate:editor-sweep` applies every control to every example, figure and
+  conformance source (192 files, about 1,600 applications): layout controls
+  must keep the meaning, moving controls must move the drawing, and every
+  result must build.
+
+### Fixed — engine
+
+- A chain of about 6,000 nodes no longer overflows the stack.
+- Detour routing is several times faster (a hub with 200 leaves: 22 s to 3 s)
+  with the same output.
+- `dupMk` line numbers count from the top of the file; a Hi-Z lane such as
+  `z======z` is a lane, not the retired `z=` key.
+
+### Changed — gates
+
+- Gates: 38 to 43 (`gate:check-mode`, `gate:semantic` with 28 render-side
+  meaning oracles, `gate:editor-sweep`, and others).
+- Conformance grows with the new cases (`978`–`982` and later).
+
+### Upgrading
+
+**Four changes act on documents that do not raise their header.**
+
+1. **Withdrawn spellings are accepted again under `figdown 0.2` and older
+   headers.** Nothing to do.
+2. **An explicit table column width, or an explicit node width, wraps its text.**
+   A figure may re-render; to keep one line, give the column `auto` or drop the
+   `width=`.
+3. **A `block` of five or more nodes with nothing placing them is drawn as a
+   grid.** Add a `rank` line to keep one lane.
+4. **Overlapping node boxes print a warning.** Space the pins, or ignore it.
+
+A `figdown 0.6` header is needed only for the four new spellings. Rendered
+`.svg` files that you keep under version control change their version stamp on
+every rebuild.
+
+Full details: [`spec/migrations.md`](spec/migrations.md).
+
 ## v0.5.4 — 2026-11-10
 
 **Release `v0.5.4`, language version `figdown 0.5`.** **The language did

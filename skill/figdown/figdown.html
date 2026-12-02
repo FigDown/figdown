@@ -13,7 +13,7 @@
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5}
-  .wrap{max-width:1400px;margin:0 auto;padding:22px 20px 50px}
+  .wrap{max-width:none;margin:0 auto;padding:22px clamp(12px,2vw,40px) 50px}
   header h1{font-size:20px;font-weight:600;margin:0 0 3px;letter-spacing:-.01em}
   header p{margin:0;color:var(--muted);font-size:13px}
   .bar{display:flex;align-items:center;gap:9px;margin:14px 0 12px;flex-wrap:wrap}
@@ -21,14 +21,15 @@
   select,button{font:inherit;font-size:13.5px;padding:6px 10px;border:1px solid var(--hair);border-radius:8px;background:var(--panel);color:var(--ink);cursor:pointer}
   button:hover{border-color:var(--muted)}
   .main{display:grid;grid-template-columns:minmax(300px,.86fr) minmax(390px,1.14fr) minmax(250px,.66fr);gap:14px;align-items:start}
+  @media (min-width:1900px){ .main{grid-template-columns:minmax(380px,.8fr) minmax(600px,1.4fr) minmax(300px,.5fr)} }
   @media (max-width:1180px){ .main{grid-template-columns:minmax(320px,.9fr) minmax(420px,1.1fr)} #inspector{grid-column:1/-1} }
   @media (max-width:780px){ .main{grid-template-columns:1fr} #inspector{grid-column:auto;position:static;max-height:none;overflow:visible}
     .inspector .i-row{grid-template-columns:1fr;gap:3px}.inspector .i-reason{margin-left:0} }
-  .source-editor{display:flex;min-height:520px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+  .source-editor{display:flex;min-height:max(520px,calc(100vh - 260px));border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
   .source-gutter{flex:none;padding:12px 7px 12px 10px;text-align:right;color:#aaa8a1;background:var(--code);
     border-right:1px solid var(--line);font:12.8px/1.55 var(--mono);white-space:pre;overflow:hidden;user-select:none}
   .source-gutter .source-error-line{color:var(--err);font-weight:700}
-  .source-stack{position:relative;flex:1;min-width:0;min-height:520px;overflow:hidden}
+  .source-stack{position:relative;flex:1;min-width:0;min-height:max(520px,calc(100vh - 260px));overflow:hidden}
   #sourceHighlight,#src{position:absolute;inset:0;margin:0;padding:12px 14px;border:0;width:100%;height:100%;
     font:12.8px/1.55 var(--mono);letter-spacing:0;white-space:pre;tab-size:4;overflow:auto}
   #sourceHighlight{pointer-events:none;color:var(--ink);background:var(--panel);overflow:hidden}
@@ -37,7 +38,7 @@
   #src:focus{box-shadow:inset 0 0 0 2px #bfdbfe}
   .tok-kw{color:#7c3aed;font-weight:600}.tok-str{color:#0f766e}.tok-com{color:#8b8b84;font-style:italic}
   .tok-key{color:#b45309}.tok-num{color:#1d4ed8}.tok-op{color:#be123c;font-weight:600}
-  .preview{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-height:520px;overflow:auto}
+  .preview{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-height:max(520px,calc(100vh - 260px));overflow:auto}
   .errors{font-family:var(--mono);font-size:12.5px;color:var(--err);white-space:pre-wrap;margin:0}
   .ok{color:var(--muted);font-size:12px;margin:0 0 8px}
   svg{max-width:100%;height:auto;display:block}
@@ -71,6 +72,9 @@
   .inspector .i-item-head{display:flex;gap:6px;align-items:center;margin-bottom:6px}.inspector code{font-family:var(--mono);font-size:11.5px}
   .inspector .i-disabled{border:1px dashed var(--hair);border-radius:8px;padding:9px;background:var(--code)}
   [data-edge-hit]{pointer-events:stroke;cursor:pointer}.edge-selected,.element-selected{stroke:#2563eb!important;stroke-width:3.2!important}
+  /* a table cell's label sits above its hit rect, so a click on the glyphs missed the cell */
+  #out svg [data-ui-cell]+text,#out svg text:has(+[data-ui-cell]){pointer-events:none}
+  #out svg [data-ui-cell]{pointer-events:all}
   .cell-selected{fill:none;stroke:#2563eb;stroke-width:2;pointer-events:none}
   .marquee-selection{fill:rgba(37,99,235,.08);stroke:#2563eb;stroke-width:1.5;stroke-dasharray:4 3;pointer-events:none}
   .smart-guide{stroke:#ef4444;stroke-width:1;stroke-dasharray:4 3;pointer-events:none}
@@ -105,6 +109,7 @@
   <button id="linkmode" aria-pressed="false" title="click two nodes to write an edge line">Link</button>
   <button id="groupmode" aria-pressed="false" title="drag a box around nodes to write a group line">⬚ Group</button>
   <button id="pinall" title="materialize all auto positions into pin lines (first section)">Pin all</button>
+  <button id="unpinall" title="remove every pin line of the first section: back to automatic layout">Unpin all</button>
   <span id="layoutTools" class="toolbar-cluster">
     <button id="alignLeft" title="align selected nodes left">L</button>
     <button id="alignCenterX" title="align selected nodes by horizontal center">Cx</button>
@@ -138,6 +143,7 @@ drag a node → <code>pin at=</code> · arrow keys nudge (Shift = ×10) · drag 
 double-click a node → rename · Del → delete ·
 fill color → <code>fill=</code> · Link → <code>edge</code> · ⬚ Group → <code>group</code> ·
 multi-section files: layout edits stay in the <em>first</em> section (before the next <code>figdown</code>) ·
+Everything else (rank, spacing, merges, order, timing, regions…) is in the <strong>inspector</strong>: select an element, or nothing, and see <a href="https://github.com/FigDown/figdown/blob/main/EDITOR-LAYOUT.md">EDITOR-LAYOUT.md</a> ·
 Ctrl+S save · Ctrl+O open · autosave on.</p>
 
 <div class="main">
@@ -200,7 +206,7 @@ function protoless(o){
 // input to that promise, and under core §13 a 0.x renderer may differ from
 // the next — which makes the recorded version the only thing that can
 // explain a diff between two renderings of one source.
-const FIGDOWN_VERSION = '0.5.4';
+const FIGDOWN_VERSION = '0.6.0';
 // `TYPED-BLOCK-TITLE-CANVAS`: a `Z`-only dev bump — RENDERER ONLY, no keyword, no
 // option key, no model field, so `figdown 0.5` still names one language. A
 // typed block's own title (bitfield/table/timing/chart) now joins the
@@ -258,10 +264,81 @@ const FIGDOWN_VERSION = '0.5.4';
 // language number is `id=` on the four scene connectors: core §13.0 makes an
 // added option key a `Y` and never a `Z`, because `figdown 0.4` must not name
 // two languages — the one v0.4 published and the one with `id=`.
-const LANG_VERSIONS = ['0.1', '0.2', '0.3', '0.4', '0.5'];
+const LANG_VERSIONS = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6'];
+// Position of a version in release order. Versions are ORDERED by this index,
+// never as strings: '0.10' < '0.9' as text.
+const verIdx=v=>LANG_VERSIONS.indexOf(v);
+// THE HEADER DETERMINES THE LANGUAGE (owner decision 2026-11-13, core §13.0:
+// only a MAJOR version removes). A spelling withdrawn at `figdown 0.3` is still
+// the language of a document that declares `figdown 0.2` or earlier, so the
+// withdrawal below is read against the declared version: under `figdown 0.3` or
+// later it is the named error it always was, under an older header the document
+// parses as it did when it was written. `legacyHeader` is that test.
+const LAST_LEGACY_VERSION='0.2';
+// Appended to the withdrawal diagnostics: the author holding an old figure is
+// told it is still a figure under the header it was written for.
+const LEGACY_STILL=' A section that declares figdown '+LAST_LEGACY_VERSION+' or earlier still has it: the header names the language the document was written in (core §13.0), so keep the header and the figure parses and draws as before.';
+const legacyHeader=v=>verIdx(v)>=0&&verIdx(v)<=verIdx(LAST_LEGACY_VERSION);
+// `plane` (`PAINT-ORDER-CONSTRUCT`) left the whole language at `figdown 0.3`: the keyword, the
+// `plane=` key on the directives below, `z-index=` on `plane`, and the class's
+// `plane=`. Under an older header, in the four scene genres, all of it is still
+// the language: a `plane` is a named paint layer, `z-index=` orders the layers,
+// and an element's `plane=` (or its class's) puts it on one.
+const PLANE_GENRES=new Set(['block','topology','flowchart','statechart']);
+const PLANE_DIRECTIVES=new Set(['node','process','decision','terminator','state','group','external',
+  'edge','flowline','transition','bundle','threshold','band','class']);
+const legacyPlane=doc=>!!doc&&legacyHeader(doc.version)&&PLANE_GENRES.has(doc.genre);
+// `COLSPAN-EMPTY-CELL-SPELLING`: how a `table` pipe row spells "this cell is merged into
+// the one on its left". Up to `figdown 0.5` it is a ZERO-LENGTH segment (`||`),
+// an invisible character whose neighbour `| |` is an ordinary empty cell, so an
+// alignment pass that padded one into the other changed the model with no error.
+// From `figdown 0.6` it is the written token `<<` (the colspan twin of `^^`) and
+// a zero-length segment is a named refusal. The header decides which language a
+// section is in (core §13.0), so a `figdown 0.5` table keeps its `||`.
+const COLSPAN_TOKEN='<<';
+const COLSPAN_TOKEN_VERSION='0.6';
+const COLSPAN_EMPTY='an empty segment (`||`) is not a merge from figdown '+COLSPAN_TOKEN_VERSION+' — write `'+COLSPAN_TOKEN+'` in the cell that merges into the one on its left (`| A | << |`), or put a space between the pipes for an ordinary empty cell. A section that declares figdown 0.5 or earlier still reads `||` as a merge: the header names the language the document was written in';
+const colspanToken=ver=>verIdx(ver)>=verIdx(COLSPAN_TOKEN_VERSION);
+// The model never changes (`cell.m==='left'`); only the SPELLING of the source
+// does. `colspanSeg` is what the GUI writes, `isColspanSeg` what it reads.
+const colspanSeg=ver=>colspanToken(ver)?' '+COLSPAN_TOKEN+' ':'';
+const isColspanSeg=(seg,ver)=>colspanToken(ver)?seg.trim()===COLSPAN_TOKEN:seg==='';
+// `POSITIONAL-FLAG-SPELLING`: the table ROW mark. Up to `figdown 0.5` it is a bare
+// positional flag, `cell 1 highlight`, which cannot grow (two bare words have no
+// terminator, no order and no way to say "none"). From `figdown 0.6` it is the
+// option key `mark=highlight`, a comma list whose only member today is
+// `highlight`, so a second row mark is one more value and not a new grammar.
+// The model is unchanged (`rowmarks`). The header decides which spelling a
+// section has (core §13.0, §13.7.2b).
+const ROWMARK_VERSION='0.6';
+const ROW_MARKS=['highlight'];
+const rowMarkKey=ver=>verIdx(ver)>=verIdx(ROWMARK_VERSION);
+// The diagnostics that quote the row form name the spelling the section uses.
+const rowMarkText=(ver,msg)=>rowMarkKey(ver)?msg.replace(/cell <row> highlight/g,'cell <row> mark=highlight').replace(/or <row> highlight/g,'or <row> mark=highlight'):msg;
+const MARK_VERSION=(have)=>'mark= requires figdown '+ROWMARK_VERSION+' (this document declares '+have+'): a table row mark is the bare word `highlight` under figdown '+have+', so an engine held to the version this document declares would refuse this line. A header that stops determining what the language accepts is a comment, not a declaration. Raise the header to figdown '+ROWMARK_VERSION+' and write `cell <row> mark=highlight`, or keep the header and write `cell <row> highlight`';
+// 0.6: `class=` on a timing `signal`. A signal's wave colour was a bare
+// `stroke=` with no way to say what the colour MEANS; every other typed row
+// (`field`, `cell`) already joins a class. A new spelling gates on the header
+// (core §13.7.2a): under an older one `class=` on a signal stays an unknown
+// option for that directive.
+const SIGNALCLASS_VERSION='0.6';
+const signalClassKey=ver=>verIdx(ver)>=verIdx(SIGNALCLASS_VERSION);
+// `description=` on a NODE: documentation prose for the machine,
+// drawn as no ink and written as an SVG <title> inside the node's group. The
+// key already exists on `field` and on the `sequence` directives; this adds the
+// node of the four node genres. It needs figdown 0.6, so a document written
+// against an earlier header keeps its error and no earlier reading changes.
+const NODEDESC_VERSION='0.6';
+const nodeDescKey=ver=>verIdx(ver)>=verIdx(NODEDESC_VERSION);
+const NODEDESC_GENRES=new Set(['block','topology','flowchart','statechart']);
+const NODEDESC_DIRECTIVES=new Set(['node','state','process','decision','terminator']);
+const isNodeDesc=(kw,genre)=>NODEDESC_GENRES.has(genre)&&NODEDESC_DIRECTIVES.has(kw);
+const NODE_DESC_GATED=(kw,have)=>kw+' does not take description= under figdown '+have+': a description on a node needs figdown '+NODEDESC_VERSION+', so an engine held to the version this document declares would refuse it. Raise the header to figdown '+NODEDESC_VERSION+'. description= is read by machines and draws nothing; to put a fact in front of a reader, write note= or put it in the label';
+const SIGNAL_CLASS_GATED=(have)=>'signal does not take class= under figdown '+have+': a class on a signal needs figdown '+SIGNALCLASS_VERSION+', so an engine held to the version this document declares would refuse it. Raise the header to figdown '+SIGNALCLASS_VERSION+' (and join the class with `signal <name> <lane> class=<id>`), or keep the header and write `stroke=`/`fill=` on the signal';
+const BARE_HIGHLIGHT='`highlight` as a bare word is not a row mark from figdown '+ROWMARK_VERSION+' — write `cell <row> mark=highlight`: a bare flag has no terminator, so a second one could not follow it, and the key form can. A section that declares figdown 0.5 or earlier still has the bare word: the header names the language the document was written in';
 // The header diagnostic names the CURRENT language version: the example it
 // gives is the line an author should write today (it said `figdown 0.1`
-// through this release).
+// through 0.5).
 const HEADER_FIRST='first line must be "figdown '+LANG_VERSIONS[LANG_VERSIONS.length-1]+' <genre>"';
 // Genres per declared language version. `Y` never removes (core §13.0), so
 // each row is a superset of the one above it, and `figdown 0.1 <anything>`
@@ -290,7 +367,11 @@ const GENRES_BY_VERSION = {
   // declared version and an absent row would narrow nothing — and it is a copy
   // of `0.4`'s because `Y` never removes and this release adds an OPTION KEY,
   // not a dispatch point. The version moved for `id=`, and `id=` is genre-free.
-  '0.5': ['block','topology','flowchart','bitfield','table','timing','statechart','sequence']
+  '0.5': ['block','topology','flowchart','bitfield','table','timing','statechart','sequence'],
+  // 0.6 (owner decision 2026-11-13, `COLSPAN-EMPTY-CELL-SPELLING`): `0.6` adds NO genre, for
+  // the reason `0.5` added none. The version moved for a table SPELLING: a
+  // merged cell is the token `<<` and the zero-length segment is refused.
+  '0.6': ['block','topology','flowchart','bitfield','table','timing','statechart','sequence']
 };
 protoless(GENRES_BY_VERSION);
 // The version an OPTION KEY first becomes legal in — the `CONNECTOR_MIN_VERSION`
@@ -318,7 +399,7 @@ protoless(GENRES_BY_VERSION);
 // gates, and `id=` (`CONNECTOR-IDENTITY-KEY`) is the first key gated under the restated rule.
 // `CONNECTOR-IDENTITY-KEY`: `id=` — the connector's optional handle. It has no prior
 // meaning of any kind; it is gated because it is a new spelling.
-const OPT_MIN_VERSION={note:'0.3',id:'0.5'};
+const OPT_MIN_VERSION={note:'0.3',id:'0.5',mark:'0.6'};
 protoless(OPT_MIN_VERSION);
 // True when the document's declared version is older than the key's own.
 // A document with no parsable header has already been diagnosed on line 1, so
@@ -553,9 +634,41 @@ function splitList(t,off){
 // name and the model field name for every other element's handle, so minting a
 // second word for it would have been the violation. Its acceptors are the four
 // scene connectors and nothing else (DIRECTIVE_OPTS below).
+// NEAREST-NAME SUGGESTION. A name that does not resolve gets the
+// one name it was probably meant to be, appended AFTER the unchanged message:
+// `unknown endpoint "bta" — did you mean "beta"?`. The candidates are a closed
+// set the document or the language already holds (declared ids, option keys,
+// the genre's keywords), never a guess from outside. A suggestion is made only
+// when ONE candidate is nearest (a tie says nothing) and it is within 1 edit
+// for a name of 3 characters, 2 edits for a longer one, never for a name of
+// 1-2 characters; letter case is not an
+// edit. Edits are insert, delete, replace and swap of neighbours. The text
+// after the dash is advisory: it is not part of the conformance contract.
+function didYouMean(word, cands){
+  const w=String(word).toLowerCase(), max=w.length<=3?1:2;
+  if(w.length<3) return '';   // one- and two-letter ids are too close to everything
+  const dist=(a,b)=>{
+    const m=a.length,n=b.length; if(Math.abs(m-n)>max) return max+1;
+    const d=[]; for(let i=0;i<=m;i++){ d.push([i]); }
+    for(let j=1;j<=n;j++) d[0][j]=j;
+    for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){
+      d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+      if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+    }
+    return d[m][n];
+  };
+  let best=max+1, pick=null, tie=false;
+  for(const c of cands){
+    if(c===word) continue;
+    const k=dist(w,String(c).toLowerCase());
+    if(k<best){ best=k; pick=c; tie=false; }
+    else if(k===best && pick!==c) tie=true;
+  }
+  return pick!==null && !tie && best<=max ? ' \u2014 did you mean "'+pick+'"?' : '';
+}
 const OPT_KEYS=new Set(['id','kind','type','shape','fill','color','stroke','text','in','plane','layer','label',
   'style','z','z-index','at','offset','w','h','width','height','unit','word','note','description','present','index','labels','data','numbering','from','to','gap',
-  'dir','extend','level','taillabel','headlabel','class','via','points','routing','src','dst','tailport','headport']);
+  'dir','extend','level','taillabel','headlabel','class','via','points','routing','src','dst','tailport','headport','mark']);
 // Applicable option keys per directive. Keys with dedicated diagnostics
 // (node kind/w/h, edge label/taillabel/headlabel, band from/to, and `color`
 // wherever `fill` replaced it) are listed so their specific error messages
@@ -696,7 +809,7 @@ const DIRECTIVE_OPTS={
   // range; the engine derives the elision row and the index labels from it,
   // exactly as it derives the dash and the caption from `present=`.
   field:['fill','stroke','class','description','present','index','note'], 'break':[],
-  cell:['fill','stroke','class'], width:[],
+  cell:['fill','stroke','class','mark'], width:[],
   signal:['data','fill','stroke'], gap:[]
 };
 protoless(DIRECTIVE_OPTS);
@@ -726,6 +839,16 @@ protoless(GENRE_DIRECTIVE_OPTS);
 const directiveOpts=(kw,genre)=>
   (genre && GENRE_DIRECTIVE_OPTS[genre] && GENRE_DIRECTIVE_OPTS[genre][kw])
     || DIRECTIVE_OPTS[kw];
+// The option keys `kw` takes in THIS document: the directive's row, plus the
+// legacy `plane=` where the header still declares it (see `legacyPlane`).
+const directiveOptsAt=(kw,doc)=>{
+  if(kw==='plane'&&legacyPlane(doc)) return ['z-index'];
+  const base=directiveOpts(kw,doc.genre);
+  if(kw==='signal'&&base&&doc.genre==='timing'&&signalClassKey(doc.version)&&!base.includes('class')) return base.concat('class');
+  if(base&&isNodeDesc(kw,doc.genre)&&nodeDescKey(doc.version)&&!base.includes('description')) return base.concat('description');
+  if(base&&legacyPlane(doc)&&PLANE_DIRECTIVES.has(kw)&&!base.includes('plane')) return base.concat('plane');
+  return base;
+};
 const STYLES=['solid','dashed','dotted'];
 // `RULE-POSITION-ENUMERATION`: every LIVE option key whose value grammar is an enum,
 // read off spec/vocabulary-sources.tsv (`shape` column = `enum`, `status`
@@ -734,7 +857,7 @@ const STYLES=['solid','dashed','dotted'];
 // `highlight`) is checked at each directive, because each has its own
 // positional layout. `type` is `chart`'s and is experimental; it is listed
 // because the rule is language-wide, not surface-wide.
-const ENUM_OPT_KEYS=['shape','style','numbering','extend','type'];
+const ENUM_OPT_KEYS=['shape','style','numbering','extend','type','mark'];
 // Retired option key. `color=` set the FILL, but CSS and the
 // diagram languages that borrowed from it use `color` for the TEXT colour and
 // `fill` for the fill — so the old spelling read as its own opposite and
@@ -903,7 +1026,7 @@ const NOTE_ON_FIELD=
 // What replaced it was already there. Stripping both writings from that file
 // left the drawn SVG byte-identical apart from one `data-edge` index, because
 // `class=overlay` carried the meaning the whole time.
-const WITHDRAWN_PLANE_WHERE=' The decision and its evidence: MIGRATIONS 0.3, decisions/registry.md.';
+const WITHDRAWN_PLANE_WHERE=' The decision and its evidence: MIGRATIONS 0.3, decisions/registry.md. A block, topology, flowchart or statechart section that declares figdown 0.2 or earlier still has it: the header names the language the document was written in (core §13.0).';
 const RETIRED_PLANE='plane has been WITHDRAWN from the language (`PAINT-ORDER-CONSTRUCT`) — removed, not renamed, so there is no replacement spelling. It declared a DRAWING LAYER (a z-order), and in the genre that actually used it "plane" means the control / data / management partition of a network device, so the one word said the wrong thing to exactly the readers who write the figure. Delete the line and delete every plane= that referenced it: paint order is document order, a later line paints on top. If the elements form a logical layer of the SUBJECT, that is a class= whose label states it (core §5, `PRESENTATION-AS-MEANING-CARRIER`) — which is what the two authored uses were already doing alongside it.'+WITHDRAWN_PLANE_WHERE;
 const RETIRED_LAYER='layer has been WITHDRAWN: it was renamed plane, and plane was withdrawn from the language (`PAINT-ORDER-CONSTRUCT`). There is no replacement spelling. Delete the line: everything paints in one plane and paint order is document order (a later line paints on top). A logical layer of the SUBJECT — an overlay, a control plane — is a class= whose label says so (core §5, `PRESENTATION-AS-MEANING-CARRIER`).'+WITHDRAWN_PLANE_WHERE;
 // `THRESHOLD-KEYWORD-SPELLING`: the scene keyword `guide` became `threshold`.
@@ -1023,7 +1146,7 @@ function splitOpts(toks, laneMode){
   const pos=[], posq=[], posh=[], posT=[], opts={}, optT={}, unk=[]; let dup=null;
   for(const t of toks){
     const m = !t.q && /^([A-Za-z_][A-Za-z0-9_-]*)=([\s\S]*)$/.exec(t.v);
-    if(m && OPT_KEYS.has(m[1])){
+    if(m && OPT_KEYS.has(m[1]) && !(laneMode && m[2][0]==='=')){
       if(Object.prototype.hasOwnProperty.call(opts,m[1]) && dup===null) dup=m[1];
       opts[m[1]]=m[2];
       optT[m[1]]={t, off:m[1].length+1};
@@ -1572,7 +1695,7 @@ const WITHDRAWN_FROM_GENRE=(kw,genre)=>
   '"'+kw+'" is not allowed in genre '+genre+' — it was WITHDRAWN from this genre, not misspelled: '+
   GENRE_WITHDRAWN[genre][kw]+
   ' Subject vocabulary is per genre (core §1, `GENRE-VOCABULARY-OBLIGATION`): a spelling accepted by several genres is several '+
-  'independent declarations, and this genre\'s was withdrawn without touching any other\'s.'+WITHDREW_AT;
+  'independent declarations, and this genre\'s was withdrawn without touching any other\'s.'+WITHDREW_AT+LEGACY_STILL;
 // `SEQUENCE-TIME-GAP`/`SEQUENCE-PARTICIPANT-GROUPING`: THE OTHER HALF OF `SCENE-KEYWORD-MEMBERSHIP` — a spelling a genre REFUSED
 // AT BIRTH. It is a SEPARATE table from `GENRE_WITHDRAWN` and not a sixth row
 // of it, because the two state different facts and only one of them is a
@@ -1636,7 +1759,7 @@ const WITHDRAWN_OPT_FROM_GENRE=(key,genre)=>
   GENRE_WITHDRAWN_OPT[genre][key]+
   ' An option key is per genre for the same reason a keyword is (core §1, `GENRE-VOCABULARY-OBLIGATION`): the key is accepted '+
   'by the directive AND by the genre, and this genre\'s acceptance was withdrawn without touching any other\'s.'+
-  WITHDREW_OPT_AT;
+  WITHDREW_OPT_AT+LEGACY_STILL;
 // `UNDELIVERED-MESSAGE-MARKING`: the OPTION-KEY half of the refusal table, and the one
 // place in this engine where a diagnostic fires for a key that is NOT in
 // `OPT_KEYS`. That is deliberate and is the ruling's headline: `lost=` was
@@ -2046,7 +2169,7 @@ const connectorWordError=(surf,genre,version)=>{
   // The author wrote a word this genre really does use — just not in
   // the version they declared. That is a different mistake from the
   // wrong domain's word, and it has a different one-step fix.
-  if(need && version && need>version && GENRE_CONNECTOR_KW[genre]===surf)
+  if(need && version && verIdx(version)>=0 && verIdx(need)>verIdx(version) && GENRE_CONNECTOR_KW[genre]===surf)
     return WRONG_VERSION_WORD(surf,want,genre,need,version);
   return WRONG_WORD(surf,want,genre);
 };
@@ -2156,6 +2279,8 @@ function parseOne(text,lineBase=0){
   // second, false diagnostic ("bitfield has no fields") about the very line
   // that already failed. Only the line that would have FILLED the block
   // counts: a stray `break` in an empty bitfield leaves "no fields" true.
+  // The two retired option keys this document's header still declares.
+  const legacyPlaneKey=rk=>(rk==='plane'||rk==='z-index')&&legacyPlane(doc);
   const err=(n,m)=>{ errs.push('Line '+n+': '+m);
     if(cur&&n>cur.line&&/^\s*(field|signal)\b/.test(lines[n-1]||'')) cur.childErr=true; };
   // `RULE-POSITION-ENUMERATION`: the typed-block openers' LABEL is a positional string
@@ -2212,7 +2337,7 @@ function parseOne(text,lineBase=0){
       // to exist in both places (the same reason `UNDELIVERED-MESSAGE-MARKING`'s genre refusal does).
       if(isXReserved(u2[0])) err(n,X_RESERVED_OPT(u2[0]));
       else if(ro && ro[u2[0]]!==undefined) err(n,REFUSED_OPT_IN_GENRE(u2[0],doc.genre));
-      else err(n,'unknown option "'+u2[0]+'="');
+      else err(n,'unknown option "'+u2[0]+'="'+didYouMean(u2[0]+'=',[...OPT_KEYS].map(k=>k+'=')));
       return; }
     // `SEQUENCE-GENRE-VOCABULARY`: `message` adds ONE trailing positional — the
     // quoted message label — to the connector grammar, because that is where
@@ -2228,14 +2353,20 @@ function parseOne(text,lineBase=0){
         if(mid!==null){ err(n,'message has two labels — the inline -['+mid+']-> mid-label and the trailing "'+p2[0]+'". Write one'); return; }
         seqLabel=p2[0];
       }
-    } else if(p2.length){ err(n,'unexpected argument "'+p2[0]+'"'); return; }
+    } else if(p2.length){
+      // A quoted trailing string is a connector label written the `message`
+      // way. Only `message` takes it there; here the label goes INSIDE the
+      // connector, so name that spelling instead of a surplus argument.
+      const inl=pq2[0]&&mid===null?(op==='->'?'-['+p2[0]+']->':op==='--'?'-['+p2[0]+']-':null):null;
+      err(n,'unexpected argument "'+p2[0]+'"'+(inl?' — '+kw+' puts its label inside the connector: '+kw+' '+a+' '+inl+' '+b:''));
+      return; }
     // 0.1: `edge` has its own scanner, so the language-wide retired
     // keys need their own check here or `edge` would be the one directive
     // that reports the generic message for a retired spelling.
     for(const rk in RETIRED_OPT_KEYS)
-      if(o2[rk]!==undefined){ err(n,RETIRED_OPT_KEYS[rk]); return; }
+      if(o2[rk]!==undefined&&!legacyPlaneKey(rk)){ err(n,RETIRED_OPT_KEYS[rk]); return; }
     for(const k in o2)
-      if(!directiveOpts(kw,doc.genre).includes(k)){ err(n,kw+' does not take '+k+'='); return; }
+      if(!directiveOptsAt(kw,doc).includes(k)){ err(n,kw+' does not take '+k+'='); return; }
     for(const k of ['label','taillabel','headlabel'])
       if(o2[k]!==undefined){ err(n,k+'= is retired — write the label inline: '+kw+' A [tail] -[mid]-> [head] B (MIGRATIONS 0.1)'); return; }
     if(o2.fill!==undefined){ err(n,FILL_NO_INTERIOR(kw)); return; }
@@ -2468,14 +2599,18 @@ function parseOne(text,lineBase=0){
       // Multi-line cells (Br2): GFM-style HTML line breaks
       // <br> / <br/> / <br /> only — normalized to U+000A in the model;
       // other HTML is literal text, never markup.
+      const tokSpan=colspanToken(doc.version);
+      let emptySeg=false;
       const cells=segs.map(x=>{
-        if(x.length===0) return {v:'', m:'left'};
+        if(x.length===0){ if(tokSpan){ emptySeg=true; return {v:'',m:null}; } return {v:'', m:'left'}; }
         const t=x.trim();
         if(t==='^^') return {v:'', m:'up'};
-        let v=t.startsWith('\\^^')?t.slice(1):t;
+        if(tokSpan&&t===COLSPAN_TOKEN) return {v:'', m:'left'};
+        let v=t.startsWith('\\^^')||(tokSpan&&t==='\\'+COLSPAN_TOKEN)?t.slice(1):t;
         v=v.replace(/<br\s*\/?>/gi,'\n');
         return {v, m:null};
       });
+      if(emptySeg){ err(n,COLSPAN_EMPTY); continue; }
       if(cells[0].m==='left'){ err(n,'colspan cannot start in the first column'); continue; }
       if(cur.heads.length===0 && cells.some(c=>c.m==='up')){ err(n,'"^^" cannot appear in the first row'); continue; }
       if(!cur.sep){
@@ -2551,7 +2686,7 @@ function parseOne(text,lineBase=0){
       // `SEQUENCE-GENRE-VOCABULARY`: the row is read GENRE-FIRST. `state` is one
       // spelling with two declarations and two option sets (`GENRE-VOCABULARY-OBLIGATION`), and
       // `GENRE_DIRECTIVE_OPTS` is the only place that fact is recorded.
-      const allowed=directiveOpts(k,doc.genre);
+      const allowed=directiveOptsAt(k,doc);
       if(!allowed) return false;
       let bad=false;
       // same-line repeated option key (last-wins was silent data loss)
@@ -2570,7 +2705,7 @@ function parseOne(text,lineBase=0){
         // language will never register is a stronger fact than either.
         if(isXReserved(u)) err(n,X_RESERVED_OPT(u));
         else if(roOpt && roOpt[u]!==undefined) err(n,REFUSED_OPT_IN_GENRE(u,doc.genre));
-        else err(n,'unknown option "'+u+'="');
+        else err(n,'unknown option "'+u+'="'+didYouMean(u+'=',[...OPT_KEYS].map(k=>k+'=')));
         bad=true; }
       // `MEMBERSHIP-KEY-ACCEPTANCE`: the PER-GENRE option-key withdrawal, checked here —
       // after `unknown option`, so a key the LANGUAGE does not have keeps its
@@ -2582,7 +2717,7 @@ function parseOne(text,lineBase=0){
       // the author never sees the `unknown group "…"` this ruling removes.
       const gwOpt=(doc.genre&&GENRE_WITHDRAWN_OPT[doc.genre])||null;
       const gwHit=new Set();
-      if(gwOpt) for(const o in opts)
+      if(gwOpt && !legacyHeader(doc.version)) for(const o in opts)
         if(gwOpt[o]!==undefined && allowed.includes(o)){
           err(n,WITHDRAWN_OPT_FROM_GENRE(o,doc.genre)); gwHit.add(o); bad=true; }
       // Retired spelling: `color=` → `fill=`. Fires only where
@@ -2593,7 +2728,7 @@ function parseOne(text,lineBase=0){
       // 0.1 retirements: reported on every directive, because the
       // spelling left the language rather than moving between directives.
       for(const rk in RETIRED_OPT_KEYS)
-        if(opts[rk]!==undefined){ err(n,RETIRED_OPT_KEYS[rk]); bad=true; }
+        if(opts[rk]!==undefined&&!legacyPlaneKey(rk)){ err(n,RETIRED_OPT_KEYS[rk]); bad=true; }
       // `DRAWN-ANNOTATION-FORM`: the two `note=` refusals, in the order that gives
       // ONE error per line. `field` is checked first and unconditionally,
       // because it refuses the key at every version — telling a `figdown 0.2`
@@ -2607,6 +2742,11 @@ function parseOne(text,lineBase=0){
         if(k==='field'){ err(n,NOTE_ON_FIELD); bad=true; }
         else if(belowOptVersion('note',doc.version)){ err(n,NOTE_VERSION(doc.version)); bad=true; }
       }
+      // `POSITIONAL-FLAG-SPELLING`: `mark=` is gated like every added spelling
+      // (§13.7.2a). It has no prior meaning, so the message offers the two ways
+      // out: raise the header, or keep the bare word the older header has.
+      if(opts.mark!==undefined && allowed.includes('mark') && belowOptVersion('mark',doc.version)){
+        err(n,MARK_VERSION(doc.version)); bad=true; }
       // `RULE-POSITION-ENUMERATION`: RULE 2.4's enum half on the OPTION keys. One loop
       // for every enum-valued key, the same device the id-valued keys below
       // use — so a key that gains an enum grammar later is covered by
@@ -2626,10 +2766,12 @@ function parseOne(text,lineBase=0){
         if(opts[k]!==undefined && allowed.includes(k) && optHasQ(optT,k)){
           err(n,ENUM_BARE(k+'='+opts[k])); enumQ.add(k); bad=true; }
       for(const o in opts){
-        if(RETIRED_OPT_KEYS[o]) continue;          // already reported above
+        if(RETIRED_OPT_KEYS[o]&&!legacyPlaneKey(o)) continue;          // already reported above
         if(o==='style'&&NO_ITEM_STYLE.has(k)) continue;   // `STYLE-KEY-SCOPE`: named above
         if(allowed.includes(o)) continue;
         if(k==='group'&&o==='in') err(n,'group does not take in= — nesting is one level (node in=group) in v0.1');
+        else if(k==='signal'&&o==='class'&&doc.genre==='timing') err(n,SIGNAL_CLASS_GATED(doc.version));
+        else if(o==='description'&&isNodeDesc(k,doc.genre)) err(n,NODE_DESC_GATED(k,doc.version));
         else err(n,k+' does not take '+o+'=');
         bad=true;
       }
@@ -2729,8 +2871,9 @@ function parseOne(text,lineBase=0){
           // looking for a typo that is not there. The trailing `— write: …`
           // is the same shape WRONG_VERSION_WORD ends with: name the fix, do
           // not leave the author to derive it.
-          const later=Object.keys(GENRES_BY_VERSION).sort()
-            .find(v=>v>ver && GENRES_BY_VERSION[v].includes(pos[2]));
+          const later=verIdx(ver)<0?undefined:Object.keys(GENRES_BY_VERSION)
+            .sort((a,b)=>verIdx(a)-verIdx(b))
+            .find(v=>verIdx(v)>verIdx(ver) && GENRES_BY_VERSION[v].includes(pos[2]));
           if(later) err(n,'genre "'+pos[2]+'" requires figdown '+later+' (this document declares '+ver+') — write: figdown '+later+' '+pos[2]);
           else err(n,'unknown genre "'+pos[2]+'" '+GLIST);
         }
@@ -2812,7 +2955,7 @@ function parseOne(text,lineBase=0){
     // appears at line start, in every genre, AHEAD of the `GENRE-KEYWORD-ALLOWLIST` allowlist. A
     // `plane` line under `bitfield` gets the withdrawal, not "not allowed in
     // genre bitfield", which would be true and useless.
-    if(kw==='plane'){ err(n,RETIRED_PLANE); continue; }
+    if(kw==='plane'&&!legacyPlane(doc)){ err(n,RETIRED_PLANE); continue; }
     if(kw==='guide'){ err(n,RETIRED_GUIDE); continue; }
     if(kw==='wave'){ err(n,RETIRED_WAVE); continue; }
     if(kw==='size'){ err(n,RETIRED_SIZE); continue; }
@@ -3004,13 +3147,25 @@ function parseOne(text,lineBase=0){
         // be accepted and set the row mark. The index is found first so the
         // quotedness can be read off `posh` at the SAME index.
         const hli=pos.indexOf('highlight');
+        const keyForm=rowMarkKey(doc.version);
+        if(hli>0&&keyForm){ err(n,BARE_HIGHLIGHT); continue; }
         if(hli>0&&posh[hli]){ err(n,ENUM_BARE('cell '+pos[1]+' highlight')); continue; }
-        const hl=hli>0;
+        // `POSITIONAL-FLAG-SPELLING`: `mark=` is the key form. The version gate and
+        // the bare-enum rule ran above, with every other key; what is left is
+        // its value, a comma list drawn from ROW_MARKS with no repeats.
+        let markVals=null;
+        if(opts.mark!==undefined){
+          markVals=opts.mark.split(',');
+          const bm=markVals.find(v=>!ROW_MARKS.includes(v));
+          if(bm!==undefined){ err(n,'unknown row mark "'+bm+'" — mark= takes a comma list of '+ROW_MARKS.join('|')); continue; }
+          if(new Set(markVals).size!==markVals.length){ err(n,'duplicate row mark in mark='+opts.mark); continue; }
+        }
+        const hl=hli>0||markVals!==null;
         const cextra=pos.slice(2).find(x=>x!=='highlight');
         if(cextra!==undefined){ err(n,'unexpected argument "'+cextra+'"'); continue; }
         // any §5 presentation attribute is annotation enough to address a cell
         const cpres=opts.fill!==undefined||opts.stroke!==undefined;
-        if(!rc||(!cpres&&!opts['class']&&!hl)){ err(n,'cell needs [h]<row>[,<col>] with fill=…/class=… or highlight'); continue; }
+        if(!rc||(!cpres&&!opts['class']&&!hl)){ err(n,rowMarkText(doc.version,'cell needs ([h]<row>,<col>) with fill=…/class=…, or <row> highlight')); continue; }
         { const big=[rc[2],rc[3]].find(x=>x!==undefined&&notFinite(x)); if(big){ err(n,NOT_FINITE(big)); continue; } }
         if(!rc[1]&&+rc[2]===0){ err(n,'row 0 is retired — address header tiers as h1..hN (top-down)'); continue; }
         // `ROW-HIGHLIGHT-CELL-FILL-COLLISION`: `highlight` is a ROW mark, `fill=` is a CELL
@@ -3020,10 +3175,10 @@ function parseOne(text,lineBase=0){
         // Two keys for one channel with a silent precedence is the `color=`
         // and the §8.4 `fill=`/`stroke=` defect, and this project's answer to
         // it has always been a named line error, never a precedence rule.
-        if(hl&&rc[3]!==undefined){ err(n,CELL_HL_ON_CELL); continue; }
+        if(hl&&rc[3]!==undefined){ err(n,rowMarkText(doc.version,CELL_HL_ON_CELL)); continue; }
         if(hl&&rc[3]===undefined){
           if(rc[1]){ err(n,'highlight applies to data rows only'); continue; }
-          if(cpres||opts['class']!==undefined){ err(n,CELL_HL_ROW_OPTS); continue; }
+          if(cpres||opts['class']!==undefined){ err(n,rowMarkText(doc.version,CELL_HL_ROW_OPTS)); continue; }
           cur.rowmarks=cur.rowmarks||[];
           cur.rowmarks.push({r:+rc[2],line:n});
         } else if(rc[3]!==undefined&&(cpres||opts['class'])){
@@ -3033,10 +3188,10 @@ function parseOne(text,lineBase=0){
           // mark won and the second's options vanished without a word. As
           // with `duplicate width`, the second line is the error.
           const dupMk=cur.marks.find(m=>m.hdr===!!rc[1]&&m.r===+rc[2]&&m.c===+rc[3]);
-          if(dupMk){ err(n,'duplicate mark for cell ('+rc[1]+rc[2]+','+rc[3]+') — first on line '+dupMk.line+'; write all its options on that one line'); continue; }
+          if(dupMk){ err(n,'duplicate mark for cell ('+rc[1]+rc[2]+','+rc[3]+') — first on line '+(dupMk.line+lineBase)+'; write all its options on that one line'); continue; }
           cur.marks.push({hdr:!!rc[1],r:+rc[2],c:+rc[3],fill:opts.fill,stroke:opts.stroke,
                           cls:parseClassList(opts['class'],optList(optT,'class')).ids,line:n});
-        } else { err(n,'cell needs [h]<row>,<col> fill=…/class=… or <row> highlight'); }
+        } else { err(n,rowMarkText(doc.version,'cell needs ([h]<row>,<col>) with fill=…/class=…, or <row> highlight')); }
       } else if(cur.type==='timing' && kw==='signal'){
         const name=pos[1], lane=pos[2];
         if(!name||!lane){ err(n,'signal needs <name> <lane>'); continue; }
@@ -3048,6 +3203,7 @@ function parseOne(text,lineBase=0){
           // call site, reached by a third path), and gets the same answer.
           const xk=/^([^=]+)=/.exec(pos[3]);
           if(xk && isXReserved(xk[1])) err(n,X_RESERVED_OPT(xk[1]));
+          else if(posq[2]&&!posq[1]) err(n,'signal takes a name and a lane, not an id and a label: the name IS the label — write signal "'+pos[2]+'" '+pos[3]+(pos.length>4?' …':''));
           else err(n,'unexpected argument "'+pos[3]+'"');
           continue; }
         // `TIMING-LANE-ALPHABET`: `2`-`9` LEFT the alphabet. WaveDrom's schema gives
@@ -3087,13 +3243,15 @@ function parseOne(text,lineBase=0){
           labels=parts;
         }
         cur.signals.push({name,lane,labels,
-                          fill:opts.fill,stroke:opts.stroke});
+                          cls:parseClassList(opts['class'],optList(optT,'class')).ids,
+                          fill:opts.fill,stroke:opts.stroke,line:n});
       } else if(cur.type==='timing' && kw==='gap'){
         // `TYPED-BLOCK-SILENT-FALLBACK`: integer only (no parseInt truncation of 1.5→1), no silent
         // duplicates, range checked after the block closes (needs all lanes).
         const raw=pos[1];
         if(raw===undefined||!/^\d+$/.test(raw)){ err(n,'gap needs a non-negative integer cycle'); continue; }
         if(pos.length>2){ err(n,'unexpected argument "'+pos[2]+'"'); continue; }
+        if(notFinite(raw)){ err(n,NOT_FINITE(raw)); continue; }
         const t=+raw;
         if(cur.gaps.some(g=>g.t===t)){ err(n,'duplicate gap at cycle '+t); continue; }
         cur.gaps.push({t,line:n});
@@ -3120,7 +3278,9 @@ function parseOne(text,lineBase=0){
     // `GENRE-KEYWORD-ALLOWLIST`: after closing a typed region, top-level keywords
     // must be in the header genre allowlist. Child keywords still use the
     // "needs a bitfield/table/timing above" path when they appear with no cur.
-    if(sawHeader && doc.genre && GENRE_KW[doc.genre] && !CHILD_KW.has(kw) && !GENRE_KW[doc.genre].has(kw)){
+    if(sawHeader && doc.genre && GENRE_KW[doc.genre] && !CHILD_KW.has(kw) && !GENRE_KW[doc.genre].has(kw)
+       && !(legacyHeader(doc.version) && GENRE_WITHDRAWN[doc.genre] && GENRE_WITHDRAWN[doc.genre][kw])
+       && !(kw==='plane' && legacyPlane(doc))){
       // `GENRE-NODE-SPELLING`: a word this genre SPELLS DIFFERENTLY is not an
       // unknown word, and "not allowed in genre statechart" would send an
       // author looking for a construct they cannot have instead of the one
@@ -3140,7 +3300,7 @@ function parseOne(text,lineBase=0){
       else if(REFUSED_IN[doc.genre] && REFUSED_IN[doc.genre][kw])
         err(n, REFUSED_IN_GENRE(kw, doc.genre));
       else
-        err(n,'"'+kw+'" is not allowed in genre '+doc.genre);
+        err(n,'"'+kw+'" is not allowed in genre '+doc.genre+didYouMean(kw,GENRE_KW[doc.genre]));
       continue;
     }
     if(badOpts(kw)) continue;
@@ -3215,7 +3375,7 @@ function parseOne(text,lineBase=0){
         // FOUR §5 attributes it can still set. The paint-order attribute is
         // gone from the language, not merely off this directive.
         doc.classes.push({id,label:pos[2],fill:opts.fill,stroke:opts.stroke,
-                          style:opts.style,line:n});
+                          style:opts.style,plane:legacyPlane(doc)?opts.plane:undefined,line:n});
         break;
       }
       // `FLOWCHART-ROLE-KEYWORDS`: `process` / `decision` / `terminator` DESUGAR to
@@ -3260,7 +3420,7 @@ function parseOne(text,lineBase=0){
         // Display falls back to the id in render(), so the figure is unchanged.
         doc.nodes.push({id,label:pos[2]!==undefined?pos[2]:null,shape,role,fill:opts.fill,stroke:opts.stroke,
                         style:opts.style,cls:parseClassList(opts['class'],optList(optT,'class')).ids,
-                        note:opts.note,
+                        note:opts.note,desc:opts.description,
                         group:opts['in']||null,plane:opts.plane||'base',line:n});
         break;
       }
@@ -3283,6 +3443,25 @@ function parseOne(text,lineBase=0){
                          style:opts.style,gap:ggap,cls:parseClassList(opts['class'],optList(optT,'class')).ids,
                          note:opts.note,
                          plane:opts.plane||null,line:n});
+        break;
+      }
+      case 'plane': {
+        // Reached only under a header that still declares `plane` (see
+        // `legacyPlane`); under `figdown 0.3` or later the keyword is refused
+        // before dispatch.
+        const id=pos[1];
+        { const e=idErr(id,posq[1],'plane needs an id'); if(e){ err(n,e); break; } }
+        if(planeIds.has(id)){ err(n,'duplicate plane id "'+id+'"'); break; }
+        if(pos[2]!==undefined&&!posq[2]){ err(n,'plane label must be quoted: plane '+id+' "'+pos[2]+'" — '+Q_WHY); break; }
+        if(pos.length>3){ err(n,'unexpected argument "'+pos[3]+'"'); break; }
+        let z=doc.planes.length;
+        const zi=opts['z-index'];
+        if(zi!==undefined){
+          if(!/^-?\d+$/.test(zi)){ err(n,'z-index must be a number'); break; }
+          z=parseInt(zi,10);
+        }
+        planeIds.add(id);
+        doc.planes.push({id,label:pos[2]!==undefined?pos[2]:null,z});
         break;
       }
       case 'external': {
@@ -3683,16 +3862,16 @@ function parseOne(text,lineBase=0){
 
   // semantic checks
   for(const nd of doc.nodes){
-    if(nd.group && !groupIds.has(nd.group)) errs.push('Line '+nd.line+': unknown group "'+nd.group+'"');
+    if(nd.group && !groupIds.has(nd.group)) errs.push('Line '+nd.line+': unknown group "'+nd.group+'"'+didYouMean(nd.group,groupIds));
     if(nd.plane && !planeIds.has(nd.plane)) errs.push('Line '+nd.line+': unknown plane "'+nd.plane+'"');
   }
   for(const g of doc.groups){
     if(g.plane && !planeIds.has(g.plane)) errs.push('Line '+g.line+': unknown plane "'+g.plane+'"');
   }
   for(const e of doc.edges){
-    if(!nodeIds.has(e.a)&&!groupIds.has(e.a)&&!boundaryIds.has(e.a)) errs.push('Line '+e.line+': unknown endpoint "'+e.a+'"');
+    if(!nodeIds.has(e.a)&&!groupIds.has(e.a)&&!boundaryIds.has(e.a)) errs.push('Line '+e.line+': unknown endpoint "'+e.a+'"'+didYouMean(e.a,[...nodeIds,...boundaryIds]));
     else if(groupIds.has(e.a)) errs.push('Line '+e.line+': edge endpoint "'+e.a+'" is a group — connect to a member node (group edges are not in v0.1)');
-    if(!nodeIds.has(e.b)&&!groupIds.has(e.b)&&!boundaryIds.has(e.b)) errs.push('Line '+e.line+': unknown endpoint "'+e.b+'"');
+    if(!nodeIds.has(e.b)&&!groupIds.has(e.b)&&!boundaryIds.has(e.b)) errs.push('Line '+e.line+': unknown endpoint "'+e.b+'"'+didYouMean(e.b,[...nodeIds,...boundaryIds]));
     else if(groupIds.has(e.b)) errs.push('Line '+e.line+': edge endpoint "'+e.b+'" is a group — connect to a member node (group edges are not in v0.1)');
     if(e.plane && !planeIds.has(e.plane)) errs.push('Line '+e.line+': unknown plane "'+e.plane+'"');
   }
@@ -3769,27 +3948,33 @@ function parseOne(text,lineBase=0){
     // last one outside it, because which branch ran is exactly what the
     // figure does not say. Outside operands nothing changes: the linear
     // sequence is compared as before.
-    const scopeOwner=Object.create(null);
-    for(const o of doc.operands) scopeOwner[o.id]=o['in']||'';
-    for(const f of doc.fragments) scopeOwner[f.id]=f['in']||'';
-    const chainOf=id=>{
-      const out=[], seen=new Set();
-      let cur=id||'';
-      while(cur&&!seen.has(cur)){ seen.add(cur); out.push(cur); cur=scopeOwner[cur]||''; }
-      out.push('');
-      return out;
-    };
+    // 0.6 (owner decision 2026-11-13, option A): a fragment BOUNDARY
+    // resets the comparison. The scope rule above compared an occurrence AFTER
+    // a fragment with the last one written outside it, and that refused a
+    // document that is right: `state c "IDLE"`, an `alt` whose operand writes
+    // `state c "WAIT"`, then `state c "IDLE"` again is a real transition back,
+    // because which branch ran is exactly what the figure does not say. The
+    // rule is now one sentence: an occurrence is compared only with the
+    // lifeline's previous `state` when both sit in the SAME container and no
+    // fragment or operand opens between them. Entering a fragment and leaving
+    // one both reset it, so a restatement across a boundary (an outer `IDLE`,
+    // then `IDLE` inside an operand) is no longer reported. A pair written in
+    // one container with nothing between them, and a pair inside one operand,
+    // are the linear check they always were.
+    const boundaryLines=doc.fragments.map(f=>f.line).concat(doc.operands.map(o=>o.line));
     const lastState=Object.create(null);
     for(const st of doc.states.slice().sort((a,b)=>a.line-b.line)){
-      const chain=chainOf(st['in']);
-      const seen=lastState[st.ref]||(lastState[st.ref]=Object.create(null));
-      let prev=null;
-      for(const sc of chain){ const r=seen[sc]; if(r&&(!prev||r.line>prev.line)) prev=r; }
-      if(prev&&prev.name===st.name)
+      // A state whose `in=` names nothing (reported above) has no scope, so it
+      // is compared with nothing — and a later state of the lifeline is not
+      // compared with anything before it either. One fault, one error.
+      if(st['in']&&!fragIds.has(st['in'])&&!opIds.has(st['in'])){ lastState[st.ref]=null; continue; }
+      const prev=lastState[st.ref]||null;
+      const same=prev&&(prev.scope===(st['in']||''))&&!boundaryLines.some(l=>l>prev.line&&l<st.line);
+      if(same&&prev.name===st.name)
         errs.push('Line '+st.line+': lifeline "'+st.ref+'" is already in state "'+st.name+
           '" — a state that has not changed is never restated, and a transition is derived from the adjacent pair, so a restatement would assert a transition that did not happen (sequence.md, "state here is NOT statechart\'s state")'+
           (doc.operands.length?'. Occurrences in DIFFERENT operands of one fragment are exclusive and do not restate each other; this pair is not that':''));
-      seen[chain[0]]={name:st.name,line:st.line};
+      lastState[st.ref]={name:st.name,line:st.line,scope:st['in']||''};
     }
     const SM=seqModel(doc);
     // A containment CYCLE is checked before anything that walks the chain, or
@@ -3847,7 +4032,7 @@ function parseOne(text,lineBase=0){
     }
   }
   for(const r of doc.ranks) for(const id of r.ids)
-    if(!nodeIds.has(id)) errs.push('Line '+r.line+': unknown node "'+id+'" in rank');
+    if(!nodeIds.has(id)) errs.push('Line '+r.line+': unknown node "'+id+'" in rank'+didYouMean(id,nodeIds));
   // `MARKER-TARGET-KINDS`: `in=` on `threshold`/`band` also resolves a REGION id —
   // a `bitfield`, `table` or `timing` block. This is a WIDENING of the value
   // domain, not a third sense of `in=` and not a new spelling: the relation is
@@ -4073,6 +4258,7 @@ function parseOne(text,lineBase=0){
       operand:  {has:['stroke','style'],        a:'an operand'},
       field:    {has:['fill','stroke'],         a:'a field'},
       cell:     {has:['fill','stroke'],         a:'a cell'},
+      signal:   {has:['fill','stroke'],         a:'a signal'},
     };
     const clsChan=(x,kind)=>{
       const K=CLASS_CHANNELS[kind];
@@ -4121,6 +4307,7 @@ function parseOne(text,lineBase=0){
     for(const b of doc.blocks){
       if(b.fields) for(const f of b.fields) clsChan(f,'field');
       if(b.marks)  for(const mk of b.marks) clsChan(mk,'cell');
+      if(b.signals) for(const sg of b.signals) clsChan(sg,'signal');
     }
   }
   { // class references must resolve (closed grammar)
@@ -4128,7 +4315,7 @@ function parseOne(text,lineBase=0){
       if(cls===undefined||cls===null) return;
       const ids=Array.isArray(cls)?cls:[cls];
       for(const id of ids) if(!classIds.has(id))
-        errs.push('Line '+line+': unknown class "'+id+'"');
+        errs.push('Line '+line+': unknown class "'+id+'"'+didYouMean(id,classIds));
     };
     for(const x of doc.nodes) chk(x.cls,x.line);
     for(const x of doc.groups) chk(x.cls,x.line);
@@ -4136,6 +4323,7 @@ function parseOne(text,lineBase=0){
     for(const b of doc.blocks){
       if(b.fields) for(const f of b.fields) chk(f.cls,f.line);
       if(b.marks)  for(const mk of b.marks) chk(mk.cls,mk.line);
+      if(b.signals) for(const sg of b.signals) chk(sg.cls,sg.line);
       chk(b.cls,b.line);
     }
   }
@@ -4231,9 +4419,12 @@ function parseOne(text,lineBase=0){
     // different channel and stay legal on a highlighted row.
     if(b.type==='table'&&b.marks&&b.rowmarks&&b.rowmarks.length) for(const mk of b.marks){
       if(mk.hdr||!b.rowmarks.some(r=>r.r===mk.r)) continue;
+      // A mark that is itself out of range (reported above) paints nothing, so
+      // it collides with nothing: no second error for the same fault.
+      if(mk.r<1||mk.r>b.rows.length||mk.c<1||mk.c>b.cols.length) continue;
       const fills=mk.fill!==undefined
         || (mk.cls||[]).some(id=>{const c=doc.classes.find(x=>x.id===id); return c&&c.fill!==undefined;});
-      if(fills) errs.push('Line '+mk.line+': '+CELL_HL_ROW_CONFLICT(mk.r,mk.c));
+      if(fills) errs.push('Line '+mk.line+': '+rowMarkText(doc.version,CELL_HL_ROW_CONFLICT(mk.r,mk.c)));
     }
   }
   // §5 `plane=` resolves against the declared planes wherever it is written —
@@ -4781,6 +4972,29 @@ function tw(s){
   const longest=cwMax(s);
   return Math.max(30,longest*CH+2*PADX);
 }
+// 0.6: wrap ONE line of text to `maxU` Latin units, the same unit `tw()`
+// sizes a column in, so a column sized to its own text never wraps. Breaks at a
+// space; a word wider than the line, and a run of wide (CJK) characters, break
+// at the character, because those have no space to break at. A character is
+// always placed on a line however narrow `maxU` is, so this cannot loop. Line
+// breaking rules for punctuation (kinsoku) are NOT applied.
+function wrapToUnits(line,maxU){
+  const out=[]; let cur='', curW=0, lastSp=-1;
+  for(const ch of Array.from(String(line))){
+    const w=cwOf(ch.codePointAt(0));
+    if(ch===' ' && cur==='') continue;
+    if(curW+w>maxU && cur!==''){
+      if(ch===' '){ out.push(cur); cur=''; curW=0; lastSp=-1; continue; }
+      if(lastSp>=0){ out.push(cur.slice(0,lastSp)); cur=cur.slice(lastSp+1); curW=cw(cur); }
+      else { out.push(cur); cur=''; curW=0; }
+      lastSp=-1;
+    }
+    if(ch===' ') lastSp=cur.length;
+    cur+=ch; curW+=w;
+  }
+  out.push(cur);
+  return out.join('\n');
+}
 // ---- shape geometry (one source of truth for size and for clipping) ----
 // A node owns a bounding box (n.x,n.y,n.w,n.h), but only the rectangle
 // shapes fill it. shapeAxes() reports the shape as it is actually DRAWN:
@@ -4946,12 +5160,21 @@ function render(doc,ropts){
   // (`node a ""`) is an authorial act — the figure draws no text at all. The
   // id is an internal handle, never authored display text, so substituting it
   // would put words into a figure whose source has none.
-  const lbl=(x)=>(x.label===null||x.label===undefined)?Object.assign({},x,{label:x.id}):x;
+  // Every element is COPIED here, labelled or not: the class cascade below writes
+  // fill/stroke/style onto what it holds, and the caller's model must not change.
+  const cp=(x)=>Object.assign({},x);
+  const lbl=(x)=>(x.label===null||x.label===undefined)?Object.assign({},x,{label:x.id}):cp(x);
   doc=Object.assign({},doc,{
     nodes : doc.nodes.map(lbl),
     groups: doc.groups.map(lbl),
     trunks: (doc.trunks||[]).map(lbl),
-    blocks: doc.blocks.map(b=>b.type==='chart'?b:lbl(b)),
+    blocks: doc.blocks.map(b=>{
+      const c=b.type==='chart'?cp(b):lbl(b);
+      if(c.fields) c.fields=c.fields.map(cp);
+      if(c.marks)  c.marks=c.marks.map(cp);
+      return c;
+    }),
+    edges : doc.edges.map(cp),
   });
   // resolve class defaults (explicit element attributes win — rigidity, `LAYOUT-STABILITY`).
   // class= is multi-valued: ids apply left-to-right, later wins per channel
@@ -4971,17 +5194,27 @@ function render(doc,ropts){
   // The fifth was `plane`, and its cascade helper (`rsl`) is gone with the
   // key — a class can no longer set a paint order because the language has
   // no paint order to set. Everything is on the implicit `base` plane.
-  const rsAll=(x)=>{ rs(x,'fill'); rs(x,'stroke'); rs(x,'style'); };
+  // Legacy `plane=` (see `legacyPlane`): a class's plane is the default of the
+  // members that did not write their own. Classes carry one only under an old
+  // header, so for every other document this is a no-op.
+  const rsl=(x)=>{
+    if(!(x.plane===undefined||x.plane===null||x.plane==='base')) return;
+    for(const id of classIdsOf(x)){
+      if(C[id] && C[id].plane!==undefined) x.plane=C[id].plane;
+    }
+  };
+  const rsAll=(x)=>{ rs(x,'fill'); rs(x,'stroke'); rs(x,'style'); rsl(x); };
   for(const n of doc.nodes){ rsAll(n); if(n.style===undefined) n.style='solid'; }
   for(const g of doc.groups){ rsAll(g); }
   // 0.1 (§8.4): an edge has no interior, so it takes every class
   // channel EXCEPT `fill` — which the parser has already guaranteed is
   // accompanied by a `stroke` on any class an edge joins.
-  for(const e of doc.edges){ rs(e,'stroke'); rs(e,'style'); if(e.style===undefined) e.style='solid'; }
+  for(const e of doc.edges){ rs(e,'stroke'); rs(e,'style'); rsl(e); if(e.style===undefined) e.style='solid'; }
   for(const b of doc.blocks){
     rsAll(b);
     if(b.fields) for(const f of b.fields) rsAll(f);
     if(b.marks)  for(const mk of b.marks) rsAll(mk);
+    if(b.signals) for(const sg of b.signals){ rs(sg,'fill'); rs(sg,'stroke'); }
   }
   // GEOMETRY-TIME DIAGNOSTICS. `parse` cannot see a coordinate, so a defect
   // that is only visible in the DRAWING (a group band enclosing a non-member
@@ -4990,7 +5223,7 @@ function render(doc,ropts){
   // a caller that writes an artifact must treat a non-empty list exactly as it
   // treats a parse error, because the alternative is writing a picture that
   // states something the source does not.
-  let sceneErrs=[];
+  let sceneErrs=[], sceneWarns=[];
   const parts=[]; let y=0, maxW=0;
   if(doc.title && RO.title===true){ parts.push('<text x="0" y="16" font-size="15" font-weight="600">'+esc(doc.title)+'</text>'); y=30;
     maxW=Math.max(maxW, cw(doc.title)*8.6); }  // canvas must fit the title
@@ -5014,6 +5247,7 @@ function render(doc,ropts){
     const s=renderScene(doc,y); parts.push(s.svg); y=s.y; maxW=Math.max(maxW,s.w);
     sceneMeta=s.meta;
     if(s.errs&&s.errs.length) sceneErrs=sceneErrs.concat(s.errs);
+    if(s.warns&&s.warns.length) sceneWarns=sceneWarns.concat(s.warns);
   }
   // `MARKER-TARGET-KINDS`: a region-scope `threshold`/`band` is drawn HERE and not
   // in `renderScene`, because a region is not in the scene. Typed blocks stack
@@ -5120,7 +5354,8 @@ function render(doc,ropts){
       for(const x of (doc.operands||[])) use(x,false);
       for(const b of doc.blocks){ use(b,false);
         if(b.fields) for(const f of b.fields) use(f,false);
-        if(b.marks)  for(const mk of b.marks) use(mk,false); } }
+        if(b.marks)  for(const mk of b.marks) use(mk,false);
+        if(b.signals) for(const sg of b.signals) use(sg,true); } }
     for(const c of legendCls){
       const paints=c.fill!==undefined||c.stroke!==undefined||c.style!==undefined;
       // The samples this class earns, in the ruled order: LINE then BOX.
@@ -5196,7 +5431,7 @@ function render(doc,ropts){
     +'<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
     +'<line x1="0" y1="0" x2="0" y2="6" stroke="#bbb" stroke-width="2"/></pattern></defs>'
     +'<g transform="translate('+PADL+','+PADT+')">'+parts.join('')+'</g></svg>', w:W, h:H,
-    sceneMeta:sceneMeta, pad:{x:PADL,y:PADT}, errs:sceneErrs};
+    sceneMeta:sceneMeta, pad:{x:PADL,y:PADT}, errs:sceneErrs, warns:sceneWarns};
 }
 
 // ---- scene ----
@@ -5254,6 +5489,37 @@ function renderScene(doc,y0,extra){
     // direction). Grow the box until the label's text box is inside the
     // outline. An explicit extent is the author's word: a rigid node keeps
     // its box and the label shrinks to the inscribed width instead (`UNDECLARED-ATTRIBUTE-BEHAVIOUR`).
+    // 0.6: a node the author gave an explicit WIDTH (`pin a width=90`)
+    // wraps a label wider than it, in the same unit and the same rule as a
+    // table column: spaces first, then per character. The room is
+    // the width the outline offers at the label's own height, less 8 px a side
+    // (the same budget the shrink-to-fit below uses). An explicit HEIGHT is
+    // kept; without one the node grows to hold the lines. A node with no
+    // explicit width, or a label that already fits, is untouched.
+    if(s&&s.w&&String(n.label).trim()!==''){
+      const orig=String(n.label).split('\n');
+      const h0=n.h;
+      let lines=orig.length, lab=orig.join('\n'), ok=true;
+      for(let k=0;k<4;k++){
+        const g=shapeAxes(n);
+        const avail=2*inscribedHalfW(g,lines*8)-16;
+        const next=orig.map(l=>wrapToUnits(l,Math.max(1,avail/CH))).join('\n');
+        const cnt=next.split('\n').length;
+        lab=next;
+        if(!s.h) n.h=Math.max(n.h,NH+(cnt-1)*16);
+        if(cnt===lines) break;
+        lines=cnt;
+      }
+      // Keep the wrap only where it reads. An explicit height that the lines
+      // would overflow, and a shaped node (its inscribed width is narrow) whose
+      // wrap would cut a word, both keep the older shrink-to-fit.
+      if(s.h && lines>orig.length && lines*FONT*1.3>n.h) ok=false;
+      if(ok && n.shape && n.shape!=='box' && n.shape!=='rounded'){
+        const words=new Set(orig.join(' ').split(/\s+/));
+        if(lab.split(/\s+/).some(w=>w&&!words.has(w))) ok=false;
+      }
+      if(ok) n.label=lab; else n.h=h0;
+    }
     if(!n.rigid) fitOutline(n,labelBox(n.label));
   }
   // ranks: DFS from document-order sources classifies back-edges; a
@@ -5281,13 +5547,19 @@ function renderScene(doc,y0,extra){
     if(u!==v) adj[u].push({v,e});
   }
   const state=Object.create(null);
-  const classify=u=>{
-    state[u]=1;
-    for(const {v,e} of adj[u]){
-      if(state[v]===1) isBack.add(e);      // gray hit = back-edge
-      else if(!state[v]) classify(v);
+  // Iterative depth-first search, same visit order as the recursive form: a
+  // 6000-node chain used to overflow the call stack and throw instead of
+  // drawing or reporting a `Line N:` error.
+  const classify=root=>{
+    const st=[[root,0]]; state[root]=1;
+    while(st.length){
+      const f=st[st.length-1], a=adj[f[0]];
+      if(f[1]<a.length){
+        const {v,e}=a[f[1]++];
+        if(state[v]===1) isBack.add(e);    // gray hit = back-edge
+        else if(!state[v]){ state[v]=1; st.push([v,0]); }
+      } else { state[f[0]]=2; st.pop(); }
     }
-    state[u]=2;
   };
   for(const n of nodes){ const u=find(n.id); if(!state[u]) classify(u); }
   const radj=Object.create(null); nodes.forEach(n=>{ radj[find(n.id)]=radj[find(n.id)]||[]; });
@@ -5296,11 +5568,22 @@ function renderScene(doc,y0,extra){
     const u=find(e.a), v=find(e.b); if(u!==v) radj[v].push(u);
   }
   const rk=Object.create(null);
-  const rankOf=u=>{
-    if(rk[u]!==undefined) return rk[u];
-    rk[u]=0;                               // DAG: placeholder is never read
-    let r=0; for(const p of radj[u]) r=Math.max(r, rankOf(p)+1);
-    return rk[u]=r;
+  const rankOf=root=>{
+    if(rk[root]!==undefined) return rk[root];
+    rk[root]=0;                            // DAG: placeholder is never read
+    const st=[[root,0,0]];                 // [node, next predecessor, best rank]
+    while(st.length){
+      const f=st[st.length-1], ps=radj[f[0]];
+      if(f[1]<ps.length){
+        const p=ps[f[1]++];
+        if(rk[p]===undefined){ rk[p]=0; st.push([p,0,0]); }
+        else f[2]=Math.max(f[2], rk[p]+1);
+      } else {
+        rk[f[0]]=f[2]; st.pop();
+        if(st.length){ const g=st[st.length-1]; g[2]=Math.max(g[2], f[2]+1); }
+      }
+    }
+    return rk[root];
   };
   nodes.forEach(n=>n.rank=rankOf(find(n.id)));
   // SPINE CHAIN (item 27, ordering phase). A figure whose reading order is a
@@ -5347,6 +5630,20 @@ function renderScene(doc,y0,extra){
   // ALL nodes participate in auto layout (pinned ones hold their slot so
   // that pinning X never reflows Y); pins override coordinates afterwards.
   const horiz=(doc.flow==='right'||doc.flow==='left');
+  // 0.6: A SCENE WITH NO EDGES IS A LIST, NOT A GRAPH, AND IS DRAWN AS A
+  // GRID. With nothing to rank by, every node lands in rank 0 and the figure is
+  // one lane: 40 nodes drew 114 x 3196 px. Here the nodes are dealt into
+  // ceil(sqrt(N)) columns in document order, row by row. Only a figure that
+  // gives the engine nothing to respect is touched: no edge, no group, no
+  // `rank` line, no pin, no boundary, no bundle, and at least GRID_MIN nodes
+  // (below that one lane is already a short, readable list).
+  const GRID_MIN=5;
+  if(nodes.length>=GRID_MIN && !doc.edges.length && !doc.groups.length && !doc.ranks.length
+     && !Object.keys(doc.pins).length && !(doc.boundaries||[]).length && !(doc.trunks||[]).length
+     && nodes.every(n=>!n.group)){
+    const C=Math.ceil(Math.sqrt(nodes.length));
+    nodes.forEach((n,i)=>{ n.rank=horiz?i%C:Math.floor(i/C); });
+  }
   const lblPx=s=>cwMax(s)*6.5;
   const lay=[...nodes];                    // layout participants
   const chains=new Map();                  // edge -> [A, ...waypoints, B]
@@ -6142,7 +6439,7 @@ function renderScene(doc,y0,extra){
   // It runs HERE — after pins are applied and before the group origins are
   // taken — because the defect exists in the final geometry and nowhere else.
   // The source looks fine; that is the whole point of the defect.
-  const gErrs=[];
+  const gErrs=[], gWarns=[];
   {
     const SEP=16;         // clearance left between a band and what is pushed out
     const MAXPASS=60;     // resolution is monotone (always outward); this bounds
@@ -6456,6 +6753,32 @@ function renderScene(doc,y0,extra){
             +'the author says.'
           : 'Pin one of them clear of the other.')
         +' Partial overlap is not this error; only a complete cover is.');
+    }
+  }
+  // 0.6: OVERLAP WARNING. Two node boxes whose interiors intersect are
+  // reported on the `warns` channel — beside `errs`, never in it: the figure is
+  // still drawn, because two author-placed boxes may overlap however the author
+  // says (`PAINT-ORDER-CONSTRUCT`, `examples/rainbow.fd`) and the engine does not move a pin. The
+  // warning tells the author, or the agent that built the figure without
+  // looking at it, that the picture has boxes on top of each other. Any
+  // positive-area intersection counts; a box that merely touches does not. A
+  // complete cover is already an error above and is not repeated here.
+  {
+    const real=nodes.filter(n=>!n.boundary&&n.w>0&&n.h>0);
+    const inside=(a,b)=>a.x>=b.x-0.01&&a.y>=b.y-0.01
+                     &&a.x+a.w<=b.x+b.w+0.01&&a.y+a.h<=b.y+b.h+0.01;
+    for(let i=0;i<real.length;i++) for(let j=i+1;j<real.length;j++){
+      const a=real[i], b=real[j];
+      const ow=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+      const oh=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+      if(ow<=0.01||oh<=0.01) continue;
+      if(inside(a,b)||inside(b,a)) continue;
+      const who=pinned(b.id)?b.id:(pinned(a.id)?a.id:null);
+      const ln=who!==null?srcLine(doc.pins[who].line):srcLine(a.line);
+      gWarns.push('Line '+ln+': "'+a.id+'" and "'+b.id+'" overlap by '+Math.round(ow)+' x '+Math.round(oh)
+        +' px — their boxes are drawn on top of each other. '+(who!==null
+          ? 'Move a pin apart, or leave it if the overlap is deliberate (document order is paint order).'
+          : 'Pin one of them clear of the other.'));
     }
   }
   // Boundary adjacency in pinned scenes (presentation-only): auto-layout ranks
@@ -9624,6 +9947,7 @@ function renderScene(doc,y0,extra){
     }
     nsvg.push('<g data-node="'+n.id+'" data-x="'+n.x+'" data-y="'+n.y+'"'
       +(lassoMem.has(n.id)?' data-lasso="'+lassoMem.get(n.id).join(' ')+'"':'')+' style="cursor:move">');
+    if(n.desc!==undefined) nsvg.push('<title>'+esc(n.desc)+'</title>');
     const fill=n.fill||'#fff', stroke=n.stroke||'#8a8880', txt=labelInk(fill,'#1d1d1b');
     const ndash=n.style==='dashed'?' stroke-dasharray="6 4"':(n.style==='dotted'?' stroke-dasharray="2 4"':'');
     if(n.shape==='diamond'){
@@ -9800,7 +10124,7 @@ function renderScene(doc,y0,extra){
     return renderScene(doc,y0,{x:Math.max(0,Math.ceil(-lblMinX)),y:Math.max(0,Math.ceil(y0-lblMinY))});
   const yEnd=y0+20+Hh+10;
   return {svg:gsvg.join('')+esvg.join('')+nsvg.join('')+tsvg.join('')+sqsvg.join('')+lblsvg.join(''), y:yEnd, w:W+2,
-          meta:{W:W, top:y0+20+chShift+tShift, Hh:Hh, left:bShift+lShift}, errs:gErrs};
+          meta:{W:W, top:y0+20+chShift+tShift, Hh:Hh, left:bShift+lShift}, errs:gErrs, warns:gWarns};
 }
 // borderPoint: where the ray from n's centre toward (tx,ty) leaves the shape.
 // It must leave the DRAWN outline: a rectangle clip on a diamond or an ellipse
@@ -9844,15 +10168,83 @@ function clipSegRect(p,q,x0,y0,x1,y1){
 // avoided and are ignored. Returns the detour polyline, or null when the
 // straight segment is clear — callers keep their original rendering then.
 function segHitsObs(p,q,obs){
-  for(const r of obs)
-    if(clipSegRect(p,q,r.x+2,r.y+2,r.x+r.w-2,r.y+r.h-2)) return true;
+  // A rectangle whose box does not reach the segment's own box cannot be hit
+  // (the comparisons are strict, so a segment lying ON a rectangle's edge line
+  // still goes to the exact test): this keeps the answer identical while
+  // skipping the divisions for almost every obstacle.
+  const lx=p[0]<q[0]?p[0]:q[0], hx=p[0]<q[0]?q[0]:p[0];
+  const ly=p[1]<q[1]?p[1]:q[1], hy=p[1]<q[1]?q[1]:p[1];
+  for(const r of obs){
+    const x0=r.x+2, y0=r.y+2, x1=r.x+r.w-2, y1=r.y+r.h-2;
+    if(hx<x0||lx>x1||hy<y0||ly>y1) continue;
+    if(clipSegRect(p,q,x0,y0,x1,y1)) return true;
+  }
   return false;
+}
+// A segment-versus-obstacles test with the SAME answer as segHitsObs, for
+// callers that ask it many times over one fixed obstacle set. The obstacles go
+// into a uniform grid; a query visits only the grid cells along the segment
+// (widened by a hair, so rounding cannot drop a cell) and runs the exact
+// clipSegRect on the obstacles found there. A hit anywhere is a hit, so the
+// order the candidates are tried in cannot change the result.
+function makeBlocked(obs){
+  const plain=(a,b)=>segHitsObs(a,b,obs), n=obs.length;
+  if(n<24) return plain;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const r of obs){
+    minX=Math.min(minX,r.x+2); minY=Math.min(minY,r.y+2);
+    maxX=Math.max(maxX,r.x+r.w-2); maxY=Math.max(maxY,r.y+r.h-2);
+  }
+  if(!(isFinite(minX)&&isFinite(minY)&&isFinite(maxX)&&isFinite(maxY))) return plain;
+  let cell=Math.max(24,Math.sqrt(Math.max(1,(maxX-minX)*(maxY-minY))/n));
+  let cols=Math.floor((maxX-minX)/cell)+1, rows=Math.floor((maxY-minY)/cell)+1;
+  while(cols*rows>4*n+16){ cell*=1.5; cols=Math.floor((maxX-minX)/cell)+1; rows=Math.floor((maxY-minY)/cell)+1; }
+  const grid=new Array(cols*rows);
+  const clampC=v=>v<0?0:v>=cols?cols-1:v, clampR=v=>v<0?0:v>=rows?rows-1:v;
+  for(let i=0;i<n;i++){
+    const r=obs[i];
+    const c0=clampC(Math.floor((r.x+2-minX)/cell)), c1=clampC(Math.floor((r.x+r.w-2-minX)/cell));
+    const r0=clampR(Math.floor((r.y+2-minY)/cell)), r1=clampR(Math.floor((r.y+r.h-2-minY)/cell));
+    for(let cy=r0;cy<=r1;cy++) for(let cx=c0;cx<=c1;cx++){
+      const k=cy*cols+cx; (grid[k]||(grid[k]=[])).push(i);
+    }
+  }
+  const stamp=new Int32Array(n); let tick=0;
+  const EPS=1e-3;
+  return (p,q)=>{
+    const lx=p[0]<q[0]?p[0]:q[0], hx=p[0]<q[0]?q[0]:p[0];
+    const ly=p[1]<q[1]?p[1]:q[1], hy=p[1]<q[1]?q[1]:p[1];
+    if(!(isFinite(lx)&&isFinite(hx)&&isFinite(ly)&&isFinite(hy))) return plain(p,q);
+    if(hx<minX||lx>maxX||hy<minY||ly>maxY) return false;
+    tick++;
+    const dx=q[0]-p[0], dy=q[1]-p[1];
+    const cx0=clampC(Math.floor((Math.max(lx,minX)-minX)/cell)), cx1=clampC(Math.floor((Math.min(hx,maxX)-minX)/cell));
+    for(let cx=cx0;cx<=cx1;cx++){
+      let ya=ly, yb=hy;
+      if(dx!==0){
+        const xa=Math.max(lx,minX+cx*cell), xb=Math.min(hx,minX+(cx+1)*cell);
+        const t1=(xa-p[0])/dx, t2=(xb-p[0])/dx;
+        const y1=p[1]+dy*t1, y2=p[1]+dy*t2;
+        ya=Math.max(ly,Math.min(y1,y2)-EPS); yb=Math.min(hy,Math.max(y1,y2)+EPS);
+      }
+      const r0=clampR(Math.floor((ya-minY)/cell)), r1=clampR(Math.floor((yb-minY)/cell));
+      for(let cy=r0;cy<=r1;cy++){
+        const list=grid[cy*cols+cx]; if(!list) continue;
+        for(const i of list){
+          if(stamp[i]===tick) continue; stamp[i]=tick;
+          const r=obs[i];
+          if(clipSegRect(p,q,r.x+2,r.y+2,r.x+r.w-2,r.y+r.h-2)) return true;
+        }
+      }
+    }
+    return false;
+  };
 }
 function routeAround(p,q,obs){
   const M=10;
   const inside=(pt,r)=>pt[0]>r.x+2&&pt[0]<r.x+r.w-2&&pt[1]>r.y+2&&pt[1]<r.y+r.h-2;
   obs=obs.filter(r=>!inside(p,r)&&!inside(q,r));
-  const blocked=(a,b)=>segHitsObs(a,b,obs);
+  const blocked=makeBlocked(obs);
   if(!blocked(p,q)) return null;
   const V=[p.slice(),q.slice()];
   for(const r of obs){
@@ -9869,7 +10261,13 @@ function routeAround(p,q,obs){
     done[u]=true;
     for(let v=0;v<n;v++){
       if(done[v]) continue;
-      const d=dist[u]+Math.hypot(V[v][0]-V[u][0],V[v][1]-V[u][1]);
+      const dx=V[v][0]-V[u][0], dy=V[v][1]-V[u][1];
+      // hypot(dx,dy) >= max(|dx|,|dy|) and addition rounds monotonically, so
+      // when the larger leg alone cannot improve dist[v] the exact test below
+      // cannot either: the same relaxations, minus most of the hypot calls.
+      const lo=Math.abs(dx)>Math.abs(dy)?Math.abs(dx):Math.abs(dy);
+      if(dist[u]+lo>=dist[v]-1e-9) continue;
+      const d=dist[u]+Math.hypot(dx,dy);
       if(d<dist[v]-1e-9&&!blocked(V[u],V[v])){ dist[v]=d; from[v]=u; }
     }
   }
@@ -10340,7 +10738,7 @@ function renderSequence(doc,y0){
     const st=chan(e,'stroke')||'#334155';
     const dash=dashOf(chan(e,'style'),'');
     // Every message shaft carries `data-edge` (core §7, §13.7.5), as edge,
-    // flowline and transition do; until this release none did, so no tool
+    // flowline and transition do; until 0.5 none did, so no tool
     // and no editor click could name a message.
     if(ci===cj){                                   // self-message
       // a rectangular loop off the column and back to it. The shaft is one
@@ -10906,6 +11304,23 @@ function renderTable(t,y0){
     });
   }
   const totalW=widths.reduce((a,b)=>a+b,0);
+  // 0.6: a column the author gave an explicit width (`width 90,25%`)
+  // WRAPS its text to that width; an `auto` column still grows to its text and
+  // never wraps. Before this the text ran out of its cell as one long line. A
+  // spanning cell wraps to the sum of its columns, and only when every column
+  // it spans is explicit.
+  if(t.width){
+    const expl=t.width.vals.map(v=>v.t==='px'||v.t==='pct');
+    for(let r=0;r<grid.length;r++) for(let c=0;c<grid[r].length;c++){
+      const cell=grid[r][c]; if(cell.m||cell.v==null) continue;
+      let cs=1; while(c+cs<grid[r].length && grid[r][c+cs].m==='left') cs++;
+      let all=true; for(let k=c;k<c+cs;k++) if(!expl[k]) all=false;
+      if(!all) continue;
+      // the room a cell really has: 7px of padding a side, 12px text (CFS)
+      const maxU=(widths.slice(c,c+cs).reduce((a,b)=>a+b,0)-14)/(CH*CFS/FONT);
+      cell.v=String(cell.v).split('\n').map(l=>wrapToUnits(l,maxU)).join('\n');
+    }
+  }
   // row heights from max line-count among anchors that start on that row
   const rowH=grid.map(row=>{
     let ml=1;
@@ -11932,6 +12347,300 @@ function connectorSourceInfo(lines,sectionIndex,lineId){
   if(!scan.ok) return {ok:false,error:scan.error};
   return {ok:true,idx,local,model,code:split.code,comment:split.comment,genre,version,scan};
 }
+// Order. Declaration order is the layout order of connectors (and, under
+// `sequence`, the TIME order of messages and state occurrences), so moving a
+// connector earlier or later swaps its source line with the neighbouring
+// time-ordered line of its section. Comments travel with their lines.
+// Threshold and band lines (block genre, experimental). Both hang off a node or
+// group by `in=`; editing rebuilds the line from the parsed model so the label,
+// the range, `extend=` and the paint keys all survive, and the comment stays.
+function annotationLine(kind,m){
+  const q='"'+escapeFdString(m.label)+'"', opt=(k,v)=>v===undefined||v===null||v===''?'':' '+k+'='+v;
+  if(kind==='threshold') return 'threshold '+q+' in='+m.target+' offset='+m.pct+'%'+opt('stroke',m.stroke)+opt('style',m.style);
+  const range=m.from===0?m.to+'%':m.from+'..'+m.to+'%';
+  return 'band '+q+' '+range+' in='+m.target+(m.dir&&m.dir!=='up'?' extend='+m.dir:'')+opt('fill',m.fill&&m.fill!=='#e5e7eb'?m.fill:'')+opt('stroke',m.stroke)+opt('style',m.style);
+}
+function addAnnotation(lines,sectionIndex,kind,target){
+  const genre=guiGenre(lines,sectionIndex);
+  if(!GENRE_KW[genre]||!GENRE_KW[genre].has(kind)) return {ok:false,error:'genre '+genre+' has no '+kind+' directive'};
+  const at=contentZoneInsertIndex(lines,sectionIndex); if(at<0) return {ok:false,error:'section '+sectionIndex+' has no insertion point'};
+  lines.splice(at,0,kind==='threshold'?annotationLine('threshold',{label:'Threshold',target,pct:50}):annotationLine('band',{label:'Band',target,from:25,to:75,dir:'up'}));
+  return {ok:true,lines,line:at};
+}
+function rewriteAnnotation(lines,sectionIndex,kind,localLine,patch){
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  const list=kind==='threshold'?parsed.doc.thresholds:parsed.doc.bands, m=(list||[]).find(x=>x.line===localLine), i=sourceLineIn(lines,sectionIndex,localLine);
+  if(!m||i<0) return {ok:false,error:kind+' line changed'};
+  const sp=splitLineComment(lines[i]), lead=(/^\s*/.exec(lines[i])||[''])[0];
+  if(patch===null){ if(sp.comment) lines[i]=sp.comment; else lines.splice(i,1); return {ok:true,lines,line:i}; }
+  lines[i]=joinCodeComment(lead+annotationLine(kind,Object.assign({},m,patch)),sp.comment);
+  return {ok:true,lines,line:i};
+}
+// `bundle <id> ["label"] a--b,c--d,e1` (topology, experimental): the ring drawn
+// round parallel links. Members are written as the authored list (pairs and
+// connector ids); editing rebuilds the line from the model, keeping the paint
+// keys and the comment.
+function bundleLine(m,patch){
+  const x=Object.assign({},m,patch||{});
+  const lab=x.label===null||x.label===undefined||x.label===''?'':' "'+escapeFdString(x.label)+'"';
+  const mem=Array.isArray(x.membersText)?x.membersText:(x.members||[]).map(k=>k.id!==undefined?k.id:k.a+'--'+k.b);
+  return 'bundle '+x.id+lab+' '+mem.join(',')+(x.stroke?' stroke='+x.stroke:'')+(x.style?' style='+x.style:'');
+}
+function addBundle(lines,sectionIndex,members){
+  const genre=guiGenre(lines,sectionIndex);
+  if(!GENRE_KW[genre]||!GENRE_KW[genre].has('bundle')) return {ok:false,error:'genre '+genre+' has no bundle directive'};
+  if(!members.length) return {ok:false,error:'a bundle needs at least one member (A--B or a connector id)'};
+  const free=nextFreeId(lines,'b',sectionIndex); if(!free.ok) return free;
+  const at=contentZoneInsertIndex(lines,sectionIndex); if(at<0) return {ok:false,error:'section '+sectionIndex+' has no insertion point'};
+  lines.splice(at,0,'bundle '+free.id+' "Bundle" '+members.join(','));
+  return {ok:true,lines,line:at,id:free.id};
+}
+function rewriteBundle(lines,sectionIndex,localLine,patch){
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  const m=(parsed.doc.trunks||[]).find(x=>x.line===localLine), i=sourceLineIn(lines,sectionIndex,localLine);
+  if(!m||i<0) return {ok:false,error:'bundle line changed'};
+  const sp=splitLineComment(lines[i]), lead=(/^\s*/.exec(lines[i])||[''])[0];
+  if(patch===null){ if(sp.comment) lines[i]=sp.comment; else lines.splice(i,1); return {ok:true,lines,line:i}; }
+  lines[i]=joinCodeComment(lead+bundleLine(m,patch),sp.comment); return {ok:true,lines,line:i};
+}
+// ---- sequence structure: states, fragments, operands, containment -----------
+// Time order is declaration order, so every structure edit is a source-line
+// edit. Containment (`in=`) is checked by the parser after the write (members
+// must be contiguous, nesting one level); a refusal comes back as the message.
+// ---- timing: signals, lanes, gaps ----------------------------------------------
+// One signal per line, one lane character per cycle (`0 1 p n x = .`), `data=` one
+// name per `=` cell, `gap <cycle>` a break in the time axis. Signal order is lane
+// order. Editing rebuilds the line from the model; the parser checks the lane
+// alphabet, the data count and the gap range after the write.
+// ---- typed regions: order and the chart attachment --------------------------
+// A document's typed blocks (bitfield, table, timing) and `chart` lines stack in
+// source order. A region is its opener line plus the child lines the genre gives
+// it; moving it swaps two neighbouring regions and leaves whatever lies between
+// them in place.
+const REGION_CHILD={table:/^(cell|width)\b/,bitfield:/^(field|break)\b/,timing:/^(signal|gap)\b/,chart:/(?!)/};
+// flowchart node role: the leading word of the node line (node | process | decision
+// | terminator); the id, label and options keep their bytes.
+function setFlowchartRole(lines,sectionIndex,id,role){
+  const ROLES=['node','process','decision','terminator'];   // = 'node' + FLOWCHART_ROLE_KW
+  if(!ROLES.includes(role)) return {ok:false,error:'role must be node, process, decision or terminator'};
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  if(parsed.doc.genre!=='flowchart') return {ok:false,error:'genre '+parsed.doc.genre+' has no node roles'};
+  const i=declarationLineIdx(lines,sectionIndex,'node',id); if(i<0) return {ok:false,error:'node "'+id+'" was not found'};
+  const m=/^(\s*)([A-Za-z_][\w-]*)(\b[\s\S]*)$/.exec(lines[i]);
+  if(!m||!ROLES.includes(m[2])) return {ok:false,error:'node line not recognised'};
+  if(m[2]===role) return {ok:false,error:'node "'+id+'" already has role '+role};
+  lines[i]=m[1]+role+m[3]; return {ok:true,lines,line:i};
+}
+function regionRange(lines,sectionIndex,block){
+  const b=sectionBounds(lines,sectionIndex), start=sourceLineIn(lines,sectionIndex,block.line); let end=start+1;
+  for(let i=start+1;i<b.end;i++){
+    const raw=lines[i], t=splitLineComment(raw).code.trim();
+    if(t===''||raw.trim().startsWith('#')||(block.type==='table'&&raw.trim().startsWith('|'))||REGION_CHILD[block.type].test(t)){ end=i+1; continue; }
+    break;
+  }
+  while(end>start+1&&splitLineComment(lines[end-1]).code.trim()===''&&!lines[end-1].trim().startsWith('|')) end--;
+  return {start,end};
+}
+function typedRegions(doc){ return (doc.blocks||[]).filter(x=>REGION_CHILD[x.type]&&Number.isInteger(x.line)).sort((a,b)=>a.line-b.line); }
+function moveRegion(lines,sectionIndex,localLine,dir){
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  const rs=typedRegions(parsed.doc), at=rs.findIndex(x=>x.line===localLine), nb=rs[at+dir];
+  if(at<0||!nb) return {ok:false,error:'this region is already '+(dir<0?'first':'last')};
+  const first=dir<0?nb:rs[at], second=dir<0?rs[at]:nb;
+  const a=regionRange(lines,sectionIndex,first), z=regionRange(lines,sectionIndex,second);
+  if(a.end>z.start) return {ok:false,error:'the regions overlap in the source; edit the text'};
+  const out=lines.slice(0,a.start).concat(lines.slice(z.start,z.end),lines.slice(a.end,z.start),lines.slice(a.start,a.end),lines.slice(z.end));
+  return {ok:true,lines:out};
+}
+function addChart(lines,sectionIndex,tid){
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  const t=(parsed.doc.blocks||[]).find(x=>x.type==='table'&&x.id===tid); if(!t) return {ok:false,error:'table "'+tid+'" was not found'};
+  if((parsed.doc.blocks||[]).some(x=>x.type==='chart'&&x.tid===tid)) return {ok:false,error:'table "'+tid+'" already has a chart'};
+  const r=regionRange(lines,sectionIndex,t); lines.splice(r.end,0,'chart '+tid+' type=bar3d'); return {ok:true,lines,line:r.end};
+}
+function removeChart(lines,sectionIndex,tid){
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  const c=(parsed.doc.blocks||[]).find(x=>x.type==='chart'&&x.tid===tid); if(!c) return {ok:false,error:'table "'+tid+'" has no chart'};
+  const i=sourceLineIn(lines,sectionIndex,c.line), cm=splitLineComment(lines[i]).comment; if(cm) lines[i]=cm; else lines.splice(i,1); return {ok:true,lines,line:i};
+}
+function regionsSection(doc){
+  const rs=typedRegions(doc); if(!rs.length) return '';
+  const hasChartHost=(doc.blocks||[]).some(x=>x.type==='table');
+  let h='<p class="i-help">Regions stack top to bottom in source order.</p><div class="i-list">';
+  for(const r of rs){
+    const label=r.type==='chart'?'chart of '+r.tid:r.type+' '+r.id;
+    h+='<div class="i-item"><div class="i-item-head"><code>'+inspectorHtml(label)+'</code><button data-region-move="'+r.line+':-1">↑</button><button data-region-move="'+r.line+':1">↓</button></div>'+
+      (r.type==='bitfield'&&(r.fields||[]).length?'<div class="i-actions"><button data-region-fields="'+inspectorAttr(r.id)+'">Edit fields…</button></div>':'')+
+      (r.type==='table'?'<label class="i-inline"><input type="checkbox" data-region-chart="'+inspectorAttr(r.id)+'"'+((doc.blocks||[]).some(x=>x.type==='chart'&&x.tid===r.id)?' checked':'')+'> draw as a 3-D bar chart (chart)</label>':'')+'</div>';
+  }
+  return inspectorSection('Regions',h+'</div>');
+}
+function wireRegions(ins,sectionIndex){
+  const go=(name,fn)=>commitGuiEdit(name,({lines})=>fn(lines),({parsed})=>true,{sectionIndex});
+  ins.querySelectorAll('[data-region-fields]').forEach(el=>el.onclick=()=>{
+    const b=(docForSection(sectionIndex).blocks||[]).find(x=>x.type==='bitfield'&&x.id===el.dataset.regionFields); if(!b||!(b.fields||[]).length) return;
+    setSelection({sectionIndex,kind:'field',id:bitfieldSelectionId(b.id,b.fields[0].line)},false);});
+  ins.querySelectorAll('[data-region-move]').forEach(el=>el.onclick=()=>{const [ln,dir]=el.dataset.regionMove.split(':');go('move region',lines=>moveRegion(lines,sectionIndex,+ln,+dir));});
+  ins.querySelectorAll('[data-region-chart]').forEach(el=>el.onchange=()=>go(el.checked?'add chart':'remove chart',lines=>el.checked?addChart(lines,sectionIndex,el.dataset.regionChart):removeChart(lines,sectionIndex,el.dataset.regionChart)));
+}
+function timingBlock(doc,bid){ return (doc.blocks||[]).find(b=>b.type==='timing'&&b.id===bid)||null; }
+function signalLine(m,patch){
+  const x=Object.assign({},m,patch||{}), lane=x.lane;
+  const nm=/^[A-Za-z_][\w.-]*$/.test(x.name)?x.name:'"'+escapeFdString(x.name)+'"';
+  const eq=(lane.match(/=/g)||[]).length;
+  let labels=x.labels&&x.labels.length?x.labels.slice():[];
+  while(labels.length<eq) labels.push('D'+(labels.length));
+  labels=labels.slice(0,eq);
+  const dq=v=>/[\s,"=]/.test(v)?'"'+escapeFdString(v)+'"':v;
+  return 'signal '+nm+' '+lane+(eq?' data='+labels.map(dq).join(','):'')+((x.cls||[]).length?' class='+x.cls.join(','):'')+(x.fill?' fill='+x.fill:'')+(x.stroke?' stroke='+x.stroke:'');
+}
+function timingEdit(lines,sectionIndex,bid){
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  const b=timingBlock(parsed.doc,bid); if(!b) return {ok:false,error:'timing block "'+bid+'" was not found'};
+  return {ok:true,doc:parsed.doc,block:b};
+}
+function addTimingSignal(lines,sectionIndex,bid){
+  const t=timingEdit(lines,sectionIndex,bid); if(!t.ok) return t;
+  const b=t.block, used=new Set(b.signals.map(x=>x.name)); let k=b.signals.length+1; while(used.has('sig'+k)) k++;
+  const len=b.signals.reduce((m,x)=>Math.max(m,x.lane.length),8);
+  const last=[].concat(b.signals,b.gaps||[]).map(x=>x.line).concat([b.line]).reduce((m,x)=>Math.max(m,x),0);
+  const at=sourceLineIn(lines,sectionIndex,last)+1;
+  lines.splice(at,0,'signal sig'+k+' 0'+'.'.repeat(len-1)); return {ok:true,lines,line:at};
+}
+function rewriteTimingSignal(lines,sectionIndex,localLine,patch){
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  let m=null; for(const b of (parsed.doc.blocks||[])) if(b.type==='timing'){ const f=b.signals.find(x=>x.line===localLine); if(f) m=f; }
+  const i=sourceLineIn(lines,sectionIndex,localLine); if(!m||i<0) return {ok:false,error:'signal line changed'};
+  const sp=splitLineComment(lines[i]), lead=(/^\s*/.exec(lines[i])||[''])[0];
+  if(patch===null){ if(sp.comment) lines[i]=sp.comment; else lines.splice(i,1); return {ok:true,lines,line:i}; }
+  lines[i]=joinCodeComment(lead+signalLine(m,patch),sp.comment); return {ok:true,lines,line:i};
+}
+function moveTimingSignal(lines,sectionIndex,bid,localLine,dir){
+  const t=timingEdit(lines,sectionIndex,bid); if(!t.ok) return t;
+  const sg=t.block.signals.slice().sort((a,b)=>a.line-b.line), at=sg.findIndex(x=>x.line===localLine), nb=sg[at+dir];
+  if(at<0||!nb) return {ok:false,error:'this signal is already '+(dir<0?'first':'last')};
+  const i=sourceLineIn(lines,sectionIndex,localLine), j=sourceLineIn(lines,sectionIndex,nb.line);
+  const x=lines[i]; lines[i]=lines[j]; lines[j]=x; return {ok:true,lines,line:j};
+}
+function addTimingGap(lines,sectionIndex,bid,cycle){
+  const t=timingEdit(lines,sectionIndex,bid); if(!t.ok) return t;
+  if(!Number.isInteger(cycle)||cycle<0) return {ok:false,error:'a gap needs a non-negative integer cycle'};
+  const b=t.block, last=[].concat(b.signals,b.gaps||[]).map(x=>x.line).concat([b.line]).reduce((m,x)=>Math.max(m,x),0);
+  const at=sourceLineIn(lines,sectionIndex,last)+1; lines.splice(at,0,'gap '+cycle); return {ok:true,lines,line:at};
+}
+function rewriteTimingGap(lines,sectionIndex,localLine,cycle){
+  const i=sourceLineIn(lines,sectionIndex,localLine); if(i<0||!/^\s*gap\b/.test(splitLineComment(lines[i]).code)) return {ok:false,error:'gap line changed'};
+  const sp=splitLineComment(lines[i]), lead=(/^\s*/.exec(lines[i])||[''])[0];
+  if(cycle===null){ if(sp.comment) lines[i]=sp.comment; else lines.splice(i,1); return {ok:true,lines,line:i}; }
+  if(!Number.isInteger(cycle)||cycle<0) return {ok:false,error:'a gap needs a non-negative integer cycle'};
+  lines[i]=joinCodeComment(lead+'gap '+cycle,sp.comment); return {ok:true,lines,line:i};
+}
+function seqTimeItems(d){ return [].concat(d.messages||[],d.states||[]).filter(x=>Number.isInteger(x.line)).sort((a,b)=>a.line-b.line); }
+function seqRequire(lines,sectionIndex){
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  if(parsed.doc.genre!=='sequence') return {ok:false,error:'genre '+parsed.doc.genre+' is not sequence'};
+  return {ok:true,doc:parsed.doc};
+}
+function addSeqState(lines,sectionIndex,ref,name){
+  const q=seqRequire(lines,sectionIndex); if(!q.ok) return q;
+  if(!(q.doc.lifelines||[]).some(l=>l.id===ref)) return {ok:false,error:'lifeline "'+ref+'" was not found'};
+  if(!String(name).trim()) return {ok:false,error:'a state needs a name'};
+  const items=seqTimeItems(q.doc), at=items.length?sourceLineIn(lines,sectionIndex,items[items.length-1].line)+1:contentZoneInsertIndex(lines,sectionIndex);
+  if(at<0) return {ok:false,error:'section '+sectionIndex+' has no insertion point'};
+  lines.splice(at,0,'state '+ref+' "'+escapeFdString(name)+'"'); return {ok:true,lines,line:at};
+}
+function dropSeqLine(lines,sectionIndex,localLine){
+  const i=sourceLineIn(lines,sectionIndex,localLine); if(i<0) return {ok:false,error:'line changed'};
+  const c=splitLineComment(lines[i]).comment; if(c) lines[i]=c; else lines.splice(i,1); return {ok:true,lines,line:i};
+}
+function renameSeqState(lines,sectionIndex,localLine,name){
+  const q=seqRequire(lines,sectionIndex); if(!q.ok) return q;
+  const st=(q.doc.states||[]).find(x=>x.line===localLine), i=sourceLineIn(lines,sectionIndex,localLine);
+  if(!st||i<0) return {ok:false,error:'state line changed'};
+  const sp=splitLineComment(lines[i]), span=authoredQuotedValueSpan(sp.code,st.name);
+  if(!span) return {ok:false,error:'cannot locate the state name without rewriting unrelated text'};
+  lines[i]=joinCodeComment(sp.code.slice(0,span.start)+'"'+escapeFdString(name)+'"'+sp.code.slice(span.end),sp.comment); return {ok:true,lines,line:i};
+}
+// `in=` on a state or message line (val '' clears).
+function setSeqIn(lines,sectionIndex,kind,localLine,val){
+  const q=seqRequire(lines,sectionIndex); if(!q.ok) return q;
+  const i=sourceLineIn(lines,sectionIndex,localLine); if(i<0) return {ok:false,error:'line changed'};
+  const sp=splitLineComment(lines[i]);
+  let optsStart=0, labelSpan=null;
+  if(kind==='message'){ const sc=scanConnectorLine(sp.code,'sequence',guiVersion(lines,sectionIndex)); if(!sc.ok) return {ok:false,error:sc.error}; optsStart=sc.spans.options.start; }
+  else { const st=(q.doc.states||[]).find(x=>x.line===localLine); if(!st) return {ok:false,error:'state line changed'}; labelSpan=authoredQuotedValueSpan(sp.code,st.name); }
+  const head=sp.code.slice(0,optsStart), tail=sp.code.slice(optsStart);
+  const span=optionSpanOutsideLabel(tail,'in',kind==='message'?null:(labelSpan?{start:labelSpan.start-optsStart,end:labelSpan.end-optsStart}:null));
+  let next;
+  if(val===''||val===null){ if(!span) return {ok:true,lines}; next=tail.slice(0,span.start)+tail.slice(span.end); }
+  else if(span) next=tail.slice(0,span.start)+' in='+val+tail.slice(span.end);
+  else next=tail.replace(/\s*$/,'')+' in='+val;
+  lines[i]=joinCodeComment(head+next,sp.comment); return {ok:true,lines,line:i};
+}
+// New fragment: `fragment fN "Fragment" type=<op>` and one operand `oN "guard"
+// in=fN`, wrapping the LAST message or state (a fragment with no member is a line
+// error). Widen it afterwards by giving neighbouring lines the same container.
+function addSeqFragment(lines,sectionIndex,type){
+  const q=seqRequire(lines,sectionIndex); if(!q.ok) return q;
+  if(!/^[a-z]+$/.test(type)) return {ok:false,error:'unknown interaction operator "'+type+'"'};
+  const items=seqTimeItems(q.doc); if(!items.length) return {ok:false,error:'write a message or state first: a fragment wraps at least one'};
+  const last=items[items.length-1];
+  if(last.in) return {ok:false,error:'the last line is already inside "'+last.in+'"; give the new fragment its members with in= afterwards'};
+  const f=nextFreeId(lines,'f',sectionIndex); if(!f.ok) return f;
+  const o=nextFreeId(lines,'o',sectionIndex); if(!o.ok) return o;
+  // no parse in between: a fragment is only legal once a line carries in=<operand>,
+  // so the member line and both declarations are written together
+  const mi=sourceLineIn(lines,sectionIndex,last.line), sp=splitLineComment(lines[mi]);
+  lines[mi]=joinCodeComment(sp.code.replace(/\s*$/,'')+' in='+o.id,sp.comment);
+  const at=contentZoneInsertIndex(lines,sectionIndex);
+  lines.splice(at,0,'fragment '+f.id+' "Fragment" type='+type,'operand '+o.id+' "guard" in='+f.id);
+  return {ok:true,lines,fid:f.id,oid:o.id};
+}
+// Delete a fragment or an operand together with what depended on it: operands of
+// a deleted fragment go; every line that was `in=` a deleted container loses it.
+function deleteSeqContainer(lines,sectionIndex,kind,id){
+  const q=seqRequire(lines,sectionIndex); if(!q.ok) return q;
+  const d=q.doc, gone=new Set([id]);
+  if(kind==='fragment') for(const o of d.operands||[]) if(o.in===id) gone.add(o.id);
+  const decl=[].concat(d.fragments||[],d.operands||[]).filter(x=>gone.has(x.id));
+  const everything=[].concat(d.messages||[],d.states||[],d.fragments||[],d.operands||[],d.lifelines||[]);
+  const ver=guiVersion(lines,sectionIndex), dropIdx=new Set(decl.map(x=>sourceLineIn(lines,sectionIndex,x.line)));
+  for(const x of everything){
+    if(!x.in||!gone.has(x.in)) continue;
+    const i=sourceLineIn(lines,sectionIndex,x.line); if(i<0||dropIdx.has(i)) continue;
+    for(const g of gone) lines[i]=stripExactOptionValue(lines[i],'in',g,'sequence',ver);
+  }
+  const out=[]; for(let i=0;i<lines.length;i++){ if(dropIdx.has(i)){ const c=splitLineComment(lines[i]).comment; if(c) out.push(c); continue; } out.push(lines[i]); }
+  return {ok:true,lines:out};
+}
+// Swap two source lines; a run of standalone `#` comment lines directly above
+// a line travels with it. Returns the index where the moved line (i) now sits.
+function swapLineBlocks(lines,i,j){
+  const top=k=>{ while(k>0&&/^\s*#/.test(lines[k-1])) k--; return k; };
+  const si=top(i), sj=top(j);
+  const a=lines.slice(si,i+1), b=lines.slice(sj,j+1);
+  if(i<j){ const mid=lines.slice(i+1,sj); lines.splice(si,j-si+1,...b,...mid,...a); return j; }
+  const mid=lines.slice(j+1,si); lines.splice(sj,i-sj+1,...a,...mid,...b); return sj+(i-si);
+}
+function moveSeqItem(lines,sectionIndex,localLine,dir){
+  const q=seqRequire(lines,sectionIndex); if(!q.ok) return q;
+  const items=seqTimeItems(q.doc), at=items.findIndex(x=>x.line===localLine), nb=items[at+dir];
+  if(at<0||!nb) return {ok:false,error:'this line is already '+(dir<0?'first':'last')+' in the time order'};
+  const i=sourceLineIn(lines,sectionIndex,localLine), j=sourceLineIn(lines,sectionIndex,nb.line);
+  const land=swapLineBlocks(lines,i,j); return {ok:true,lines,line:land};
+}
+function moveConnectorLine(lines,sectionIndex,lineId,dir){
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  const d=parsed.doc, own=connectorModels(d).find(x=>connectorSelectionId(x)===String(lineId));
+  if(!own) return {ok:false,error:'connector "'+lineId+'" was not found in section '+sectionIndex};
+  const items=(d.genre==='sequence'?[].concat(d.messages||[],d.states||[]):[].concat(d.edges||[])).filter(x=>Number.isInteger(x.line)).sort((a,b)=>a.line-b.line);
+  const at=items.indexOf(own), nb=items[at+dir];
+  if(at<0||!nb) return {ok:false,error:'this connector is already '+(dir<0?'first':'last')};
+  const i=sourceLineIn(lines,sectionIndex,own.line), j=sourceLineIn(lines,sectionIndex,nb.line);
+  if(i<0||j<0) return {ok:false,error:'connector source line changed'};
+  const land=swapLineBlocks(lines,i,j);
+  return {ok:true,lines,line:land,selectId:own.id!==undefined&&own.id!==null?String(own.id):String(nb.line)};
+}
 function spliceConnector(info,start,end,replacement){
   return info.code.slice(0,start)+replacement+info.code.slice(end);
 }
@@ -12223,7 +12932,7 @@ function mergePinKeys(oldLine, id, patch){
       if(m) cur[k]=m[1];
     }
   }
-  for(const k of PIN_KEYS) if(patch[k]!==undefined) cur[k]=patch[k];
+  for(const k of PIN_KEYS) if(patch[k]!==undefined){ if(patch[k]===null) delete cur[k]; else cur[k]=patch[k]; }
   let code='pin '+id;
   for(const k of PIN_KEYS) if(cur[k]!==undefined) code+=' '+k+'='+cur[k];
   return comment?joinCodeComment(code, comment):code;
@@ -12243,6 +12952,38 @@ function upsertPin(lines,sectionIndex,id,patch){
     if(pinRe.test(lines[i])){old=lines[i];break;}
   }
   return upsertLayoutDirective(lines,sectionIndex,pinRe,mergePinKeys(old,id,patch));
+}
+// Remove keys from one element's pin line (null patch); a pin left with no key
+// declares nothing and is a line error, so the line goes (its comment stays).
+function clearPinKeys(lines,sectionIndex,id,keys){
+  const at=declarationLineIdx(lines,sectionIndex,'pin',id);
+  if(at<0) return {ok:true,lines};
+  const patch={}; keys.forEach(k=>{patch[k]=null;});
+  const nl=mergePinKeys(lines[at],id,patch);
+  if(PIN_KEYS.some(k=>new RegExp('\\b'+k+'=').test(splitLineComment(nl).code))) lines[at]=nl;
+  else { const c=splitLineComment(lines[at]).comment; if(c) lines[at]=c; else lines.splice(at,1); }
+  return {ok:true,lines};
+}
+// Back to auto-layout: every pin line of the section goes, and so does the
+// `layout` opener when nothing is left under it (`GUI-WRITEBACK-STRUCTURE`: the strip leaves a
+// document that parses and renders under auto layout).
+function clearAllPins(lines,sectionIndex){
+  const r=parse(sectionText(lines,sectionIndex)); if(r.errs&&r.errs.length) return {ok:false,error:r.errs[0]};
+  const b=sectionBounds(lines,sectionIndex); if(!b) return {ok:false,error:'section '+sectionIndex+' does not exist'};
+  const drop=new Set(Object.keys(r.doc.pins||{}).map(id=>b.start+r.doc.pins[id].line-1));
+  if(!drop.size) return {ok:false,error:'this section has no pin lines'};
+  const out=[]; let layoutAt=-1;
+  for(let i=0;i<lines.length;i++){
+    if(drop.has(i)){ const c=splitLineComment(lines[i]).comment; if(c) out.push(c); continue; }
+    if(i>=b.start&&i<b.end&&splitLineComment(lines[i]).code.trim()==='layout') layoutAt=out.length;
+    out.push(lines[i]);
+  }
+  if(layoutAt>=0){
+    const nb=sectionBounds(out,sectionIndex);
+    let rest=false; for(let i=layoutAt+1;i<nb.end;i++) if(splitLineComment(out[i]).code.trim()) rest=true;
+    if(!rest){ const c=splitLineComment(out[layoutAt]).comment; if(c) out[layoutAt]=c; else out.splice(layoutAt,1); }
+  }
+  return {ok:true,lines:out};
 }
 function applyPins(pins,sectionIndex){ // pins: [id, px, py] — one transaction
   sectionIndex=sectionIndex||0;
@@ -12529,7 +13270,7 @@ function declarationLineIdx(lines,sectionIndex,kind,id){
   // fallback for a section that does not parse.
   const r=parse(sectionText(lines,sectionIndex));
   if(!(r.errs&&r.errs.length)){
-    const d=r.doc, coll={group:d.groups,class:d.classes,external:d.boundaries}[kind];
+    const d=r.doc, coll={group:d.groups,class:d.classes,external:d.boundaries,fragment:d.fragments,operand:d.operands}[kind];
     const hit=kind==='pin'?(d.pins&&d.pins[id]):(coll||[]).find(x=>x.id===id);
     if(hit&&hit.line>0&&b.start+hit.line-1<b.end) return b.start+hit.line-1;
     if(coll||kind==='pin') return -1;
@@ -12544,6 +13285,8 @@ function declarationModel(doc,kind,id){
   if(kind==='group') return (doc.groups||[]).find(x=>x.id===id)||null;
   if(kind==='class') return (doc.classes||[]).find(x=>x.id===id)||null;
   if(kind==='external') return (doc.boundaries||[]).find(x=>x.id===id)||null;
+  if(kind==='fragment') return (doc.fragments||[]).find(x=>x.id===id)||null;
+  if(kind==='operand') return (doc.operands||[]).find(x=>x.id===id)||null;
   return null;
 }
 function authoredQuotedValueSpan(code,value){
@@ -12612,19 +13355,61 @@ function rewriteTitle(lines,sectionIndex,mode,value){
   let at=hdr+1; while(at<b.end&&(lines[at].trim()===''||lines[at].trim().startsWith('#'))) at++;
   lines.splice(at,0,'title "'+escapeFdString(value)+'"'); return {ok:true,lines,line:at};
 }
+// `title "text" note="…"`: the figure's note, a drawn box the renderer places.
+// Needs an authored title line; empty text removes the option.
+function setTitleNote(lines,sectionIndex,text){
+  const parsed=parse(sectionText(lines,sectionIndex)); if(parsed.errs.length) return {ok:false,error:parsed.errs[0]};
+  const d=parsed.doc; if(d.title===null||d.title===undefined) return {ok:false,error:'write a title line first: the note belongs to it'};
+  const b=sectionBounds(lines,sectionIndex); let i=-1;
+  for(let k=b.start;k<b.end;k++) if(/^\s*title\b/.test(splitLineComment(lines[k]).code)){ i=k; break; }
+  if(i<0) return {ok:false,error:'title line not found'};
+  const sp=splitLineComment(lines[i]), labelSpan=d.title===''?authoredQuotedValueSpan(sp.code,''):authoredQuotedValueSpan(sp.code,d.title);
+  const span=optionSpanOutsideLabel(sp.code,'note',labelSpan);
+  let code;
+  if(text===''){ if(!span) return {ok:true,lines}; code=sp.code.slice(0,span.start)+sp.code.slice(span.end); }
+  else { const v='"'+escapeFdString(text)+'"'; code=span?sp.code.slice(0,span.start)+' note='+v+sp.code.slice(span.end):sp.code.replace(/\s*$/,'')+' note='+v; }
+  lines[i]=joinCodeComment(code,sp.comment); return {ok:true,lines,line:i};
+}
 function rewriteFlow(lines,sectionIndex,dir){
-  if(!['right','down','left','up'].includes(dir)) return {ok:false,error:'flow direction must be right, down, left or up'};
+  // an empty direction removes the line: the genre's own default applies again
+  if(dir!==''&&!['right','down','left','up'].includes(dir)) return {ok:false,error:'flow direction must be right, down, left or up'};
   const b=sectionBounds(lines,sectionIndex); if(!b) return {ok:false,error:'section '+sectionIndex+' does not exist'};
   const genre=guiGenre(lines,sectionIndex);
   if(!GENRE_KW[genre]||!GENRE_KW[genre].has('flow')) return {ok:false,error:'genre '+genre+' has no flow directive'};
   for(let i=b.start;i<b.end;i++) if(/^\s*flow\b/.test(splitLineComment(lines[i]).code)){
     const sp=splitLineComment(lines[i]);
+    if(dir===''){ if(sp.comment) lines[i]=sp.comment; else lines.splice(i,1); return {ok:true,lines,line:i}; }
     lines[i]=joinCodeComment(sp.code.replace(/^(\s*flow\s+)\S+/, '$1'+dir),sp.comment);
     return {ok:true,lines,line:i};
   }
+  if(dir==='') return {ok:true,lines};
   const at=lastContentLineIdx(lines,sectionIndex);
   if(at<0) return {ok:false,error:'section '+sectionIndex+' has no flow insertion point'};
   lines.splice(at+1,0,'flow '+dir); return {ok:true,lines,line:at+1};
+}
+// `rank a,b,c` (content zone): peers share a rank. One line = one peer set.
+// Adding goes after the last content line; editing keeps the line's comment;
+// an empty id list or fewer than two ids removes the line.
+function insertRankLine(lines,sectionIndex,ids){
+  const genre=guiGenre(lines,sectionIndex);
+  if(!GENRE_KW[genre]||!GENRE_KW[genre].has('rank')) return {ok:false,error:'genre '+genre+' has no rank directive'};
+  if(ids.length<2) return {ok:false,error:'rank needs two or more node ids'};
+  const at=lastContentLineIdx(lines,sectionIndex);
+  if(at<0) return {ok:false,error:'section '+sectionIndex+' has no rank insertion point'};
+  lines.splice(at+1,0,'rank '+ids.join(',')); return {ok:true,lines,line:at+1};
+}
+function rewriteRankLine(lines,sectionIndex,localLine,ids){
+  const i=sourceLineIn(lines,sectionIndex,localLine);
+  if(i<0||!/^\s*rank\b/.test(splitLineComment(lines[i]).code)) return {ok:false,error:'rank line not found'};
+  const sp=splitLineComment(lines[i]);
+  if(ids===null||ids.length<2){ if(sp.comment) lines[i]=sp.comment; else lines.splice(i,1); return {ok:true,lines,line:i}; }
+  lines[i]=joinCodeComment('rank '+ids.join(','),sp.comment); return {ok:true,lines,line:i};
+}
+function flowAuthored(sectionIndex){
+  const lines=$('src').value.split('\n'), b=sectionBounds(lines,sectionIndex);
+  if(!b) return false;
+  for(let i=b.start;i<b.end;i++) if(/^\s*flow\b/.test(splitLineComment(lines[i]).code)) return true;
+  return false;
 }
 function classInsertIndex(lines,sectionIndex){
   const b=sectionBounds(lines,sectionIndex); if(!b) return -1;
@@ -12807,21 +13592,40 @@ function stripExactOptionValue(line,key,value,genre,version){
   }
   return line;
 }
-function ungroupDeclaration(lines,sectionIndex,id){
+// A member's pin is group-local (core §3, two-level pins), so removing the
+// group without translating it would reread `at=` as canvas px and move the
+// node. Member pins are therefore rewritten to canvas coordinates: group origin
+// plus local offset. The origin is the group's own pin, else `origin` (the
+// caller's rendered group origin, in pin space); with neither the ungroup is
+// refused rather than moving nodes.
+function ungroupDeclaration(lines,sectionIndex,id,origin){
   const d=parse(sectionText(lines,sectionIndex)); if(d.errs.length) return {ok:false,error:d.errs[0]};
   const group=(d.doc.groups||[]).find(g=>g.id===id); if(!group) return {ok:false,error:'group "'+id+'" was not found'};
   const dependent=[...(d.doc.thresholds||[]),...(d.doc.bands||[])].filter(x=>x.target===id);
   if(dependent.length) return {ok:false,error:'group "'+id+'" is referenced by '+dependent.length+' threshold/band directive(s); remove or retarget them before ungrouping'};
   const b=sectionBounds(lines,sectionIndex), decl=sourceLineIn(lines,sectionIndex,group.line), pinRe=new RegExp('^\\s*pin\\s+'+regexEscape(id)+idTokenEnd);
   const members=new Set(docNodes(d.doc).filter(n=>n.group===id).map(n=>sourceLineIn(lines,sectionIndex,n.line)));
+  const pinFix=new Map();
+  const memberDocs=docNodes(d.doc).filter(n=>n.group===id&&d.doc.pins[n.id]&&d.doc.pins[n.id].fx!==null);
+  if(memberDocs.length){
+    const gp=d.doc.pins[id], o=gp&&gp.fx!==null?{x:gp.fx,y:gp.fy}:origin;
+    if(!o) return {ok:false,error:'group "'+id+'" has no pin, so its members\' group-local pins cannot be moved to canvas coordinates; pin the group first'};
+    const c=v=>Math.round(v*1000)/1000;
+    for(const n of memberDocs){ const p=d.doc.pins[n.id]; pinFix.set(sourceLineIn(lines,sectionIndex,p.line),{id:n.id,at:'('+c(o.x+p.fx)+','+c(o.y+p.fy)+')'}); }
+  }
   const out=[];
   for(let i=0;i<lines.length;i++){
+    if(pinFix.has(i)){ const f=pinFix.get(i); out.push(mergePinKeys(lines[i],f.id,{at:f.at})); continue; }
     if(i>=b.start&&i<b.end&&(i===decl||pinRe.test(lines[i]))){ const c=splitLineComment(lines[i]).comment; if(c) out.push(c); continue; }
     if(members.has(i)){
       out.push(stripExactOptionValue(lines[i],'in',id,guiGenre(lines,sectionIndex),guiVersion(lines,sectionIndex)));
     } else out.push(lines[i]);
   }
   return {ok:true,lines:out};
+}
+function ungroupOrigin(gid){
+  const snap=snapshotAbs({}); if(!snap||!snap.groups[gid]||!lastMeta) return null;
+  return {x:snap.groups[gid].x-(lastMeta.left||0), y:snap.groups[gid].y-(lastMeta.top||0)};
 }
 function buildLabelEdit(text,sel,label){
   if(!sel||(sel.kind!=='node'&&sel.kind!=='group')) return {ok:false,error:'label target is not editable'};
@@ -13105,6 +13909,30 @@ function rewriteOption(lines,sectionIndex,kind,id,key,val){
   lines[info.idx]=joinCodeComment(next,info.comment);
   return {lines,line:info.idx};
 }
+// Membership: `in=<group>` on the node line. A node pin is group-local, so a
+// pinned node keeps its drawn position by getting `at=` re-expressed against its
+// new frame: `abs` is its position and `origin` its new group's origin, both in
+// pin space (canvas px for no group). `abs`/`origin` come from the rendered
+// scene; without them a pinned node is refused rather than moved.
+function setNodeGroup(lines,sectionIndex,id,gid,abs,origin){
+  const r=parse(sectionText(lines,sectionIndex)); if(r.errs&&r.errs.length) return {ok:false,error:r.errs[0]};
+  const n=docNodes(r.doc).find(x=>x.id===id); if(!n) return {ok:false,error:'node "'+id+'" was not found'};
+  if(gid&&!(r.doc.groups||[]).some(g=>g.id===gid)) return {ok:false,error:'group "'+gid+'" was not found'};
+  if((n.group||'')===(gid||'')) return {ok:false,error:'node "'+id+'" is already '+(gid?'in group "'+gid+'"':'outside every group')};
+  const p=r.doc.pins[id], pinned=!!p&&p.fx!==null;
+  if(pinned&&!abs) return {ok:false,error:'node "'+id+'" is pinned and its drawn position is unknown, so it cannot change group without moving'};
+  const had=n.group!=null&&n.group!=='';
+  const rr=rewriteOption(lines,sectionIndex,'node',id,'in',gid||'');
+  if(rr.ok===false) { if(gid||had) return rr; }
+  if(pinned){
+    const o=gid?(origin||{x:0,y:0}):{x:0,y:0}, c=v=>Math.round(v*1000)/1000;
+    lines=clearPinKeys(lines,sectionIndex,id,['at']).lines;
+    const u=upsertPin(lines,sectionIndex,id,{at:'('+c(abs.x-o.x)+','+c(abs.y-o.y)+')'});
+    if(u.ok===false) return u;
+    lines=u.lines;
+  }
+  return {ok:true,lines};
+}
 function declarationOptionAbsent(text,sectionIndex,kind,id,key){
   const info=declarationSourceInfo(String(text).split('\n'),sectionIndex,kind,id);
   return !!info.ok&&!optionSpanOutsideLabel(info.code,key,info.labelSpan);
@@ -13125,6 +13953,20 @@ function setNodeOption(id,key,val){
       if(val==null||val==='') return declarationOptionAbsent(after,item.sectionIndex,'node',id,key);
       if(key==='class') return val?Array.isArray(n.cls)&&n.cls.join(',')===val:!n.cls;
       return String(n[key])===String(val);
+    },{sectionIndex:item.sectionIndex});
+}
+// note= and description= take a QUOTED phrase (a bare token cannot hold
+// whitespace); an empty text removes the option.
+function setNodeText(id,key,text){
+  const item=oneSelected('node')||{sectionIndex:0,kind:'node',id};
+  const field=key==='description'?'desc':key;
+  return commitGuiEdit((text===''?'clear ':'set ')+key+' on '+id,
+    ({lines})=>rewriteOption(lines,item.sectionIndex,'node',id,key,text===''?'':'"'+escapeFdString(text)+'"'),
+    ({after,parsed})=>{
+      const d=parsed.docs[item.sectionIndex], n=d&&docNodes(d).find(x=>x.id===id);
+      if(!n) return false;
+      if(text==='') return declarationOptionAbsent(after,item.sectionIndex,'node',id,key);
+      return n[field]===text;
     },{sectionIndex:item.sectionIndex});
 }
 function deleteNode(id){
@@ -13537,14 +14379,43 @@ function setTableCellText(lines,sectionIndex,tid,rowTok,col,text){
   const parts=splitPipeSource(lines[idx]); if(!parts||col<1||col>parts.length)return {ok:false,error:'table column '+col+' does not exist'};
   // '' is a merge continuation, not an empty cell (see `splitPipeSource`):
   // writing text into it would give the span two texts.
-  if(parts[col-1]==='')return {ok:false,error:'a merged continuation cell cannot be edited directly'};
+  if(isColspanSeg(parts[col-1],info.doc.version))return {ok:false,error:'a merged continuation cell cannot be edited directly'};
   const old=parts[col-1],lead=(/^\s*/.exec(old)||[''])[0],tail=(/\s*$/.exec(old)||[''])[0];
   // A cell whose text BEGINS with a caret pair is a rowspan marker (`^^`) or,
   // escaped, literal text (`\^^`, table.md): write the escape the parser reads.
-  const escaped=String(text).replace(/\|/g,'\\|').replace(/\r/g,'').replace(/\n/g,'<br>').replace(/^(\s*)\^\^/,'$1\\^^');
+  if(colspanToken(info.doc.version)&&String(text).trim()==='\\<<')return {ok:false,error:'a cell whose whole text is `\\<<` cannot be written under figdown 0.6: `\\<<` is the escape for `<<`'};
+  const escaped=String(text).replace(/\|/g,'\\|').replace(/\r/g,'').replace(/\n/g,'<br>').replace(/^(\s*)\^\^/,'$1\\^^').replace(colspanToken(info.doc.version)?/^(\s*)<<(\s*)$/:/(?!)/,'$1\\<<$2');
   parts[col-1]=(lead||' ')+escaped+(tail||' ');
   lines[idx]=buildPipeSource(parts);
   return {ok:true,lines,line:idx};
+}
+// Merges. A colspan is the continuation token in the cell to the RIGHT (`<<`
+// from 0.6, an empty segment before), a rowspan `^^` in the cell BELOW; the
+// absorbed cell holds no text of its own, so merging refuses a cell that has
+// some (clear it first) rather than drop it silently. mode: right | down |
+// unright | undown. The parser decides legality after the write (e.g. a span
+// may not cross the header delimiter).
+function tableMergeEdit(lines,sectionIndex,tid,rowTok,col,mode){
+  const info=tableRowsInfo(lines,sectionIndex,tid); if(!info.ok)return info;
+  const ver=info.doc.version;
+  const hm=/^h(\d+)$/.exec(String(rowTok));
+  const rowIdx=k=>hm?info.headers[k-1]:info.dataRows[k-1];
+  const kRow=hm?+hm[1]:+rowTok;
+  const read=(idx,c)=>{const parts=idx===undefined?null:splitPipeSource(lines[idx]);return parts&&c>=1&&c<=parts.length?{parts,seg:parts[c-1],idx}:null;};
+  const here=read(rowIdx(kRow),col); if(!here) return {ok:false,error:'table cell '+rowTok+','+col+' does not exist'};
+  const blank=seg=>seg.trim()===''&&!isColspanSeg(seg,ver);
+  let tgt, put;
+  if(mode==='right'||mode==='unright'){ tgt=read(rowIdx(kRow),col+1); if(!tgt) return {ok:false,error:'there is no cell to the right of '+rowTok+','+col}; }
+  else { tgt=read(rowIdx(kRow+1),col); if(!tgt) return {ok:false,error:'there is no cell below '+rowTok+','+col+' in the same part of the table'}; }
+  if(mode==='right'){ if(!blank(tgt.seg)) return {ok:false,error:'the cell to the right has text or is already merged; clear it first'}; put=colspanSeg(ver); }
+  else if(mode==='down'){ if(!blank(tgt.seg)) return {ok:false,error:'the cell below has text or is already merged; clear it first'}; put=' ^^ '; }
+  else if(mode==='unright'){ if(!isColspanSeg(tgt.seg,ver)) return {ok:false,error:'the cell to the right is not merged into this one'}; put=' '; }
+  else if(mode==='undown'){ if(tgt.seg.trim()!=='^^') return {ok:false,error:'the cell below is not merged into this one'}; put=' '; }
+  else return {ok:false,error:'unknown merge mode '+mode};
+  const at=mode==='right'||mode==='unright'?col+1:col;
+  tgt.parts[at-1]=put;
+  lines[tgt.idx]=buildPipeSource(tgt.parts);
+  return {ok:true,lines,line:tgt.idx};
 }
 // where a `cell` line writes its address is NOT fixed. Options may
 // come first (`cell fill=#fee (2,2)`), and an address is an open-value-space
@@ -13563,7 +14434,7 @@ function cellLineAddress(code){
   let m=/^\((h?\d+),(\d+)\)$/.exec(txt);
   if(m)return {kind:'cell',span:a,quoted,row:m[1],col:+m[2]};
   m=/^(\d+)$/.exec(txt);
-  if(m&&pos.slice(1).some(t=>un(t.text)==='highlight'))return {kind:'row',span:a,quoted,row:+m[1]};
+  if(m&&(pos.slice(1).some(t=>un(t.text)==='highlight')||tokens.slice(1).some(t=>t.text==='mark=highlight')))return {kind:'row',span:a,quoted,row:+m[1]};
   return null;
 }
 function rewriteTableCellRefsRange(lines,start,end,fn){
@@ -13624,7 +14495,74 @@ function setTableRowHighlight(lines,sectionIndex,tid,row,on){
   if(on&&mark)return {ok:false,error:'row '+row+' is already highlighted'};
   if(!on&&!mark)return {ok:false,error:'row '+row+' is not highlighted'};
   if(mark)return {ok:true,lines:dropLinePreserveComment(lines,sourceLineIn(lines,sectionIndex,mark.line))};
-  lines.splice(info.end,0,'cell '+row+' highlight');return {ok:true,lines,line:info.end};
+  lines.splice(info.end,0,'cell '+row+(rowMarkKey(info.doc.version)?' mark=highlight':' highlight'));return {ok:true,lines,line:info.end};
+}
+// Column alignment lives in the delimiter row (`:--` left, `:-:` centre, `--:`
+// right, `---` default); it never alters the grid.
+function setTableColumnAlign(lines,sectionIndex,tid,col,align){
+  const info=tableRowsInfo(lines,sectionIndex,tid); if(!info.ok)return info;
+  const parts=splitPipeSource(lines[info.delimiter]);
+  if(!parts||col<1||col>parts.length) return {ok:false,error:'table column '+col+' does not exist'};
+  if(!['','left','center','right'].includes(align)) return {ok:false,error:'alignment must be left, center, right or empty'};
+  const dashes=(/-+/.exec(parts[col-1])||['---'])[0], lead=(/^\s*/.exec(parts[col-1])||[''])[0], tail=(/\s*$/.exec(parts[col-1])||[''])[0];
+  parts[col-1]=lead+(align==='left'?':'+dashes:align==='center'?':'+dashes+':':align==='right'?dashes+':':dashes)+tail;
+  lines[info.delimiter]=buildPipeSource(parts); return {ok:true,lines,line:info.delimiter};
+}
+// Reorder. Moving a row (dir -1 up, +1 down) swaps two adjacent data rows and
+// every `cell` address that names them; a rowspan marker in either row, or in
+// the row just below the pair, would be re-anchored to a different cell, so those
+// moves are refused instead of changing the table's meaning.
+function moveTableRow(lines,sectionIndex,tid,row,dir){
+  const info=tableRowsInfo(lines,sectionIndex,tid); if(!info.ok)return info;
+  const a=row, b=row+dir;
+  if(a<1||a>info.dataRows.length||b<1||b>info.dataRows.length) return {ok:false,error:'row '+row+' cannot move '+(dir<0?'up':'down')+' any further'};
+  const lo=Math.min(a,b), hi=Math.max(a,b);
+  const spans=k=>{const ix=info.dataRows[k-1];if(ix===undefined)return false;const p=splitPipeSource(lines[ix]);return !!p&&p.some(x=>x.trim()==='^^');};
+  if(spans(lo)||spans(hi)||spans(hi+1)) return {ok:false,error:'a row that carries or continues a rowspan (^^) cannot be moved; unmerge it first'};
+  const t=lines[info.dataRows[lo-1]]; lines[info.dataRows[lo-1]]=lines[info.dataRows[hi-1]]; lines[info.dataRows[hi-1]]=t;
+  const sw=r=>r===lo?hi:r===hi?lo:r;
+  const rr=rewriteTableCellRefsRange(lines,info.start+1,info.end,{
+    cell:(r,c)=>/^\d+$/.test(r)?{row:sw(+r),col:c}:{row:r,col:c}, row:r=>sw(r)});
+  return rr.ok?{ok:true,lines:rr.lines,row:b}:rr;
+}
+function moveTableColumn(lines,sectionIndex,tid,col,dir){
+  const info=tableRowsInfo(lines,sectionIndex,tid); if(!info.ok)return info;
+  const a=col, b=col+dir, lo=Math.min(a,b), hi=Math.max(a,b);
+  if(a<1||a>info.nCols||b<1||b>info.nCols) return {ok:false,error:'column '+col+' cannot move '+(dir<0?'left':'right')+' any further'};
+  const ver=info.doc.version, idxs=[].concat(info.headers,info.dataRows);
+  for(const ix of idxs){
+    const p=splitPipeSource(lines[ix]); if(!p) continue;
+    for(const c of [lo,hi,hi+1]) if(p[c-1]!==undefined&&isColspanSeg(p[c-1],ver)) return {ok:false,error:'a column that carries or continues a colspan cannot be moved; unmerge it first'};
+  }
+  for(const ix of idxs.concat([info.delimiter])){
+    const p=splitPipeSource(lines[ix]); if(!p) continue;
+    const t=p[lo-1]; p[lo-1]=p[hi-1]; p[hi-1]=t; lines[ix]=buildPipeSource(p);
+  }
+  const w=info.table.width;
+  if(w){ const vals=tableWidthValues(info.table); const t=vals[lo-1]; vals[lo-1]=vals[hi-1]; vals[hi-1]=t;
+    const wi=sourceLineIn(lines,sectionIndex,w.line), sp=splitLineComment(lines[wi]); lines[wi]=joinCodeComment('width '+vals.join(','),sp.comment); }
+  const sw=c=>c===lo?hi:c===hi?lo:c;
+  const rr=rewriteTableCellRefsRange(lines,info.start+1,info.end,{cell:(r,c)=>({row:r,col:sw(+c)}),row:r=>r});
+  return rr.ok?{ok:true,lines:rr.lines,col:b}:rr;
+}
+// Header tiers h1..hN. Adding writes one empty header row under the last tier;
+// removing deletes tier k and renumbers the `cell (hK,c)` addresses below it
+// (those naming the removed tier go). The last tier cannot be removed: the
+// delimiter row needs a header above it.
+function addTableHeaderTier(lines,sectionIndex,tid){
+  const info=tableRowsInfo(lines,sectionIndex,tid); if(!info.ok)return info;
+  lines.splice(info.delimiter,0,buildPipeSource(new Array(info.nCols).fill('  ')));
+  return {ok:true,lines,line:info.delimiter,tier:info.headers.length+1};
+}
+function removeTableHeaderTier(lines,sectionIndex,tid,tier){
+  const info=tableRowsInfo(lines,sectionIndex,tid); if(!info.ok)return info;
+  if(info.headers.length<2) return {ok:false,error:'the last header tier cannot be removed'};
+  if(tier<1||tier>info.headers.length) return {ok:false,error:'header tier h'+tier+' does not exist'};
+  lines.splice(info.headers[tier-1],1);
+  const rr=rewriteTableCellRefsRange(lines,info.start+1,info.end-1,{
+    cell:(r,c)=>{const m=/^h(\d+)$/.exec(String(r));if(!m)return {row:r,col:c};const k=+m[1];return k===tier?null:{row:'h'+(k>tier?k-1:k),col:c};},
+    row:r=>r});
+  return rr.ok?{ok:true,lines:rr.lines}:rr;
 }
 function insertTableRow(lines,sectionIndex,tid,afterRow){
   let info=tableRowsInfo(lines,sectionIndex,tid); if(!info.ok)return info;
@@ -13654,7 +14592,7 @@ function insertTableColumn(lines,sectionIndex,tid,afterCol){
     const parts=dataParts[k];
     if(!parts||pos<1||!parts[pos]||parts[pos].trim()!=='^^'||!parts[pos-1]||parts[pos-1].trim()!=='^^')continue;
     let h=k-1;while(h>=0&&dataParts[h]&&dataParts[h][pos-1]!==undefined&&dataParts[h][pos-1].trim()==='^^')h--;
-    if(h>=0&&dataParts[h]&&dataParts[h][pos]==='')
+    if(h>=0&&dataParts[h]&&dataParts[h][pos]!==undefined&&isColspanSeg(dataParts[h][pos],info.doc.version))
       return {ok:false,error:'cannot insert a column inside a merged cell that spans rows and columns (data row '+(k+1)+'); split the merge first, insert the column, then merge again'};
   }
   for(const idx of info.headers.concat([info.delimiter],info.dataRows)){
@@ -13664,8 +14602,8 @@ function insertTableColumn(lines,sectionIndex,tid,afterCol){
     // merge continuation, so the new segment is '' too (see
     // `splitPipeSource`). Everywhere else the new segment is '  ' — two
     // spaces, an EMPTY CELL, which is a different thing from ''.
-    const insideMerge=idx!==info.delimiter&&parts[pos]==='';
-    parts.splice(pos,0,idx===info.delimiter?'---':(insideMerge?'':'  '));
+    const insideMerge=idx!==info.delimiter&&parts[pos]!==undefined&&isColspanSeg(parts[pos],info.doc.version);
+    parts.splice(pos,0,idx===info.delimiter?'---':(insideMerge?colspanSeg(info.doc.version):'  '));
     lines[idx]=buildPipeSource(parts);
   }
   if(info.table.width){
@@ -13696,12 +14634,12 @@ function deleteTableRow(lines,sectionIndex,tid,row){
     if(cur&&next){
       let moved=false;
       for(let k=0;k<Math.min(cur.length,next.length);k++)
-        if(next[k].trim()==='^^'&&cur[k]!==''&&cur[k].trim()!=='^^'){
+        if(next[k].trim()==='^^'&&!isColspanSeg(cur[k],info.doc.version)&&cur[k].trim()!=='^^'){
           next[k]=cur[k];moved=true;movedCols.add(k+1);
           // A span over rows AND columns: its colspan continuations (`''`)
           // are `^^` on the rows below. They move down with the head, or the
           // new head would sit beside stray `^^` cells.
-          for(let j=k+1;j<Math.min(cur.length,next.length)&&cur[j]===''&&next[j].trim()==='^^';j++)next[j]='';
+          for(let j=k+1;j<Math.min(cur.length,next.length)&&isColspanSeg(cur[j],info.doc.version)&&next[j].trim()==='^^';j++)next[j]=colspanSeg(info.doc.version);
         }
       if(moved)lines[nextIdx]=buildPipeSource(next);
     }
@@ -13729,7 +14667,7 @@ function deleteTableColumn(lines,sectionIndex,tid,col){
     // the row would re-parse with the merge starting one column later and no
     // label. So the text moves rightwards into the first continuation, which
     // becomes the span's new head, before the column is spliced out.
-    if(idx!==info.delimiter&&parts[k]!==''&&parts[k+1]===''){parts[k+1]=parts[k];movedRows.add(rowTokOf.get(idx));}
+    if(idx!==info.delimiter&&!isColspanSeg(parts[k],info.doc.version)&&parts[k+1]!==undefined&&isColspanSeg(parts[k+1],info.doc.version)){parts[k+1]=parts[k];movedRows.add(rowTokOf.get(idx));}
     parts.splice(k,1);lines[idx]=buildPipeSource(parts);
   }
   if(info.table.width){
@@ -13830,7 +14768,7 @@ function editTableCell(id,initial){
   const lines=$('src').value.split('\n'),info=tableRowsInfo(lines,0,model.table.id);if(!info.ok)return failEdit(info.error);
   const hm=/^h(\d+)$/.exec(model.address.rowTok),idx=hm?info.headers[+hm[1]-1]:info.dataRows[+model.address.rowTok-1];
   const parts=idx===undefined?null:splitPipeSource(lines[idx]),current=parts&&parts[model.address.col-1]!==undefined
-    ?parts[model.address.col-1].trim().replace(/^\\\^\^/,'^^').replace(/\\\|/g,'|').replace(/<br\s*\/?>/gi,'\n'):'';
+    ?parts[model.address.col-1].trim().replace(/^\\\^\^/,'^^').replace(colspanToken(info.doc.version)?/^\\<<$/:/(?!)/,'<<').replace(/\\\|/g,'|').replace(/<br\s*\/?>/gi,'\n'):'';
   inlineEdit(el.getBoundingClientRect(),initial===undefined?current:initial,true,value=>{
     if(value===current)return;
     commitGuiEdit('edit table cell',({lines})=>setTableCellText(lines,0,model.table.id,model.address.rowTok,model.address.col,value),
@@ -13981,6 +14919,19 @@ function rewriteCompactFieldItem(lines,sectionIndex,bid,line,itemIndex,patch){
   lines[item.abs]=joinCodeComment(sp.code.slice(0,parts.listStart)+next+sp.code.slice(parts.listEnd),sp.comment);
   return {ok:true,lines,line:item.abs};
 }
+// Reorder inside one compact line (`field a:1,b:2,c:3`): swap an item with its
+// neighbour; the list is a run of bits, so the order IS the layout.
+function moveCompactFieldItem(lines,sectionIndex,bid,line,itemIndex,dir){
+  const info=bitfieldItems(lines,sectionIndex,bid);if(!info.ok)return info;
+  const item=info.items.find(x=>x.line===line&&x.kind==='compact');if(!item)return {ok:false,error:'compact field line '+line+' was not found'};
+  const sp=splitLineComment(lines[item.abs]),parts=compactItemParts(sp.code),j=itemIndex+dir;
+  if(!parts||itemIndex<0||itemIndex>=parts.elements.length)return {ok:false,error:'compact field item '+itemIndex+' was not found'};
+  if(j<0||j>=parts.elements.length)return {ok:false,error:'this item is already '+(dir<0?'first':'last')};
+  const els=parts.elements.map(e=>e.text), t=els[itemIndex]; els[itemIndex]=els[j]; els[j]=t;
+  let out='',pos=0; parts.elements.forEach((e,k)=>{out+=parts.raw.slice(pos,e.start)+els[k];pos=e.end;}); out+=parts.raw.slice(pos);
+  lines[item.abs]=joinCodeComment(sp.code.slice(0,parts.listStart)+out+sp.code.slice(parts.listEnd),sp.comment);
+  return {ok:true,lines,line:item.abs};
+}
 function rewriteFieldOption(lines,sectionIndex,bid,line,key,val){
   const info=bitfieldItems(lines,sectionIndex,bid);if(!info.ok)return info;
   const item=info.items.find(x=>x.line===line&&x.kind!=='break');if(!item)return {ok:false,error:'field line '+line+' was not found'};
@@ -14024,7 +14975,9 @@ function fieldOptionWritten(text,sectionIndex,bid,line,key,value){
 function setBitfieldOption(lines,sectionIndex,bid,key,val){
   const info=bitfieldSourceInfo(lines,sectionIndex,bid);if(!info.ok)return info;
   const sp=splitLineComment(lines[info.start]),span=authoredOptionSpan(sp.code,key,0,null);
-  const code=span?sp.code.slice(0,span.start)+' '+key+'='+val+sp.code.slice(span.end):sp.code+' '+key+'='+val;
+  // an empty value removes the option (the block falls back to its default)
+  const code=val===''?(span?sp.code.slice(0,span.start)+sp.code.slice(span.end):sp.code)
+    :span?sp.code.slice(0,span.start)+' '+key+'='+val+sp.code.slice(span.end):sp.code+' '+key+'='+val;
   lines[info.start]=joinCodeComment(code,sp.comment);return {ok:true,lines,line:info.start};
 }
 function addBitfieldField(lines,sectionIndex,bid){
@@ -14213,6 +15166,24 @@ function buildTableInspector(ins,item,doc){
       header?'Header tiers cannot be row-highlighted; only data rows have row highlight semantics.':'')+
     inspectorRow('Widths','<input id="iTableWidths" value="'+inspectorAttr(widths.join(','))+'" placeholder="auto,120,25%">')+
     '<p class="i-help">Widths require one value per column: auto | number | n%. Cell classes accept an ordered comma-separated list.</p>'+
+    inspectorSection('Merge',(()=>{
+      const rowsOf=x=>x&&x.cells?x.cells:x, hk=header?+/^h(\d+)$/.exec(a.rowTok)[1]:null;
+      const cur=header?t.heads[hk-1]:(t.rows[row-1]||{}).cells, below=header?t.heads[hk]:(t.rows[row]||{}).cells;
+      const rightC=cur&&cur[a.col], belowC=below&&below[a.col-1];
+      const b=(id,label,ok,why)=>'<button id="'+id+'"'+inspectorControlAttrs(ok,why)+'>'+label+'</button>';
+      return '<div class="i-actions">'+
+        b('iMergeRight','Merge right',!!rightC&&!rightC.m,rightC?'The cell to the right is already merged.':'There is no cell to the right.')+
+        b('iMergeDown','Merge down',!!belowC&&!belowC.m,belowC?'The cell below is already merged.':'There is no cell below in this part of the table.')+
+        b('iUnmergeRight','Unmerge right',!!rightC&&rightC.m==='left','Nothing is merged into this cell from the right.')+
+        b('iUnmergeDown','Unmerge down',!!belowC&&belowC.m==='up','Nothing is merged into this cell from below.')+
+        '</div><p class="i-help">The absorbed cell must be empty to merge; unmerging leaves it empty.</p>';})())+
+    inspectorSection('Layout',
+      inspectorRow('Column align',inspectorSelect('iColAlign',[['','(default)'],['left','left'],['center','center'],['right','right']],(t.aligns||[])[a.col-1]||'',true,''))+
+      '<div class="i-actions">'+
+        (header?'':'<button id="iRowUp"'+inspectorControlAttrs(row>1,'This is the first data row.')+'>Row ↑</button><button id="iRowDown"'+inspectorControlAttrs(row<t.rows.length,'This is the last data row.')+'>Row ↓</button>')+
+        '<button id="iColLeft"'+inspectorControlAttrs(a.col>1,'This is the first column.')+'>Column ←</button><button id="iColRight"'+inspectorControlAttrs(a.col<t.cols.length,'This is the last column.')+'>Column →</button></div>'+
+      '<div class="i-actions"><button id="iTierAdd">Add header tier</button>'+(header?'<button id="iTierRemove" class="danger"'+inspectorControlAttrs(t.heads.length>1,'The last header tier cannot be removed.')+'>Remove this tier</button>':'')+'</div>'+
+      '<p class="i-help">Moves refuse a row or column that carries a merge; unmerge it first. Cell colours and marks follow the cells.</p>')+
     '<div class="i-actions"><button id="iTableInsertRow">'+(header?'Insert first data row':'Insert row below')+'</button><button id="iTableInsertCol">Insert column right</button>'+
     '<button id="iTableDeleteRow" class="danger"'+inspectorControlAttrs(!header,'Header tiers cannot be deleted with a data-row command.')+'>Delete row</button>'+
     '<button id="iTableDeleteCol" class="danger"'+inspectorControlAttrs(t.cols.length>1,'The final table column cannot be deleted.')+'>Delete column</button></div>';
@@ -14223,6 +15194,20 @@ function buildTableInspector(ins,item,doc){
       ({parsed})=>{const m=tableSelectionModel(parsed.docs[sectionIndex],item);return !!m&&tableCellTextValue(m.cell)===value;},{sectionIndex});
   };
   $('iCellText').onchange=commitText;
+  const tableOp=(name,fn,keepSel)=>commitGuiEdit(name,({lines})=>fn(lines),({parsed})=>{const d=parsed.docs[sectionIndex];return !!(d.blocks||[]).find(x=>x.type==='table'&&x.id===t.id);},{sectionIndex});
+  $('iColAlign').onchange=()=>tableOp('align column '+a.col,lines=>setTableColumnAlign(lines,sectionIndex,t.id,a.col,$('iColAlign').value));
+  const moveSel=(r,c)=>{ setSelection({sectionIndex,kind:'cell',id:tableCellId(t.id,r,c)},false); };
+  if(!header){
+    $('iRowUp').onclick=()=>{const r=tableOp('move row '+row+' up',lines=>moveTableRow(lines,sectionIndex,t.id,row,-1)); if(r&&r.ok) moveSel(String(row-1),a.col);};
+    $('iRowDown').onclick=()=>{const r=tableOp('move row '+row+' down',lines=>moveTableRow(lines,sectionIndex,t.id,row,1)); if(r&&r.ok) moveSel(String(row+1),a.col);};
+  }
+  $('iColLeft').onclick=()=>{const r=tableOp('move column '+a.col+' left',lines=>moveTableColumn(lines,sectionIndex,t.id,a.col,-1)); if(r&&r.ok) moveSel(a.rowTok,a.col-1);};
+  $('iColRight').onclick=()=>{const r=tableOp('move column '+a.col+' right',lines=>moveTableColumn(lines,sectionIndex,t.id,a.col,1)); if(r&&r.ok) moveSel(a.rowTok,a.col+1);};
+  $('iTierAdd').onclick=()=>tableOp('add header tier',lines=>addTableHeaderTier(lines,sectionIndex,t.id));
+  if(header) $('iTierRemove').onclick=()=>{const k=+/^h(\d+)$/.exec(a.rowTok)[1];const r=tableOp('remove header tier h'+k,lines=>removeTableHeaderTier(lines,sectionIndex,t.id,k)); if(r&&r.ok) setSelection(null,false);};
+  for(const [bid,mode] of [['iMergeRight','right'],['iMergeDown','down'],['iUnmergeRight','unright'],['iUnmergeDown','undown']])
+    if($(bid)&&!$(bid).disabled) $(bid).onclick=()=>commitGuiEdit('table '+mode.replace('un','un-')+' merge '+a.rowTok+','+a.col,
+      ({lines})=>tableMergeEdit(lines,sectionIndex,t.id,a.rowTok,a.col,mode),({parsed})=>!!tableSelectionModel(parsed.docs[sectionIndex],item),{sectionIndex});
   $('iCellCanvasEdit').onclick=()=>editTableCell(item.id);
   const cellOption=(key,value)=>commitGuiEdit((value?'set ':'clear ')+'cell '+key,
     ({lines})=>rewriteTableCellOption(lines,sectionIndex,t.id,a.rowTok,a.col,key,value),
@@ -14344,7 +15329,7 @@ function bitfieldAuthoredOptions(item){
   const row=info.ok&&info.items.find(x=>x.line===a.line&&x.kind!=='break');
   if(!row)return {};
   const code=splitLineComment(lines[row.abs]).code,out={};
-  for(const key of ['fill','stroke','class','description','present'])out[key]=authoredOptionSpan(code,key,0,null);
+  for(const key of ['fill','stroke','class','description','present','index'])out[key]=authoredOptionSpan(code,key,0,null);
   return out;
 }
 function buildBitfieldInspector(ins,item,doc){
@@ -14382,7 +15367,7 @@ function buildBitfieldInspector(ins,item,doc){
       const rid=bitfieldSelectionId(block.id,row.line,i);
       list+='<div class="field-row'+(rid===selectedKey?' selected':'')+'"'+(i===0?' draggable="true" data-field-dnd="'+row.line+'"':'')+'>'+
         '<input data-compact-name="'+row.line+':'+i+'" value="'+inspectorAttr(f.name)+'" aria-label="compact field name"><input class="mini" data-compact-width="'+row.line+':'+i+'" value="'+inspectorAttr(f.w)+'" aria-label="compact field width">'+
-        '<button data-compact-star="'+row.line+':'+i+'" title="fill the current row remainder">*</button><button data-field-select="'+inspectorAttr(rid)+'">Details</button>'+
+        '<button data-compact-star="'+row.line+':'+i+'" title="fill the current row remainder">*</button><button data-compact-move="'+row.line+':'+i+':-1" title="move this item earlier in the line">←</button><button data-compact-move="'+row.line+':'+i+':1" title="move this item later in the line">→</button><button data-field-select="'+inspectorAttr(rid)+'">Details</button>'+
         (i===0?'<button data-field-up="'+row.line+'">↑</button><button data-field-down="'+row.line+'">↓</button>':'')+
         '<button class="danger" data-field-delete="'+row.line+':'+i+'">×</button></div>';
     });
@@ -14393,7 +15378,10 @@ function buildBitfieldInspector(ins,item,doc){
   if(sel){
     if(sel.break)details=inspectorSection('Selected break','<p class="i-help">A break closes the current bit row. Move, drag, or delete it from the field list.</p>');
     else {
-      const f=sel.field,auth=bitfieldAuthoredOptions(item),presentState=auth.present?(f.present===''?'empty':'condition'):'absent';
+      const f=sel.field,auth=bitfieldAuthoredOptions(item);
+      const indexRaw=(()=>{const a=parseBitfieldSelectionId(item.id),ls=$('src').value.split('\n'),inf=bitfieldItems(ls,item.sectionIndex,a.bid),row=inf.ok&&inf.items.find(x=>x.line===a.line&&x.kind!=='break');
+        if(!row||!auth.index)return '';const m=/\bindex=("(?:[^"\\]|\\.)*"|\S*)/.exec(splitLineComment(ls[row.abs]).code);return m?m[1].replace(/^"|"$/g,''):'';})();
+      const presentState=auth.present?(f.present===''?'empty':'condition'):'absent';
       details=inspectorSection('Selected field',
         inspectorRow('Name','<input id="iFieldName" value="'+inspectorAttr(f.name)+'">')+
         inspectorRow('Width','<div class="i-inline"><input id="iFieldWidth" value="'+inspectorAttr(f.w)+'"><button id="iFieldStar">*</button></div>')+
@@ -14402,11 +15390,13 @@ function buildBitfieldInspector(ins,item,doc){
         inspectorRow('Classes','<div class="i-inline"><input id="iFieldClass" list="fdClasses" value="'+inspectorAttr((f.cls||[]).join(','))+'"><button id="iFieldClassClear"'+inspectorControlAttrs(!!auth.class,'No authored class= is present.')+'>Clear</button></div>')+
         inspectorRow('Presence',inspectorSelect('iFieldPresentState',[['absent','absent'],['empty','explicit empty'],['condition','condition']],presentState,true,''))+
         inspectorRow('Condition','<input id="iFieldPresent" value="'+inspectorAttr(f.present||'')+'"'+inspectorControlAttrs(presentState==='condition','Choose the condition presence state to edit this value.')+'>')+
+        inspectorRow('Repeats (index)',inspectorSelect('iFieldIndexState',[['absent','no repetition claim'],['empty','repeats, no index stated'],['range','index range']],auth.index?(indexRaw===''?'empty':'range'):'absent',!(f.w==='*'),'A * field cannot repeat.'))+
+        inspectorRow('Index range','<input id="iFieldIndex" value="'+inspectorAttr(indexRaw)+'" placeholder="0..7 or 0..Last Entry"'+inspectorControlAttrs(!!auth.index&&indexRaw!=='','Choose the index range state to edit this value.')+'>')+
         inspectorRow('Description','<div class="i-inline"><input id="iFieldDescription" value="'+inspectorAttr(f.description||'')+'"><button id="iFieldDescriptionClear"'+inspectorControlAttrs(!!auth.description,'No authored description= is present.')+'>Clear</button></div>'));
     }
   }
   ins.innerHTML='<h2>Bitfield <code>'+inspectorHtml(block.id)+'</code></h2>'+
-    inspectorRow('Word','<input id="iBitfieldWord" type="number" min="1" step="1" value="'+block.word+'">')+
+    inspectorRow('Word','<input id="iBitfieldWord" type="number" min="1" step="1" placeholder="default" value="'+block.word+'">')+
     inspectorRow('Numbering',inspectorSelect('iBitfieldNumbering',['msb0','lsb0'],block.numbering,true,''))+
     inspectorSection('Fields',list+'<div class="i-actions"><button id="iBitfieldAddField">+ Field</button><button id="iBitfieldAddBreak">+ Break</button></div>')+
     '<div id="iBitfieldBudget" class="budget">'+budget.declared+' declared bit'+(budget.declared===1?'':'s')+(budget.remainder?' + * remainder':'')+
@@ -14415,7 +15405,7 @@ function buildBitfieldInspector(ins,item,doc){
   $('iBitfieldWord').onchange=()=>{
     const value=$('iBitfieldWord').value;
     commitGuiEdit('set bitfield word',({lines})=>setBitfieldOption(lines,sectionIndex,block.id,'word',value),
-      ({parsed})=>{const b=(parsed.docs[sectionIndex].blocks||[]).find(x=>x.type==='bitfield'&&x.id===block.id);return !!b&&b.word===Number(value);},{sectionIndex});
+      ({parsed})=>{const b=(parsed.docs[sectionIndex].blocks||[]).find(x=>x.type==='bitfield'&&x.id===block.id);return !!b&&(value===''||b.word===Number(value));},{sectionIndex});
   };
   $('iBitfieldNumbering').onchange=()=>{
     const value=$('iBitfieldNumbering').value;
@@ -14438,6 +15428,8 @@ function buildBitfieldInspector(ins,item,doc){
   ins.querySelectorAll('[data-field-star]').forEach(el=>el.onclick=()=>fieldWidth(+el.dataset.fieldStar,null,'*'));
   ins.querySelectorAll('[data-compact-name]').forEach(el=>el.onchange=()=>{const [line,i]=el.dataset.compactName.split(':').map(Number);fieldName(line,i,el.value);});
   ins.querySelectorAll('[data-compact-width]').forEach(el=>el.onchange=()=>{const [line,i]=el.dataset.compactWidth.split(':').map(Number);fieldWidth(line,i,el.value);});
+  ins.querySelectorAll('[data-compact-move]').forEach(el=>el.onclick=()=>{const [line,i,dir]=el.dataset.compactMove.split(':').map(Number);
+    commitGuiEdit('move compact item',({lines})=>moveCompactFieldItem(lines,sectionIndex,block.id,line,i,dir),({parsed})=>!!(parsed.docs[sectionIndex].blocks||[]).find(x=>x.type==='bitfield'&&x.id===block.id),{sectionIndex});});
   ins.querySelectorAll('[data-compact-star]').forEach(el=>el.onclick=()=>{const [line,i]=el.dataset.compactStar.split(':').map(Number);fieldWidth(line,i,'*');});
   const move=(line,dir)=>{
     let newLine=null,lineMap=null;
@@ -14499,9 +15491,109 @@ function buildBitfieldInspector(ins,item,doc){
       else opt('present','"'+escapeFdString($('iFieldPresent').value)+'"');
     };
     if($('iFieldPresent'))$('iFieldPresent').onchange=()=>opt('present','"'+escapeFdString($('iFieldPresent').value)+'"');
+    const idxSpell=v=>/^\d+\.\.\d+$/.test(v)?v:'"'+escapeFdString(v)+'"';
+    if($('iFieldIndexState')) $('iFieldIndexState').onchange=()=>{const st=$('iFieldIndexState').value;
+      if(st==='absent'){if(auth.index)opt('index','');else $('status').textContent='index= is already absent';}
+      else if(st==='empty')opt('index','""');
+      else opt('index',idxSpell($('iFieldIndex').value.trim()||'0..1'));};
+    if($('iFieldIndex'))$('iFieldIndex').onchange=()=>{const v=$('iFieldIndex').value.trim();if(v==='')opt('index','""');else opt('index',idxSpell(v));};
     $('iFieldDescription').onchange=()=>{const v=$('iFieldDescription').value;v===''?(auth.description?opt('description',''):$('status').textContent='description= is already absent'):opt('description','"'+escapeFdString(v)+'"');};
     if(auth.description)$('iFieldDescriptionClear').onclick=()=>opt('description','');
   }
+}
+function timingSection(doc){
+  const blocks=(doc.blocks||[]).filter(b=>b.type==='timing'); if(!blocks.length) return '';
+  let out='';
+  for(const b of blocks){
+    let h='<p class="i-help">One lane character per cycle: <code>0 1</code> levels, <code>p n</code> clock, <code>x</code> undefined, <code>=</code> data cell (named in data=), <code>.</code> continues. Signal order is lane order.</p><div class="i-list">';
+    for(const g of b.signals)
+      h+='<div class="i-item"><div class="i-item-head"><code>'+inspectorHtml(g.name)+'</code><button data-tm-move="'+inspectorAttr(b.id)+':'+g.line+':-1">↑</button><button data-tm-move="'+inspectorAttr(b.id)+':'+g.line+':1">↓</button><button class="danger" data-tm-del="'+g.line+'">Delete</button></div>'+
+        inspectorRow('Name','<input data-tm-name="'+g.line+'" value="'+inspectorAttr(g.name)+'">')+
+        inspectorRow('Lane','<input data-tm-lane="'+g.line+'" value="'+inspectorAttr(g.lane)+'" spellcheck="false">')+
+        inspectorRow('Data','<input data-tm-data="'+g.line+'" value="'+inspectorAttr((g.labels||[]).join(','))+'" placeholder="one name per = cell">')+'</div>';
+    h+='</div><div class="i-actions"><button data-tm-add="'+inspectorAttr(b.id)+'">+ Signal</button></div><div class="i-list">';
+    for(const g of b.gaps||[])
+      h+='<div class="i-item"><div class="i-item-head"><code>gap</code><button class="danger" data-tm-gdel="'+g.line+'">Delete</button></div>'+inspectorRow('Cycle','<input type="number" min="0" step="1" data-tm-gap="'+g.line+'" value="'+g.t+'">')+'</div>';
+    h+='</div><div class="i-inline"><input type="number" min="0" step="1" id="iTmGap_'+inspectorAttr(b.id)+'" placeholder="cycle"><button data-tm-gadd="'+inspectorAttr(b.id)+'">+ Gap</button></div>';
+    out+=inspectorSection('Timing '+b.id,h);
+  }
+  return out;
+}
+function wireTiming(ins,sectionIndex){
+  const go=(name,fn)=>commitGuiEdit(name,({lines})=>fn(lines),({parsed})=>true,{sectionIndex});
+  ins.querySelectorAll('[data-tm-add]').forEach(el=>el.onclick=()=>go('add signal',lines=>addTimingSignal(lines,sectionIndex,el.dataset.tmAdd)));
+  ins.querySelectorAll('[data-tm-del]').forEach(el=>el.onclick=()=>go('delete signal',lines=>rewriteTimingSignal(lines,sectionIndex,+el.dataset.tmDel,null)));
+  ins.querySelectorAll('[data-tm-move]').forEach(el=>el.onclick=()=>{const [bid,ln,dir]=el.dataset.tmMove.split(':');go('move signal',lines=>moveTimingSignal(lines,sectionIndex,bid,+ln,+dir));});
+  ins.querySelectorAll('[data-tm-name]').forEach(el=>el.onchange=()=>go('rename signal',lines=>rewriteTimingSignal(lines,sectionIndex,+el.dataset.tmName,{name:el.value.trim()})));
+  ins.querySelectorAll('[data-tm-lane]').forEach(el=>el.onchange=()=>go('edit lane',lines=>rewriteTimingSignal(lines,sectionIndex,+el.dataset.tmLane,{lane:el.value.trim()})));
+  ins.querySelectorAll('[data-tm-data]').forEach(el=>el.onchange=()=>go('edit data names',lines=>rewriteTimingSignal(lines,sectionIndex,+el.dataset.tmData,{labels:el.value.split(',').map(x=>x.trim()).filter(Boolean)})));
+  ins.querySelectorAll('[data-tm-gadd]').forEach(el=>el.onclick=()=>{const v=document.getElementById('iTmGap_'+el.dataset.tmGadd).value.trim();go('add gap',lines=>addTimingGap(lines,sectionIndex,el.dataset.tmGadd,v===''?NaN:Number(v)));});
+  ins.querySelectorAll('[data-tm-gdel]').forEach(el=>el.onclick=()=>go('delete gap',lines=>rewriteTimingGap(lines,sectionIndex,+el.dataset.tmGdel,null)));
+  ins.querySelectorAll('[data-tm-gap]').forEach(el=>el.onchange=()=>go('move gap',lines=>rewriteTimingGap(lines,sectionIndex,+el.dataset.tmGap,el.value.trim()===''?NaN:Number(el.value))));
+}
+function sequenceSection(doc){
+  if(doc.genre!=='sequence') return '';
+  const cont=[['','(none)']].concat((doc.operands||[]).map(o=>[o.id,'operand '+o.id]),(doc.fragments||[]).map(f=>[f.id,'fragment '+f.id]));
+  const sel=(attr,val,opts)=>inspectorSelect('x'+attr.replace(/\W/g,''),opts,val,true,'').replace('<select','<select '+attr);
+  let h='<p class="i-help">Time runs down the page in line order. A fragment wraps a run of consecutive messages and states through its operands; use the connector inspector or the In select to put lines inside.</p><div class="i-list">';
+  for(const st of doc.states||[])
+    h+='<div class="i-item"><div class="i-item-head"><code>state</code><button data-seq-move="'+st.line+':-1">↑</button><button data-seq-move="'+st.line+':1">↓</button><button class="danger" data-seq-del="'+st.line+'">Delete</button></div>'+
+      inspectorRow('Name','<input data-seq-state-name="'+st.line+'" value="'+inspectorAttr(st.name)+'">')+
+      inspectorRow('In',sel('data-seq-state-in="'+st.line+'"',st.in||'',cont))+'</div>';
+  for(const f of doc.fragments||[])
+    h+='<div class="i-item"><div class="i-item-head"><code>fragment '+inspectorHtml(f.id)+'</code><button class="danger" data-seq-cdel="fragment:'+inspectorAttr(f.id)+'">Delete</button></div>'+
+      inspectorRow('Label','<input data-seq-label="fragment:'+inspectorAttr(f.id)+'" value="'+inspectorAttr(f.label==null?'':f.label)+'">')+
+      inspectorRow('Type',sel('data-seq-ftype="'+inspectorAttr(f.id)+'"',f.type,SEQ_OPERATORS_FRAG.map(x=>[x,x])))+
+      inspectorRow('In',sel('data-seq-cin="fragment:'+inspectorAttr(f.id)+'"',f.in||'',cont.filter(c=>c[0]!==f.id)))+'</div>';
+  for(const o of doc.operands||[])
+    h+='<div class="i-item"><div class="i-item-head"><code>operand '+inspectorHtml(o.id)+'</code><button class="danger" data-seq-cdel="operand:'+inspectorAttr(o.id)+'">Delete</button></div>'+
+      inspectorRow('Guard','<input data-seq-label="operand:'+inspectorAttr(o.id)+'" value="'+inspectorAttr(o.label==null?'':o.label)+'">')+
+      inspectorRow('Of',sel('data-seq-cin="operand:'+inspectorAttr(o.id)+'"',o.in||'',(doc.fragments||[]).map(f=>[f.id,'fragment '+f.id])))+'</div>';
+  h+='</div>';
+  const lifes=(doc.lifelines||[]).map(l=>[l.id,l.label||l.id]);
+  h+='<div class="i-inline">'+inspectorSelect('iSeqStateLife',lifes,(lifes[0]||[''])[0],lifes.length>0,'')+'<input id="iSeqStateName" placeholder="state name"><button id="iSeqStateAdd">+ State</button></div>'+
+     '<div class="i-inline">'+inspectorSelect('iSeqFragType',SEQ_OPERATORS_FRAG.map(x=>[x,x]),'opt',true,'')+'<button id="iSeqFragAdd">+ Fragment (wraps the last line)</button></div>';
+  return inspectorSection('Sequence structure',h);
+}
+function wireSequence(ins,sectionIndex,doc){
+  const go=(name,fn)=>commitGuiEdit(name,({lines})=>fn(lines),({parsed})=>true,{sectionIndex});
+  if($('iSeqStateAdd')) $('iSeqStateAdd').onclick=()=>go('add state',lines=>addSeqState(lines,sectionIndex,$('iSeqStateLife').value,$('iSeqStateName').value));
+  if($('iSeqFragAdd')) $('iSeqFragAdd').onclick=()=>go('add fragment',lines=>addSeqFragment(lines,sectionIndex,$('iSeqFragType').value));
+  ins.querySelectorAll('[data-seq-move]').forEach(el=>el.onclick=()=>{const [ln,dir]=el.dataset.seqMove.split(':');go('move state',lines=>moveSeqItem(lines,sectionIndex,+ln,+dir));});
+  ins.querySelectorAll('[data-seq-del]').forEach(el=>el.onclick=()=>go('delete state',lines=>dropSeqLine(lines,sectionIndex,+el.dataset.seqDel)));
+  ins.querySelectorAll('[data-seq-state-name]').forEach(el=>el.onchange=()=>go('rename state',lines=>renameSeqState(lines,sectionIndex,+el.dataset.seqStateName,el.value)));
+  ins.querySelectorAll('[data-seq-state-in]').forEach(el=>el.onchange=()=>go('state container',lines=>setSeqIn(lines,sectionIndex,'state',+el.dataset.seqStateIn,el.value)));
+  ins.querySelectorAll('[data-seq-cdel]').forEach(el=>el.onclick=()=>{const [k,id]=el.dataset.seqCdel.split(':');go('delete '+k,lines=>deleteSeqContainer(lines,sectionIndex,k,id));});
+  ins.querySelectorAll('[data-seq-label]').forEach(el=>el.onchange=()=>{const [k,id]=el.dataset.seqLabel.split(':');go('edit '+k+' label',lines=>rewriteDeclarationLabel(lines,sectionIndex,k,id,el.value));});
+  ins.querySelectorAll('[data-seq-ftype]').forEach(el=>el.onchange=()=>go('fragment type',lines=>rewriteOption(lines,sectionIndex,'fragment',el.dataset.seqFtype,'type',el.value)));
+  ins.querySelectorAll('[data-seq-cin]').forEach(el=>el.onchange=()=>{const [k,id]=el.dataset.seqCin.split(':');go('container of '+id,lines=>rewriteOption(lines,sectionIndex,k,id,'in',el.value));});
+}
+function annotationSection(doc,targetId){
+  const ok=!!(GENRE_KW[doc.genre]&&GENRE_KW[doc.genre].has('threshold'));
+  if(!ok) return '';
+  let h='<div class="i-list">';
+  const num=(v)=>inspectorAttr(v==null?'':v);
+  for(const t of doc.thresholds||[]) if(t.target===targetId)
+    h+='<div class="i-item"><div class="i-item-head"><code>threshold</code><button class="danger" data-ann-del="threshold:'+t.line+'">Delete</button></div>'+
+      inspectorRow('Label','<input data-ann="threshold:'+t.line+':label" value="'+inspectorAttr(t.label)+'">')+
+      inspectorRow('Offset %','<input type="number" min="0" max="100" step="any" data-ann="threshold:'+t.line+':pct" value="'+num(t.pct)+'">')+'</div>';
+  for(const b of doc.bands||[]) if(b.target===targetId)
+    h+='<div class="i-item"><div class="i-item-head"><code>band</code><button class="danger" data-ann-del="band:'+b.line+'">Delete</button></div>'+
+      inspectorRow('Label','<input data-ann="band:'+b.line+':label" value="'+inspectorAttr(b.label)+'">')+
+      inspectorRow('From %','<input type="number" min="0" max="100" step="any" data-ann="band:'+b.line+':from" value="'+num(b.from)+'">')+
+      inspectorRow('To %','<input type="number" min="0" max="100" step="any" data-ann="band:'+b.line+':to" value="'+num(b.to)+'">')+
+      inspectorRow('Extend',inspectorSelect('annx'+b.line,[['up','up'],['down','down'],['left','left'],['right','right']],b.dir||'up',true,'').replace('<select','<select data-ann="band:'+b.line+':dir"'))+'</div>';
+  h+='</div><div class="i-actions"><button data-ann-add="threshold:'+inspectorAttr(targetId)+'">+ Threshold</button><button data-ann-add="band:'+inspectorAttr(targetId)+'">+ Band</button></div>';
+  return inspectorSection('Threshold and band',h);
+}
+function wireAnnotations(ins,sectionIndex){
+  ins.querySelectorAll('[data-ann-add]').forEach(el=>el.onclick=()=>{const [kind,target]=el.dataset.annAdd.split(':');
+    commitGuiEdit('add '+kind,({lines})=>addAnnotation(lines,sectionIndex,kind,target),({parsed})=>true,{sectionIndex});});
+  ins.querySelectorAll('[data-ann-del]').forEach(el=>el.onclick=()=>{const [kind,ln]=el.dataset.annDel.split(':');
+    commitGuiEdit('delete '+kind,({lines})=>rewriteAnnotation(lines,sectionIndex,kind,+ln,null),({parsed})=>true,{sectionIndex});});
+  ins.querySelectorAll('[data-ann]').forEach(el=>el.onchange=()=>{const [kind,ln,key]=el.dataset.ann.split(':');
+    const v=el.value, patch={}; patch[key]=key==='label'||key==='dir'?v:Number(v);
+    commitGuiEdit('edit '+kind+' '+key,({lines})=>rewriteAnnotation(lines,sectionIndex,kind,+ln,patch),({parsed})=>true,{sectionIndex});});
 }
 function buildInspector(validReason){
   const ins=$('inspector'); if(!ins) return;
@@ -14520,7 +15612,9 @@ function buildInspector(validReason){
         inspectorSection('Align to anchor','<div class="i-actions"><button data-align-anchor="L">L</button><button data-align-anchor="Cx">Cx</button><button data-align-anchor="R">R</button><button data-align-anchor="T">T</button><button data-align-anchor="My">My</button><button data-align-anchor="B">B</button></div>')+
         inspectorSection('Exact spacing',inspectorRow('Horizontal','<div class="i-inline"><input id="iSpaceH" type="number" step="any" value="20"><button id="iSpaceHApply">Apply</button></div>')+
           inspectorRow('Vertical','<div class="i-inline"><input id="iSpaceV" type="number" step="any" value="20"><button id="iSpaceVApply">Apply</button></div>'))+
+        (GENRE_KW[doc.genre]&&GENRE_KW[doc.genre].has('rank')?inspectorSection('Same rank','<div class="i-actions"><button id="iRankAdd">Make these peers (rank)</button></div><p class="i-help">Writes <code>rank '+nodes.map(x=>inspectorHtml(x.id)).join(',')+'</code>: the nodes share a row or column under automatic layout. Pinned nodes ignore it.</p>'):'')+
         '<p class="i-help">Toolbar H/V distributes across the current span. Exact spacing preserves current left-to-right or top-to-bottom order.</p>';
+      if($('iRankAdd')) $('iRankAdd').onclick=()=>{const ids=nodes.map(x=>x.id);commitGuiEdit('rank '+ids.join(','),({lines})=>insertRankLine(lines,0,ids),({parsed})=>(parsed.docs[0].ranks||[]).some(r=>r.ids.join(',')===ids.join(',')),{sectionIndex:0});};
       ins.querySelectorAll('[data-align-anchor]').forEach(b=>b.onclick=()=>alignToAnchor(b.dataset.alignAnchor));
       $('iSpaceHApply').onclick=()=>distributeExact('H',+$('iSpaceH').value);
       $('iSpaceVApply').onclick=()=>distributeExact('V',+$('iSpaceV').value);
@@ -14537,8 +15631,27 @@ function buildInspector(validReason){
     const externalReason='Genre '+genre+' does not declare external endpoints.';
     let title=inspectorSection('Document title',
       inspectorRow('Title','<input id="iTitle" type="text" value="'+inspectorAttr(doc.title==null?'':doc.title)+'" placeholder="(absent or explicit empty)">')+
+      (doc.title!==null&&doc.title!==undefined&&!belowOptVersion('note',doc.version)?inspectorRow('Note','<input id="iTitleNote" value="'+inspectorAttr(doc.note==null?'':doc.note)+'" placeholder="drawn with the figure">'):'')+
       '<div class="i-actions"><button id="iTitleSet">'+(doc.title===null?'Insert':'Apply')+'</button><button id="iTitleEmpty">Explicit empty</button><button id="iTitleRemove"'+(doc.title===null?' disabled':'')+'>Remove line</button></div><p class="i-help">Explicit empty (title "") and an absent title are distinct.</p>');
-    let flow=inspectorSection('Flow',inspectorRow('Direction',inspectorSelect('iFlow',[['right','right'],['down','down'],['left','left'],['up','up']],doc.flow,flowAllowed,flowReason),inspectorDisabledReason(flowAllowed,flowReason)));
+    let flow=inspectorSection('Flow',inspectorRow('Direction',inspectorSelect('iFlow',[['','(genre default)'],['right','right'],['down','down'],['left','left'],['up','up']],flowAuthored(sectionIndex)?doc.flow:'',flowAllowed,flowReason),inspectorDisabledReason(flowAllowed,flowReason)));
+    const rankAllowed=!!(GENRE_KW[genre]&&GENRE_KW[genre].has('rank'));
+    let rankSec='';
+    if(rankAllowed){
+      rankSec='<p class="i-help">Each line makes its nodes peers (one shared rank). Edit the comma list; fewer than two ids removes the line. Select two or more nodes to add one.</p><div class="i-list">';
+      (doc.ranks||[]).forEach(r=>{rankSec+='<div class="i-item"><div class="i-item-head"><code>rank</code><button class="danger" data-rank-delete="'+r.line+'">Delete</button></div><input data-rank-edit="'+r.line+'" value="'+inspectorAttr(r.ids.join(','))+'"></div>';});
+      rankSec=inspectorSection('Ranks',rankSec+'</div>');
+    }
+    let bundleSec='';
+    if(GENRE_KW[genre]&&GENRE_KW[genre].has('bundle')){
+      bundleSec='<p class="i-help">A bundle draws a ring round parallel links. Members are comma-separated A--B pairs or connector ids.</p><div class="i-list">';
+      for(const b of doc.trunks||[]){
+        const mem=(b.members||[]).map(k=>k.id!==undefined?k.id:k.a+'--'+k.b).join(',');
+        bundleSec+='<div class="i-item"><div class="i-item-head"><code>bundle '+inspectorHtml(b.id)+'</code><button class="danger" data-bundle-del="'+b.line+'">Delete</button></div>'+
+          inspectorRow('Label','<input data-bundle-label="'+b.line+'" value="'+inspectorAttr(b.label==null?'':b.label)+'">')+
+          inspectorRow('Members','<input data-bundle-members="'+b.line+'" value="'+inspectorAttr(mem)+'">')+'</div>';
+      }
+      bundleSec=inspectorSection('Bundles',bundleSec+'</div><div class="i-inline"><input id="iBundleNew" placeholder="a--b,c--d"><button id="iBundleAdd">+ Bundle</button></div>');
+    }
     let cls='<p class="i-help">Classes are listed in source order. A comma-separated class= list keeps its order.</p><div class="i-list">';
     for(const c of doc.classes||[]){
       cls+='<div class="i-item"><div class="i-item-head"><code>'+inspectorHtml(c.id)+'</code><button class="danger" data-class-delete="'+inspectorAttr(c.id)+'">Delete</button></div>'+
@@ -14555,15 +15668,28 @@ function buildInspector(validReason){
       ext+='<div class="i-list">';
       for(const x of doc.boundaries||[]){
         const used=connectorModels(doc).filter(e=>e.a===x.id||e.b===x.id).length;
-        ext+='<div class="i-item"><div class="i-item-head"><code>'+inspectorHtml(x.id)+'</code><span class="i-help">'+used+' connector(s)</span><button class="danger" data-ext-delete="'+inspectorAttr(x.id)+'">Delete</button></div>'+inspectorRow('Label','<div class="i-inline"><input data-ext-label="'+inspectorAttr(x.id)+'" value="'+inspectorAttr(x.label==null?'':x.label)+'"><button data-ext-clear="'+inspectorAttr(x.id)+'"'+(x.label===null?' disabled':'')+'>Remove</button></div>')+'</div>';
+        ext+='<div class="i-item"><div class="i-item-head"><code>'+inspectorHtml(x.id)+'</code><span class="i-help">'+used+' connector(s)</span><button class="danger" data-ext-delete="'+inspectorAttr(x.id)+'">Delete</button></div>'+(genrePositionsByPin(genre)?inspectorRow('Position','<div class="i-inline"><input type="number" step="any" placeholder="x" data-ext-x="'+inspectorAttr(x.id)+'" value="'+((doc.pins||{})[x.id]&&(doc.pins[x.id].fx!==null)?doc.pins[x.id].fx:'')+'"><input type="number" step="any" placeholder="y" data-ext-y="'+inspectorAttr(x.id)+'" value="'+((doc.pins||{})[x.id]&&(doc.pins[x.id].fy!==null)?doc.pins[x.id].fy:'')+'"><button data-ext-pin="'+inspectorAttr(x.id)+'">Pin</button><button data-ext-unpin="'+inspectorAttr(x.id)+'"'+((doc.pins||{})[x.id]?'':' disabled')+'>Unpin</button></div>'):'')+inspectorRow('Label','<div class="i-inline"><input data-ext-label="'+inspectorAttr(x.id)+'" value="'+inspectorAttr(x.label==null?'':x.label)+'"><button data-ext-clear="'+inspectorAttr(x.id)+'"'+(x.label===null?' disabled':'')+'>Remove</button></div>')+'</div>';
       }
       ext+='</div><div class="i-actions"><button id="iExtAdd">+ Add external</button></div>';
     }
-    ins.innerHTML='<h2>Section '+(sectionIndex+1)+' · '+inspectorHtml(genre)+'</h2>'+title+flow+inspectorSection('Classes',cls)+inspectorSection('External endpoints',ext);
+    ins.innerHTML='<h2>Section '+(sectionIndex+1)+' · '+inspectorHtml(genre)+'</h2>'+title+flow+rankSec+bundleSec+sequenceSection(doc)+timingSection(doc)+regionsSection(doc)+inspectorSection('Classes',cls)+inspectorSection('External endpoints',ext);
     $('iTitleSet').onclick=()=>{const value=$('iTitle').value;commitGuiEdit('set title',({lines})=>rewriteTitle(lines,sectionIndex,'set',value),({parsed})=>parsed.docs[sectionIndex].title===value,{sectionIndex});};
     $('iTitleEmpty').onclick=()=>commitGuiEdit('set explicit empty title',({lines})=>rewriteTitle(lines,sectionIndex,'set',''),({parsed})=>parsed.docs[sectionIndex].title==='',{sectionIndex});
     if($('iTitleRemove')) $('iTitleRemove').onclick=()=>commitGuiEdit('remove title',({lines})=>rewriteTitle(lines,sectionIndex,'remove',''),({parsed})=>parsed.docs[sectionIndex].title===null,{sectionIndex});
-    if($('iFlow')) $('iFlow').onchange=()=>{const value=$('iFlow').value;commitGuiEdit('set flow '+value,({lines})=>rewriteFlow(lines,sectionIndex,value),({parsed})=>parsed.docs[sectionIndex].flow===value,{sectionIndex});};
+    ins.querySelectorAll('[data-rank-edit]').forEach(el=>el.onchange=()=>{const ln=+el.dataset.rankEdit,ids=el.value.split(',').map(x=>x.trim()).filter(Boolean);commitGuiEdit('edit rank',({lines})=>rewriteRankLine(lines,sectionIndex,ln,ids),({parsed})=>ids.length<2||(parsed.docs[sectionIndex].ranks||[]).some(r=>r.ids.join(',')===ids.join(',')),{sectionIndex});});
+    ins.querySelectorAll('[data-rank-delete]').forEach(el=>el.onclick=()=>{const ln=+el.dataset.rankDelete;commitGuiEdit('delete rank',({lines})=>rewriteRankLine(lines,sectionIndex,ln,null),({parsed})=>true,{sectionIndex});});
+    if($('iBundleAdd')) $('iBundleAdd').onclick=()=>{const mem=$('iBundleNew').value.split(',').map(x=>x.trim()).filter(Boolean);
+      commitGuiEdit('add bundle',({lines})=>addBundle(lines,sectionIndex,mem),({parsed})=>(parsed.docs[sectionIndex].trunks||[]).length>(doc.trunks||[]).length,{sectionIndex});};
+    ins.querySelectorAll('[data-bundle-del]').forEach(el=>el.onclick=()=>commitGuiEdit('delete bundle',({lines})=>rewriteBundle(lines,sectionIndex,+el.dataset.bundleDel,null),({parsed})=>true,{sectionIndex}));
+    ins.querySelectorAll('[data-bundle-label]').forEach(el=>el.onchange=()=>commitGuiEdit('edit bundle label',({lines})=>rewriteBundle(lines,sectionIndex,+el.dataset.bundleLabel,{label:el.value}),({parsed})=>true,{sectionIndex}));
+    ins.querySelectorAll('[data-bundle-members]').forEach(el=>el.onchange=()=>{const mem=el.value.split(',').map(x=>x.trim()).filter(Boolean);
+      commitGuiEdit('edit bundle members',({lines})=>mem.length?rewriteBundle(lines,sectionIndex,+el.dataset.bundleMembers,{membersText:mem}):{ok:false,error:'a bundle needs at least one member'},({parsed})=>true,{sectionIndex});});
+    wireSequence(ins,sectionIndex,doc);
+    wireTiming(ins,sectionIndex);
+    wireRegions(ins,sectionIndex);
+    if($('iTitleNote')) $('iTitleNote').onchange=()=>{const text=$('iTitleNote').value;
+      commitGuiEdit((text===''?'clear':'set')+' title note',({lines})=>setTitleNote(lines,sectionIndex,text),({parsed})=>{const d=parsed.docs[sectionIndex];return text===''?d.note==null:d.note===text;},{sectionIndex});};
+    if($('iFlow')) $('iFlow').onchange=()=>{const value=$('iFlow').value;commitGuiEdit('set flow '+value,({lines})=>rewriteFlow(lines,sectionIndex,value),({parsed})=>value===''||parsed.docs[sectionIndex].flow===value,{sectionIndex});};
     $('iClassAdd').onclick=()=>{let cid=null;commitGuiEdit('add class',({lines})=>{const r=nextFreeId(lines,'c',sectionIndex,'class');if(!r.ok)return r;cid=r.id;return upsertClassDeclaration(lines,sectionIndex,cid,{meaning:''});},({parsed})=>(parsed.docs[sectionIndex].classes||[]).some(c=>c.id===cid&&c.label===''),{sectionIndex});};
     ins.querySelectorAll('[data-class-meaning]').forEach(el=>el.onchange=()=>{const id=el.dataset.classMeaning,value=el.value;commitGuiEdit('class meaning '+id,({lines})=>upsertClassDeclaration(lines,sectionIndex,id,{meaning:value}),({parsed})=>{const c=parsed.docs[sectionIndex].classes.find(x=>x.id===id);return !!c&&c.label===value;},{sectionIndex});});
     ins.querySelectorAll('[data-class-fill]').forEach(el=>el.onchange=()=>{const id=el.dataset.classFill,value=el.value;commitGuiEdit('class fill '+id,({lines})=>upsertClassDeclaration(lines,sectionIndex,id,{fill:value}),({parsed})=>parsed.docs[sectionIndex].classes.some(c=>c.id===id&&c.fill===value),{sectionIndex});});
@@ -14572,6 +15698,10 @@ function buildInspector(validReason){
     ins.querySelectorAll('[data-class-clear]').forEach(el=>el.onclick=()=>{const [key,id]=el.dataset.classClear.split(':');commitGuiEdit('clear class '+key+' '+id,({lines})=>upsertClassDeclaration(lines,sectionIndex,id,{[key]:''}),({parsed})=>{const c=parsed.docs[sectionIndex].classes.find(x=>x.id===id);return !!c&&c[key]===undefined;},{sectionIndex});});
     ins.querySelectorAll('[data-class-delete]').forEach(el=>el.onclick=()=>{const id=el.dataset.classDelete;commitGuiEdit('delete class '+id,({lines})=>deleteClassDeclaration(lines,sectionIndex,id),({parsed})=>{const d=parsed.docs[sectionIndex];if(d.classes.some(c=>c.id===id))return false;const rows=[...docNodes(d),...(d.groups||[]),...connectorModels(d),...(d.states||[]),...(d.fragments||[]),...(d.operands||[])];for(const b of d.blocks||[]){rows.push(...(b.fields||[]),...(b.marks||[]));}return rows.every(x=>!(x.cls||[]).includes(id));},{sectionIndex});});
     if($('iExtAdd')) $('iExtAdd').onclick=()=>{let xid=null;commitGuiEdit('add external',({lines})=>{const r=insertExternalDeclaration(lines,sectionIndex);if(r.ok)xid=r.id;return r;},({parsed})=>parsed.docs[sectionIndex].boundaries.some(x=>x.id===xid),{sectionIndex});};
+    ins.querySelectorAll('[data-ext-pin]').forEach(el=>el.onclick=()=>{const id=el.dataset.extPin, x=Number(ins.querySelector('[data-ext-x="'+id+'"]').value), y=Number(ins.querySelector('[data-ext-y="'+id+'"]').value);
+      if(ins.querySelector('[data-ext-x="'+id+'"]').value===''||ins.querySelector('[data-ext-y="'+id+'"]').value===''||!isFinite(x)||!isFinite(y)) return failEdit('enter both x and y to pin');
+      commitGuiEdit('pin '+id,({lines})=>{lines=ensureFlowDirective(lines,sectionIndex);return upsertPin(lines,sectionIndex,id,{at:'('+x+','+y+')'});},({parsed})=>{const p=(parsed.docs[sectionIndex].pins||{})[id];return !!p&&p.fx===x&&p.fy===y;},{sectionIndex});});
+    ins.querySelectorAll('[data-ext-unpin]').forEach(el=>el.onclick=()=>{const id=el.dataset.extUnpin;commitGuiEdit('unpin '+id,({lines})=>clearPinKeys(lines,sectionIndex,id,['at']),({parsed})=>{const p=(parsed.docs[sectionIndex].pins||{})[id];return !p||p.fx===null;},{sectionIndex});});
     ins.querySelectorAll('[data-ext-label]').forEach(el=>el.onchange=()=>{const id=el.dataset.extLabel,value=el.value;commitGuiEdit('rename external '+id,({lines})=>rewriteExternalLabel(lines,sectionIndex,id,value,false),({parsed})=>parsed.docs[sectionIndex].boundaries.some(x=>x.id===id&&x.label===value),{sectionIndex});});
     ins.querySelectorAll('[data-ext-clear]').forEach(el=>el.onclick=()=>{const id=el.dataset.extClear;commitGuiEdit('remove external label '+id,({lines})=>rewriteExternalLabel(lines,sectionIndex,id,'',true),({parsed})=>parsed.docs[sectionIndex].boundaries.some(x=>x.id===id&&x.label===null),{sectionIndex});});
     ins.querySelectorAll('[data-ext-delete]').forEach(el=>el.onclick=()=>{const id=el.dataset.extDelete;commitGuiEdit('delete external '+id,({lines})=>deleteExternalDeclaration(lines,sectionIndex,id),({parsed})=>{const d=parsed.docs[sectionIndex];return !d.boundaries.some(x=>x.id===id)&&connectorModels(d).every(e=>e.a!==id&&e.b!==id)&&!(d.trunks||[]).some(t=>(t.pairs||[]).some(p=>p[0]===id||p[1]===id))&&!d.pins[id];},{sectionIndex});});
@@ -14582,12 +15712,27 @@ function buildInspector(validReason){
     const shapeAllowed=inspectorHasOption('node','shape',doc), shapeReason='The '+GENRE_NODE_KW[genre]+' declaration in genre '+genre+' fixes or does not accept shape=.';
     const controls={style:inspectorHasOption('node','style',doc),fill:inspectorHasOption('node','fill',doc),stroke:inspectorHasOption('node','stroke',doc),class:inspectorHasOption('node','class',doc)};
     const authored={style:declarationHasAuthoredOption(sectionIndex,'node',n.id,'style'),fill:declarationHasAuthoredOption(sectionIndex,'node',n.id,'fill'),stroke:declarationHasAuthoredOption(sectionIndex,'node',n.id,'stroke')};
+    const posOk=genrePositionsByPin(genre), pn=(doc.pins||{})[n.id]||null;
+    const pv=v=>v==null||v!==v?'':inspectorAttr(v);
+    const pinRows=posOk?inspectorSection('Position and size',
+      inspectorRow('Position','<div class="i-inline"><input id="iPinX" type="number" step="any" placeholder="x" value="'+pv(pn&&pn.fx)+'"><input id="iPinY" type="number" step="any" placeholder="y" value="'+pv(pn&&pn.fy)+'"><button id="iPinSet">Pin</button><button id="iPinClear"'+(pn&&pn.fx!==null?'':' disabled')+'>Unpin</button></div>')+
+      inspectorRow('Size','<div class="i-inline"><input id="iPinW" type="number" min="1" step="any" placeholder="width" value="'+pv(pn&&pn.w)+'"><input id="iPinH" type="number" min="1" step="any" placeholder="height" value="'+pv(pn&&pn.h)+'"><button id="iPinSize">Set</button><button id="iPinSizeClear"'+(pn&&(pn.w||pn.h)?'':' disabled')+'>Auto</button></div>')+
+      '<p class="i-help">Position is in pixels (group-local for a group member). Unpin and Auto return that part to automatic layout; the rest of the pin stays.</p>'):'';
+    const inAllowed=inspectorHasOption('node','in',doc)&&(doc.groups||[]).length>0;
+    const memberRow=inAllowed?inspectorRow('Group',inspectorSelect('iNodeGroup',[['','(none)']].concat((doc.groups||[]).map(g=>[g.id,g.label||g.id])),n.group||'',true,''),''):'';
+    const noteAllowed=inspectorHasOption('node','note',doc)&&!belowOptVersion('note',doc.version);
+    const noteRow=noteAllowed?inspectorRow('Note','<input id="iNodeNote" value="'+inspectorAttr(n.note==null?'':n.note)+'" placeholder="drawn beside the node">'):'';
+    const descAllowed=!!(isNodeDesc(GENRE_NODE_KW[genre],genre)&&nodeDescKey(doc.version));
+    const descRow=descAllowed?inspectorRow('Description','<input id="iNodeDesc" value="'+inspectorAttr(n.desc==null?'':n.desc)+'" placeholder="hover text, not drawn">'):'';
+    const roleRow=genre==='flowchart'?inspectorRow('Role',inspectorSelect('iNodeRole',['node'].concat(FLOWCHART_ROLE_KW).map(x=>[x,x]),(()=>{const i=declarationLineIdx($('src').value.split('\n'),sectionIndex,'node',n.id);const m=i>=0&&/^\s*([A-Za-z_][\w-]*)/.exec($('src').value.split('\n')[i]);return m?m[1]:'node';})(),true,''),'The role chooses the default shape; shape= still overrides it.'):'';
     let body=inspectorRow('Label','<input id="iNodeLabel" value="'+inspectorAttr(n.label==null?'':n.label)+'">')+
+      roleRow+memberRow+noteRow+descRow+
       inspectorRow('Shape',inspectorSelect('iNodeShape',SHAPES,n.shape,shapeAllowed,shapeReason),inspectorDisabledReason(shapeAllowed,shapeReason))+
       inspectorRow('Style',inspectorSelect('iNodeStyle',[['','(inherit/default)'],['solid','solid'],['dashed','dashed'],['dotted','dotted']],authored.style?(n.style||''):'',controls.style,'This declaration does not accept style=.'),inspectorDisabledReason(controls.style,'This declaration does not accept style=.'))+
       inspectorRow('Fill','<div class="i-inline"><input id="iNodeFill" value="'+inspectorAttr(n.fill||'')+'" placeholder="#rrggbb, CSS name, transparent"'+inspectorControlAttrs(controls.fill,'This declaration does not accept fill=.')+'><button id="iNodeFillClear"'+inspectorControlAttrs(controls.fill&&authored.fill,'No authored fill= is present; the shown colour may come from a class.')+'>Clear</button></div>',inspectorDisabledReason(controls.fill,'This declaration does not accept fill=.'))+
       inspectorRow('Stroke','<div class="i-inline"><input id="iNodeStroke" value="'+inspectorAttr(n.stroke||'')+'" placeholder="#rrggbb or CSS name"'+inspectorControlAttrs(controls.stroke,'This declaration does not accept stroke=.')+'><button id="iNodeStrokeClear"'+inspectorControlAttrs(controls.stroke&&authored.stroke,'No authored stroke= is present; the shown colour may come from a class.')+'>Clear</button></div>',inspectorDisabledReason(controls.stroke,'This declaration does not accept stroke=.'))+
       inspectorRow('Classes','<input id="iNodeClass" list="fdClasses" value="'+inspectorAttr((n.cls||[]).join(','))+'" placeholder="a,b"'+inspectorControlAttrs(controls.class,'This declaration does not accept class=.')+'>',inspectorDisabledReason(controls.class,'Comma-separated declared class ids are supported.'))+
+      pinRows+annotationSection(doc,n.id)+
       '<div class="i-actions"><button id="iNodeDelete" class="danger">Delete</button></div>';
     ins.innerHTML='<h2>'+inspectorHtml(GENRE_NODE_KW[genre]||'node')+' <code>'+inspectorHtml(n.id)+'</code></h2>'+body;
     $('iNodeLabel').onchange=()=>setElementLabel(item,$('iNodeLabel').value);
@@ -14596,27 +15741,69 @@ function buildInspector(validReason){
     if(controls.fill){$('iNodeFill').onchange=()=>setNodeOption(n.id,'fill',$('iNodeFill').value);if(authored.fill)$('iNodeFillClear').onclick=()=>setNodeOption(n.id,'fill','');}
     if(controls.stroke){$('iNodeStroke').onchange=()=>setNodeOption(n.id,'stroke',$('iNodeStroke').value);if(authored.stroke)$('iNodeStrokeClear').onclick=()=>setNodeOption(n.id,'stroke','');}
     if(controls.class) $('iNodeClass').onchange=()=>setNodeOption(n.id,'class',$('iNodeClass').value.trim());
+    if($('iNodeRole')) $('iNodeRole').onchange=()=>commitGuiEdit('set role of '+n.id,({lines})=>setFlowchartRole(lines,sectionIndex,n.id,$('iNodeRole').value),({parsed})=>docNodes(parsed.docs[sectionIndex]).some(x=>x.id===n.id),{sectionIndex});
+    if(inAllowed) $('iNodeGroup').onchange=()=>{
+      const gid=$('iNodeGroup').value, snap=snapshotAbs({}), fr={left:(lastMeta&&lastMeta.left)||0,top:(lastMeta&&lastMeta.top)||0};
+      const a=snap&&snap.nodes[n.id]?{x:snap.nodes[n.id].x-fr.left,y:snap.nodes[n.id].y-fr.top}:null;
+      const o=gid&&snap&&snap.groups[gid]?{x:snap.groups[gid].x-fr.left,y:snap.groups[gid].y-fr.top}:null;
+      const gp=gid&&(doc.pins||{})[gid]&&(doc.pins[gid].fx!==null)?{x:doc.pins[gid].fx,y:doc.pins[gid].fy}:o;
+      commitGuiEdit((gid?'move '+n.id+' into '+gid:'take '+n.id+' out of its group'),({lines})=>setNodeGroup(lines,sectionIndex,n.id,gid,a,gp),
+        ({parsed})=>{const x=docNodes(parsed.docs[sectionIndex]).find(q=>q.id===n.id);return !!x&&(x.group||'')===gid;},{sectionIndex});
+    };
+    if(noteAllowed) $('iNodeNote').onchange=()=>setNodeText(n.id,'note',$('iNodeNote').value);
+    if(descAllowed) $('iNodeDesc').onchange=()=>setNodeText(n.id,'description',$('iNodeDesc').value);
+    if(posOk){
+      const num=el=>{const t=$(el).value.trim();return t===''?null:Number(t);};
+      const pinGo=(name,fn,test)=>commitGuiEdit(name+' '+n.id,({lines})=>fn(lines),({parsed})=>test((parsed.docs[sectionIndex].pins||{})[n.id]),{sectionIndex});
+      $('iPinSet').onclick=()=>{const x=num('iPinX'),y=num('iPinY'); if(x===null||y===null||!isFinite(x)||!isFinite(y)) return failEdit('enter both x and y to pin');
+        pinGo('pin',lines=>{lines=ensureFlowDirective(lines,sectionIndex);return upsertPin(lines,sectionIndex,n.id,{at:'('+x+','+y+')'});},p=>!!p&&p.fx===x&&p.fy===y);};
+      if(pn&&pn.fx!==null) $('iPinClear').onclick=()=>pinGo('unpin',lines=>clearPinKeys(lines,sectionIndex,n.id,['at']),p=>!p||p.fx===null);
+      $('iPinSize').onclick=()=>{const w=num('iPinW'),h=num('iPinH'); const patch={};
+        if(w!==null){ if(!(w>0)||!isFinite(w)) return failEdit('width must be a positive number'); patch.width=String(w); }
+        if(h!==null){ if(!(h>0)||!isFinite(h)) return failEdit('height must be a positive number'); patch.height=String(h); }
+        if(!Object.keys(patch).length) return failEdit('enter a width, a height, or both');
+        pinGo('size',lines=>upsertPin(lines,sectionIndex,n.id,patch),p=>!!p&&(patch.width===undefined||p.w===w)&&(patch.height===undefined||p.h===h));};
+      if(pn&&(pn.w||pn.h)) $('iPinSizeClear').onclick=()=>pinGo('auto size',lines=>clearPinKeys(lines,sectionIndex,n.id,['width','height']),p=>!p||(!p.w&&!p.h));
+    }
+    wireAnnotations(ins,sectionIndex);
     $('iNodeDelete').onclick=()=>deleteNode(n.id); return;
   }
   if(item.kind==='group'){
     const g=(doc.groups||[]).find(x=>x.id===item.id); if(!g){ins.innerHTML='<div class="i-disabled">Selected group no longer exists.</div>';return;}
     const allowed=k=>inspectorHasOption('group',k,doc);
     const authored={style:declarationHasAuthoredOption(sectionIndex,'group',g.id,'style'),fill:declarationHasAuthoredOption(sectionIndex,'group',g.id,'fill'),stroke:declarationHasAuthoredOption(sectionIndex,'group',g.id,'stroke')};
+    const gposOk=genrePositionsByPin(genre), gp=(doc.pins||{})[g.id]||null;
+    const gpv=v=>v==null||v!==v?'':inspectorAttr(v);
+    const gpinRows=gposOk?inspectorSection('Position',
+      inspectorRow('Origin','<div class="i-inline"><input id="iGPinX" type="number" step="any" placeholder="x" value="'+gpv(gp&&gp.fx)+'"><input id="iGPinY" type="number" step="any" placeholder="y" value="'+gpv(gp&&gp.fy)+'"><button id="iGPinSet">Pin</button><button id="iGPinClear"'+(gp&&gp.fx!==null?'':' disabled')+'>Unpin</button></div>')+
+      '<p class="i-help">Canvas pixels. Members pinned inside the group are relative to this origin. A group takes no width or height: it sizes to its members.</p>'):'';
     ins.innerHTML='<h2>Group <code>'+inspectorHtml(g.id)+'</code></h2>'+inspectorRow('Label','<input id="iGroupLabel" value="'+inspectorAttr(g.label==null?'':g.label)+'">')+
       inspectorRow('Fill','<div class="i-inline"><input id="iGroupFill" value="'+inspectorAttr(g.fill||'')+'" placeholder="#rrggbb, CSS name, transparent"><button id="iGroupFillClear"'+inspectorControlAttrs(authored.fill,'No authored fill= is present; the shown colour may come from a class.')+'>Clear</button></div>')+
       inspectorRow('Stroke','<div class="i-inline"><input id="iGroupStroke" value="'+inspectorAttr(g.stroke||'')+'" placeholder="#rrggbb or CSS name"><button id="iGroupStrokeClear"'+inspectorControlAttrs(authored.stroke,'No authored stroke= is present; the shown colour may come from a class.')+'>Clear</button></div>')+
       inspectorRow('Style',inspectorSelect('iGroupStyle',[['','(inherit/default)'],['solid','solid'],['dashed','dashed'],['dotted','dotted']],authored.style?(g.style||''):'',allowed('style'),'Group does not accept style=.'))+
       inspectorRow('Gap','<input id="iGroupGap" type="number" min="0" step="any" value="'+inspectorAttr(g.gap==null?'':g.gap)+'" placeholder="auto"'+inspectorControlAttrs(allowed('gap'),'Group does not accept gap=.')+'>')+
       inspectorRow('Classes','<input id="iGroupClass" list="fdClasses" value="'+inspectorAttr((g.cls||[]).join(','))+'" placeholder="a,b"'+inspectorControlAttrs(allowed('class'),'Group does not accept class=.')+'>')+
-      '<div class="i-actions"><button id="iUngroup" class="danger">Ungroup</button></div><p class="i-help">Ungroup removes the declaration, its pin, and only exact in='+inspectorHtml(g.id)+' memberships.</p>';
+      (allowed('note')&&!belowOptVersion('note',doc.version)?inspectorRow('Note','<input id="iGroupNote" value="'+inspectorAttr(g.note==null?'':g.note)+'" placeholder="drawn beside the group">'):'')+
+      gpinRows+annotationSection(doc,g.id)+
+      '<div class="i-actions"><button id="iUngroup" class="danger">Ungroup</button></div><p class="i-help">Ungroup removes the declaration, its pin, and only exact in='+inspectorHtml(g.id)+' memberships; members\' pins are rewritten to canvas coordinates so nothing moves.</p>';
     $('iGroupLabel').onchange=()=>setElementLabel(item,$('iGroupLabel').value);
     const go=(key,val)=>commitGuiEdit((val?'set ':'clear ')+'group '+key,({lines})=>rewriteOption(lines,sectionIndex,'group',g.id,key,val),({after,parsed})=>{const x=parsed.docs[sectionIndex].groups.find(q=>q.id===g.id);if(!x)return false;if(val==='')return declarationOptionAbsent(after,sectionIndex,'group',g.id,key);return key==='class'?(x.cls||[]).join(',')===val:key==='gap'?Number(x.gap)===Number(val):String(x[key])===String(val);},{sectionIndex});
     $('iGroupFill').onchange=()=>go('fill',$('iGroupFill').value);if(authored.fill)$('iGroupFillClear').onclick=()=>go('fill','');
     $('iGroupStroke').onchange=()=>go('stroke',$('iGroupStroke').value);if(authored.stroke)$('iGroupStrokeClear').onclick=()=>go('stroke','');
     if(allowed('style'))$('iGroupStyle').onchange=()=>go('style',$('iGroupStyle').value);
     if(allowed('gap'))$('iGroupGap').onchange=()=>go('gap',$('iGroupGap').value.trim());
+    if($('iGroupNote')) $('iGroupNote').onchange=()=>{const text=$('iGroupNote').value;
+      commitGuiEdit((text===''?'clear':'set')+' group note',({lines})=>rewriteOption(lines,sectionIndex,'group',g.id,'note',text===''?'':'"'+escapeFdString(text)+'"'),
+        ({after,parsed})=>{const x=parsed.docs[sectionIndex].groups.find(q=>q.id===g.id);return !!x&&(text===''?declarationOptionAbsent(after,sectionIndex,'group',g.id,'note'):x.note===text);},{sectionIndex});};
     if(allowed('class'))$('iGroupClass').onchange=()=>go('class',$('iGroupClass').value.trim());
-    $('iUngroup').onclick=()=>commitGuiEdit('ungroup '+g.id,({lines})=>ungroupDeclaration(lines,sectionIndex,g.id),({parsed})=>{const d=parsed.docs[sectionIndex];return !d.groups.some(x=>x.id===g.id)&&docNodes(d).every(n=>n.group!==g.id)&&!d.pins[g.id];},{sectionIndex}); return;
+    if(gposOk){
+      const gnum=el=>{const t=$(el).value.trim();return t===''?null:Number(t);};
+      $('iGPinSet').onclick=()=>{const x=gnum('iGPinX'),y=gnum('iGPinY'); if(x===null||y===null||!isFinite(x)||!isFinite(y)) return failEdit('enter both x and y to pin');
+        commitGuiEdit('pin '+g.id,({lines})=>{lines=ensureFlowDirective(lines,sectionIndex);return upsertPin(lines,sectionIndex,g.id,{at:'('+x+','+y+')'});},({parsed})=>{const p=(parsed.docs[sectionIndex].pins||{})[g.id];return !!p&&p.fx===x&&p.fy===y;},{sectionIndex});};
+      if(gp&&gp.fx!==null) $('iGPinClear').onclick=()=>commitGuiEdit('unpin '+g.id,({lines})=>clearPinKeys(lines,sectionIndex,g.id,['at']),({parsed})=>{const p=(parsed.docs[sectionIndex].pins||{})[g.id];return !p||p.fx===null;},{sectionIndex});
+    }
+    wireAnnotations(ins,sectionIndex);
+    $('iUngroup').onclick=()=>commitGuiEdit('ungroup '+g.id,({lines})=>ungroupDeclaration(lines,sectionIndex,g.id,ungroupOrigin(g.id)),({parsed})=>{const d=parsed.docs[sectionIndex];return !d.groups.some(x=>x.id===g.id)&&docNodes(d).every(n=>n.group!==g.id)&&!d.pins[g.id];},{sectionIndex}); return;
   }
   if(item.kind==='edge'){
     const e=connectorModels(doc).find(x=>connectorSelectionId(x)===String(item.id)); if(!e){ins.innerHTML='<div class="i-disabled">Selected connector no longer exists.</div>';return;}
@@ -14632,6 +15819,10 @@ function buildInspector(validReason){
       inspectorRow('Style',inspectorSelect('iEdgeStyle',[['','(inherit/default)'],['solid','solid'],['dashed','dashed'],['dotted','dotted']],authored.style?(e.style||''):'',optionAllowed('style'),'Connector does not accept style=.'))+
       inspectorRow('Stroke','<div class="i-inline"><input id="iEdgeStroke" value="'+inspectorAttr(e.stroke||'')+'" placeholder="#rrggbb or CSS name"'+inspectorControlAttrs(optionAllowed('stroke'),'Connector does not accept stroke=.')+'><button id="iEdgeStrokeClear"'+inspectorControlAttrs(optionAllowed('stroke')&&authored.stroke,'No authored stroke= is present; the shown colour may come from a class.')+'>Clear</button></div>')+
       inspectorRow('Classes','<input id="iEdgeClass" list="fdClasses" value="'+inspectorAttr((e.cls||[]).join(','))+'" placeholder="a,b"'+inspectorControlAttrs(optionAllowed('class'),'Connector does not accept class=.')+'>')+
+      (seqNoDash?inspectorRow('In',inspectorSelect('iEdgeIn',[['','(none)']].concat((doc.operands||[]).map(o=>[o.id,'operand '+o.id]),(doc.fragments||[]).map(f=>[f.id,'fragment '+f.id])),e.in||'',true,'')):'')+
+      (optionAllowed('note')&&!belowOptVersion('note',doc.version)?inspectorRow('Note','<input id="iEdgeNote" value="'+inspectorAttr(e.note==null?'':e.note)+'" placeholder="drawn beside the connector">'):'')+
+      (optionAllowed('id')&&!belowOptVersion('id',doc.version)?inspectorRow('Id','<input id="iEdgeId" value="'+inspectorAttr(e.id||'')+'" placeholder="none: addressed by line">'):'')+
+      '<div class="i-actions"><button id="iEdgeEarlier">Earlier</button><button id="iEdgeLater">Later</button></div>'+
       '<div class="i-actions"><button id="iEdgeFlip"'+inspectorControlAttrs(e.op!=='--'&&e.op!=='<->','Operator '+e.op+' is symmetric; there is no direction to flip.')+'>Flip</button><button id="iEdgeDelete" class="danger">Delete</button></div>'+
       ((e.op==='--'||e.op==='<->')?'<div class="i-reason">Operator '+inspectorHtml(e.op)+' is symmetric; there is no direction to flip.</div>':'');
     if(seqNoDash){const op=$('iEdgeOp').querySelector('option[value="--"]');if(op)op.disabled=true;}
@@ -14641,7 +15832,19 @@ function buildInspector(validReason){
     $('iEdgeOp').onchange=()=>{const value=$('iEdgeOp').value;commitGuiEdit('set connector operator',({lines})=>rewriteConnectorOperator(lines,sectionIndex,item.id,value),({parsed})=>connectorPost(parsed,sectionIndex,item.id,x=>x.op===value),{sectionIndex});};
     if(optionAllowed('style'))$('iEdgeStyle').onchange=()=>commitConnectorOption(item,'style',$('iEdgeStyle').value);
     if(optionAllowed('stroke')){$('iEdgeStroke').onchange=()=>commitConnectorOption(item,'stroke',$('iEdgeStroke').value);if(authored.stroke)$('iEdgeStrokeClear').onclick=()=>commitConnectorOption(item,'stroke','');}
+    if($('iEdgeIn')) $('iEdgeIn').onchange=()=>commitGuiEdit('message container',({lines})=>setSeqIn(lines,sectionIndex,'message',e.line,$('iEdgeIn').value),({parsed})=>true,{sectionIndex});
+    if($('iEdgeNote')) $('iEdgeNote').onchange=()=>{const text=$('iEdgeNote').value;
+      commitGuiEdit((text===''?'clear':'set')+' connector note',({lines})=>rewriteConnectorOption(lines,sectionIndex,item.id,'note',text===''?'':'"'+escapeFdString(text)+'"'),
+        ({parsed})=>connectorPost(parsed,sectionIndex,item.id,x=>text===''?(x.note==null):x.note===text),{sectionIndex});};
+    if($('iEdgeId')) $('iEdgeId').onchange=()=>{const v=$('iEdgeId').value.trim();
+      const r=commitGuiEdit((v===''?'clear':'set')+' connector id',({lines})=>rewriteConnectorOption(lines,sectionIndex,item.id,'id',v),
+        ({parsed})=>connectorModels(parsed.docs[sectionIndex]).some(x=>v===''?true:x.id===v),{sectionIndex});
+      if(r&&r.ok) setSelection(null,false);};
     if(optionAllowed('class'))$('iEdgeClass').onchange=()=>commitConnectorOption(item,'class',$('iEdgeClass').value.trim());
+    for(const [bid,dir] of [['iEdgeEarlier',-1],['iEdgeLater',1]]) $(bid).onclick=()=>{let sel=null;
+      const r=commitGuiEdit('move connector '+(dir<0?'earlier':'later'),({lines})=>{const x=moveConnectorLine(lines,sectionIndex,item.id,dir);if(x.ok)sel=x.selectId;return x;},
+        ({parsed})=>connectorModels(parsed.docs[sectionIndex]).length===connectorModels(doc).length,{sectionIndex});
+      if(r&&r.ok&&sel!==null) setSelection({sectionIndex,kind:'edge',id:sel},false);};
     if(e.op!=='--'&&e.op!=='<->') $('iEdgeFlip').onclick=()=>{const want={'->':'<-','<-':'->'}[e.op];commitGuiEdit('flip connector',({lines})=>flipConnector(lines,sectionIndex,item.id),({parsed})=>connectorPost(parsed,sectionIndex,item.id,x=>x.a===e.a&&x.b===e.b&&x.op===want),{sectionIndex});};
     $('iEdgeDelete').onclick=()=>{const count=connectorModels(doc).length;const r=commitGuiEdit('delete connector',({lines})=>deleteConnector(lines,sectionIndex,item.id),({parsed})=>connectorModels(parsed.docs[sectionIndex]).length===count-1,{sectionIndex});if(r&&r.ok)setSelection(null,false);}; return;
   }
@@ -14655,8 +15858,8 @@ function updateGenreControls(doc,valid){
   const allowLink=!!(valid&&ckw&&GENRE_KW[genre]&&GENRE_KW[genre].has(ckw));
   const allowGroup=!!(valid&&GENRE_KW[genre]&&GENRE_KW[genre].has('group'));
   const allowPin=!!(valid&&genrePositionsByPin(genre));
-  const allowTable=!!(valid&&genre==='table'&&firstTypedBlock(doc,'table'));
-  const allowBitfield=!!(valid&&genre==='bitfield'&&firstTypedBlock(doc,'bitfield'));
+  const allowTable=!!(valid&&firstTypedBlock(doc,'table'));
+  const allowBitfield=!!(valid&&firstTypedBlock(doc,'bitfield'));
   const multiNodes=valid&&selected('node').length>=2&&selection.every(x=>x.kind==='node'&&x.sectionIndex===0);
   const shaped=!!(allowNode&&(directiveOpts(nkw,genre)||[]).includes('shape'));
   const set=(id,on,why)=>{ const el=$(id); if(!el.dataset.liveTitle) el.dataset.liveTitle=el.title; el.disabled=!on; el.title=on?el.dataset.liveTitle:(why||reason); };
@@ -14665,13 +15868,14 @@ function updateGenreControls(doc,valid){
   set('linkmode',allowLink,reason||('genre '+genre+' has no connector declaration'));
   set('groupmode',allowGroup,reason||('genre '+genre+' has no group; use class= for shared meaning'));
   set('pinall',allowPin,reason||('genre '+genre+' has no coordinate a pin can set'));
+  set('unpinall',allowPin&&!!(lastDoc&&Object.keys(lastDoc.pins||{}).length),reason||(allowPin?'The first section has no pin lines.':'genre '+genre+' has no coordinate a pin can set'));
   for(const id of ['alignLeft','alignCenterX','alignRight','alignTop','alignMiddleY','alignBottom','distributeH','distributeV'])
     set(id,multiNodes,reason||'Select at least two nodes in the first section.');
   set('gridSnap',allowPin,reason||('genre '+genre+' has no coordinate to snap'));
-  set('tableAddRow',allowTable,reason||'The first editable section is not a table.');
-  set('tableAddColumn',allowTable,reason||'The first editable section is not a table.');
-  set('bitfieldAddField',allowBitfield,reason||'The first editable section is not a bitfield.');
-  set('bitfieldAddBreak',allowBitfield,reason||'The first editable section is not a bitfield.');
+  set('tableAddRow',allowTable,reason||'The first editable section has no table.');
+  set('tableAddColumn',allowTable,reason||'The first editable section has no table.');
+  set('bitfieldAddField',allowBitfield,reason||'The first editable section has no bitfield.');
+  set('bitfieldAddBreak',allowBitfield,reason||'The first editable section has no bitfield.');
   $('layoutTools').hidden=!allowPin;
   $('tableTools').hidden=!allowTable;
   $('bitfieldTools').hidden=!allowBitfield;
@@ -14712,7 +15916,8 @@ function refresh(opts){
   if(docs && docs.length>1){
     const parts=docs.map(d=>render(d,{title:true}));
     r={svg:stackSectionSvgs(parts), sceneMeta:parts[0].sceneMeta, pad:parts[0].pad,
-       errs:parts.reduce((a,p)=>a.concat(p.errs||[]),[])};
+       errs:parts.reduce((a,p)=>a.concat(p.errs||[]),[]),
+       warns:parts.reduce((a,p)=>a.concat(p.warns||[]),[])};
   } else {
     r=render(doc,{title:true});
   }
@@ -14748,7 +15953,7 @@ function refresh(opts){
   updateArtifactPreview(text, r.svg);
   const n=doc.nodes.length, b=doc.blocks.length;
   const secN=docs&&docs.length>1?docs.length:1;
-  ok.textContent='OK — '+(secN>1?secN+' sections, ':'')+n+' node(s), '+doc.edges.length+' edge(s), '+b+' typed block(s). Same source → same SVG.';
+  ok.textContent='OK — '+(secN>1?secN+' sections, ':'')+n+' node(s), '+doc.edges.length+' edge(s), '+b+' typed block(s). Same source → same SVG.'+((r.warns&&r.warns.length)?'  '+r.warns.length+' warning(s): '+r.warns.join(' | '):'');
   $('status').textContent='';
 }
 
@@ -14782,6 +15987,7 @@ $('dl').onclick=async ()=>{
 };
 
 $('pinall').onclick=pinAll;
+$('unpinall').onclick=()=>commitGuiEdit('unpin all',({lines})=>clearAllPins(lines,0),({parsed})=>!Object.keys((parsed.docs[0]&&parsed.docs[0].pins)||{}).length,{sectionIndex:0});
 $('alignLeft').onclick=()=>alignDistribute('L');
 $('alignCenterX').onclick=()=>alignDistribute('Cx');
 $('alignRight').onclick=()=>alignDistribute('R');

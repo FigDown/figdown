@@ -236,6 +236,18 @@ the run aborts with a named error instead.
   Since `ELEMENT-GEOMETRY-DIRECTIVE` the drag and the resize write the SAME `pin` line
   through `mergePinKeys`, so the fixtures cover the builder and each call
   site's patch separately. Run it after ANY engine change.
+- `editor-sweep.js` (`gate:editor-sweep`) — every layout control of the editor
+  applied to every shipped figure and conformance case, without a browser:
+  `node tools/editor-sweep.js [--list]`. For each `.fd` under `examples/`,
+  `figures/` and `conformance/` that builds, and each of its sections, it runs the
+  editor's real rewrite functions (loaded by `editor-core.js`) for every control
+  that fits (pin, size, unpin, flow, rank, group membership, connector order,
+  threshold/band/bundle, sequence structure, table merge/align/moves/header tiers,
+  bitfield, timing, region order, chart). A control either refuses with a reason or
+  writes text that builds; a layout-only control (pin, size, unpin, flow) must not
+  change the figure's meaning (`figdown-diff.js` says `semantic` = failure), and a
+  control that moves something must change the drawing. `--list` prints every
+  refusal with its reason.
 - `make-skill.js` — regenerates the self-contained agent-skill bundle
   in `skill/figdown/`: `figdown.html` and `build-svg.js` from the single
   engine source, and `reference/**.md` mirrored from `read/0.5/`, which
@@ -522,6 +534,23 @@ the run aborts with a named error instead.
   - `harness-check.js` (`gate:harness`) — the language-agnostic harness
     contract is alive: the conformance runner's subprocess mode still feeds a
     `.fd` on stdin and compares an external command's output to the goldens.
+  - `check-mode-check.js` (`gate:check-mode`) — `build-svg.js --check` says
+    what it promises: ok, engine-lag (version attribute only, exit 0),
+    would-change (with both canvas sizes), STALE, missing and a source that
+    does not build (exit 1), and it never writes. Run on a scratch copy. Also
+    covers `--version` (the engine version, one line), `--report-pt` (point sizes, FAIL/WARN thresholds, overridable) and
+    `--model` (the parsed model as JSON, from a `.fd` or an `.svg`) and the
+    collapse of a repeated long diagnostic to `same as line N`.
+  - `semantic-check.js` (`gate:semantic`) — render-side MEANING oracles: a
+    few tiny documents are rendered through the built engine and the answer is
+    read off the drawn SVG (arrowhead tip on the target, `p` high-then-low,
+    the marked row tinted, `<<` a double-width cell, flow direction, message
+    order, bitfield ruler direction and field order, a group box enclosing
+    its members, the legend swatch, a fragment frame around its messages).
+    28 oracles (including: a node description is a <title>, not ink).
+    It exists because a golden cannot tell a changed figure from one
+    that now means something else; `FIGDOWN_DIST=<file>` points it at a
+    mutated build to prove an oracle bites.
   - `make-proof.js` (`gate:proof` with `--check`) — generates `PROOF.md`, the
     page that lists every gate and what it proves; `--check` fails when the
     committed page is stale.
@@ -1082,6 +1111,8 @@ that was never FigDown source.
 | `sqedge` | a FOREIGN shaft through a port square, charged at most once per square (like the strike half of `lblcol`) |
 | `lasso` | a non-member device inside a bundle's lasso — a false statement of membership, not a readability defect (item 69) |
 | `f5` / `f6` / `align` | axes printed beside the score and not in it: F5 and F6 are ratchets (a figure past its baseline fails; core §14), `align` never gates |
+| `auto` | the weighted score of each pinned figure with its `pin` lines removed, so the engine's own placement is measured where a hand placement hides it; advisory ratchet, never gates |
+| `f5o` | the owner-aware twin of F5: a label's margin is measured from its OWN edge, found through `data-edge` and the document, to the nearest other edge, so a label nearer someone else's edge is flagged. Advisory (never gates); F5 stays geometric because core §14.3 is normative |
 | `ink/e` | total edge path length ÷ edge count |
 | `score` | weighted sum: cross×2 + thru×3 + novlp×3 + lblcol×2 + coinc×2 + offcv×4 + sqlbl×2 + sqedge×2 + lasso×4 (`score()` in `layout-lint.js`) |
 

@@ -1,8 +1,8 @@
-// figdown.mjs — FigDown embeddable library (0.5.4)
+// figdown.mjs — FigDown embeddable library (0.6.0)
 // GENERATED FILE, DO NOT EDIT. Built from editor/figdown.html.
 // Regenerate with: node tools/make-lib.js
 'use strict';
-var VERSION = "0.5.4";
+var VERSION = "0.6.0";
 
 // ---- engine (extracted verbatim from editor/figdown.html) ----
 var __engine = (function () {
@@ -32,7 +32,7 @@ function protoless(o){
 // input to that promise, and under core §13 a 0.x renderer may differ from
 // the next — which makes the recorded version the only thing that can
 // explain a diff between two renderings of one source.
-const FIGDOWN_VERSION = '0.5.4';
+const FIGDOWN_VERSION = '0.6.0';
 // `TYPED-BLOCK-TITLE-CANVAS`: a `Z`-only dev bump — RENDERER ONLY, no keyword, no
 // option key, no model field, so `figdown 0.5` still names one language. A
 // typed block's own title (bitfield/table/timing/chart) now joins the
@@ -90,10 +90,81 @@ const FIGDOWN_VERSION = '0.5.4';
 // language number is `id=` on the four scene connectors: core §13.0 makes an
 // added option key a `Y` and never a `Z`, because `figdown 0.4` must not name
 // two languages — the one v0.4 published and the one with `id=`.
-const LANG_VERSIONS = ['0.1', '0.2', '0.3', '0.4', '0.5'];
+const LANG_VERSIONS = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6'];
+// Position of a version in release order. Versions are ORDERED by this index,
+// never as strings: '0.10' < '0.9' as text.
+const verIdx=v=>LANG_VERSIONS.indexOf(v);
+// THE HEADER DETERMINES THE LANGUAGE (owner decision 2026-11-13, core §13.0:
+// only a MAJOR version removes). A spelling withdrawn at `figdown 0.3` is still
+// the language of a document that declares `figdown 0.2` or earlier, so the
+// withdrawal below is read against the declared version: under `figdown 0.3` or
+// later it is the named error it always was, under an older header the document
+// parses as it did when it was written. `legacyHeader` is that test.
+const LAST_LEGACY_VERSION='0.2';
+// Appended to the withdrawal diagnostics: the author holding an old figure is
+// told it is still a figure under the header it was written for.
+const LEGACY_STILL=' A section that declares figdown '+LAST_LEGACY_VERSION+' or earlier still has it: the header names the language the document was written in (core §13.0), so keep the header and the figure parses and draws as before.';
+const legacyHeader=v=>verIdx(v)>=0&&verIdx(v)<=verIdx(LAST_LEGACY_VERSION);
+// `plane` (`PAINT-ORDER-CONSTRUCT`) left the whole language at `figdown 0.3`: the keyword, the
+// `plane=` key on the directives below, `z-index=` on `plane`, and the class's
+// `plane=`. Under an older header, in the four scene genres, all of it is still
+// the language: a `plane` is a named paint layer, `z-index=` orders the layers,
+// and an element's `plane=` (or its class's) puts it on one.
+const PLANE_GENRES=new Set(['block','topology','flowchart','statechart']);
+const PLANE_DIRECTIVES=new Set(['node','process','decision','terminator','state','group','external',
+  'edge','flowline','transition','bundle','threshold','band','class']);
+const legacyPlane=doc=>!!doc&&legacyHeader(doc.version)&&PLANE_GENRES.has(doc.genre);
+// `COLSPAN-EMPTY-CELL-SPELLING`: how a `table` pipe row spells "this cell is merged into
+// the one on its left". Up to `figdown 0.5` it is a ZERO-LENGTH segment (`||`),
+// an invisible character whose neighbour `| |` is an ordinary empty cell, so an
+// alignment pass that padded one into the other changed the model with no error.
+// From `figdown 0.6` it is the written token `<<` (the colspan twin of `^^`) and
+// a zero-length segment is a named refusal. The header decides which language a
+// section is in (core §13.0), so a `figdown 0.5` table keeps its `||`.
+const COLSPAN_TOKEN='<<';
+const COLSPAN_TOKEN_VERSION='0.6';
+const COLSPAN_EMPTY='an empty segment (`||`) is not a merge from figdown '+COLSPAN_TOKEN_VERSION+' — write `'+COLSPAN_TOKEN+'` in the cell that merges into the one on its left (`| A | << |`), or put a space between the pipes for an ordinary empty cell. A section that declares figdown 0.5 or earlier still reads `||` as a merge: the header names the language the document was written in';
+const colspanToken=ver=>verIdx(ver)>=verIdx(COLSPAN_TOKEN_VERSION);
+// The model never changes (`cell.m==='left'`); only the SPELLING of the source
+// does. `colspanSeg` is what the GUI writes, `isColspanSeg` what it reads.
+const colspanSeg=ver=>colspanToken(ver)?' '+COLSPAN_TOKEN+' ':'';
+const isColspanSeg=(seg,ver)=>colspanToken(ver)?seg.trim()===COLSPAN_TOKEN:seg==='';
+// `POSITIONAL-FLAG-SPELLING`: the table ROW mark. Up to `figdown 0.5` it is a bare
+// positional flag, `cell 1 highlight`, which cannot grow (two bare words have no
+// terminator, no order and no way to say "none"). From `figdown 0.6` it is the
+// option key `mark=highlight`, a comma list whose only member today is
+// `highlight`, so a second row mark is one more value and not a new grammar.
+// The model is unchanged (`rowmarks`). The header decides which spelling a
+// section has (core §13.0, §13.7.2b).
+const ROWMARK_VERSION='0.6';
+const ROW_MARKS=['highlight'];
+const rowMarkKey=ver=>verIdx(ver)>=verIdx(ROWMARK_VERSION);
+// The diagnostics that quote the row form name the spelling the section uses.
+const rowMarkText=(ver,msg)=>rowMarkKey(ver)?msg.replace(/cell <row> highlight/g,'cell <row> mark=highlight').replace(/or <row> highlight/g,'or <row> mark=highlight'):msg;
+const MARK_VERSION=(have)=>'mark= requires figdown '+ROWMARK_VERSION+' (this document declares '+have+'): a table row mark is the bare word `highlight` under figdown '+have+', so an engine held to the version this document declares would refuse this line. A header that stops determining what the language accepts is a comment, not a declaration. Raise the header to figdown '+ROWMARK_VERSION+' and write `cell <row> mark=highlight`, or keep the header and write `cell <row> highlight`';
+// 0.6: `class=` on a timing `signal`. A signal's wave colour was a bare
+// `stroke=` with no way to say what the colour MEANS; every other typed row
+// (`field`, `cell`) already joins a class. A new spelling gates on the header
+// (core §13.7.2a): under an older one `class=` on a signal stays an unknown
+// option for that directive.
+const SIGNALCLASS_VERSION='0.6';
+const signalClassKey=ver=>verIdx(ver)>=verIdx(SIGNALCLASS_VERSION);
+// `description=` on a NODE: documentation prose for the machine,
+// drawn as no ink and written as an SVG <title> inside the node's group. The
+// key already exists on `field` and on the `sequence` directives; this adds the
+// node of the four node genres. It needs figdown 0.6, so a document written
+// against an earlier header keeps its error and no earlier reading changes.
+const NODEDESC_VERSION='0.6';
+const nodeDescKey=ver=>verIdx(ver)>=verIdx(NODEDESC_VERSION);
+const NODEDESC_GENRES=new Set(['block','topology','flowchart','statechart']);
+const NODEDESC_DIRECTIVES=new Set(['node','state','process','decision','terminator']);
+const isNodeDesc=(kw,genre)=>NODEDESC_GENRES.has(genre)&&NODEDESC_DIRECTIVES.has(kw);
+const NODE_DESC_GATED=(kw,have)=>kw+' does not take description= under figdown '+have+': a description on a node needs figdown '+NODEDESC_VERSION+', so an engine held to the version this document declares would refuse it. Raise the header to figdown '+NODEDESC_VERSION+'. description= is read by machines and draws nothing; to put a fact in front of a reader, write note= or put it in the label';
+const SIGNAL_CLASS_GATED=(have)=>'signal does not take class= under figdown '+have+': a class on a signal needs figdown '+SIGNALCLASS_VERSION+', so an engine held to the version this document declares would refuse it. Raise the header to figdown '+SIGNALCLASS_VERSION+' (and join the class with `signal <name> <lane> class=<id>`), or keep the header and write `stroke=`/`fill=` on the signal';
+const BARE_HIGHLIGHT='`highlight` as a bare word is not a row mark from figdown '+ROWMARK_VERSION+' — write `cell <row> mark=highlight`: a bare flag has no terminator, so a second one could not follow it, and the key form can. A section that declares figdown 0.5 or earlier still has the bare word: the header names the language the document was written in';
 // The header diagnostic names the CURRENT language version: the example it
 // gives is the line an author should write today (it said `figdown 0.1`
-// through this release).
+// through 0.5).
 const HEADER_FIRST='first line must be "figdown '+LANG_VERSIONS[LANG_VERSIONS.length-1]+' <genre>"';
 // Genres per declared language version. `Y` never removes (core §13.0), so
 // each row is a superset of the one above it, and `figdown 0.1 <anything>`
@@ -122,7 +193,11 @@ const GENRES_BY_VERSION = {
   // declared version and an absent row would narrow nothing — and it is a copy
   // of `0.4`'s because `Y` never removes and this release adds an OPTION KEY,
   // not a dispatch point. The version moved for `id=`, and `id=` is genre-free.
-  '0.5': ['block','topology','flowchart','bitfield','table','timing','statechart','sequence']
+  '0.5': ['block','topology','flowchart','bitfield','table','timing','statechart','sequence'],
+  // 0.6 (owner decision 2026-11-13, `COLSPAN-EMPTY-CELL-SPELLING`): `0.6` adds NO genre, for
+  // the reason `0.5` added none. The version moved for a table SPELLING: a
+  // merged cell is the token `<<` and the zero-length segment is refused.
+  '0.6': ['block','topology','flowchart','bitfield','table','timing','statechart','sequence']
 };
 protoless(GENRES_BY_VERSION);
 // The version an OPTION KEY first becomes legal in — the `CONNECTOR_MIN_VERSION`
@@ -150,7 +225,7 @@ protoless(GENRES_BY_VERSION);
 // gates, and `id=` (`CONNECTOR-IDENTITY-KEY`) is the first key gated under the restated rule.
 // `CONNECTOR-IDENTITY-KEY`: `id=` — the connector's optional handle. It has no prior
 // meaning of any kind; it is gated because it is a new spelling.
-const OPT_MIN_VERSION={note:'0.3',id:'0.5'};
+const OPT_MIN_VERSION={note:'0.3',id:'0.5',mark:'0.6'};
 protoless(OPT_MIN_VERSION);
 // True when the document's declared version is older than the key's own.
 // A document with no parsable header has already been diagnosed on line 1, so
@@ -385,9 +460,41 @@ function splitList(t,off){
 // name and the model field name for every other element's handle, so minting a
 // second word for it would have been the violation. Its acceptors are the four
 // scene connectors and nothing else (DIRECTIVE_OPTS below).
+// NEAREST-NAME SUGGESTION. A name that does not resolve gets the
+// one name it was probably meant to be, appended AFTER the unchanged message:
+// `unknown endpoint "bta" — did you mean "beta"?`. The candidates are a closed
+// set the document or the language already holds (declared ids, option keys,
+// the genre's keywords), never a guess from outside. A suggestion is made only
+// when ONE candidate is nearest (a tie says nothing) and it is within 1 edit
+// for a name of 3 characters, 2 edits for a longer one, never for a name of
+// 1-2 characters; letter case is not an
+// edit. Edits are insert, delete, replace and swap of neighbours. The text
+// after the dash is advisory: it is not part of the conformance contract.
+function didYouMean(word, cands){
+  const w=String(word).toLowerCase(), max=w.length<=3?1:2;
+  if(w.length<3) return '';   // one- and two-letter ids are too close to everything
+  const dist=(a,b)=>{
+    const m=a.length,n=b.length; if(Math.abs(m-n)>max) return max+1;
+    const d=[]; for(let i=0;i<=m;i++){ d.push([i]); }
+    for(let j=1;j<=n;j++) d[0][j]=j;
+    for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){
+      d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+      if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+    }
+    return d[m][n];
+  };
+  let best=max+1, pick=null, tie=false;
+  for(const c of cands){
+    if(c===word) continue;
+    const k=dist(w,String(c).toLowerCase());
+    if(k<best){ best=k; pick=c; tie=false; }
+    else if(k===best && pick!==c) tie=true;
+  }
+  return pick!==null && !tie && best<=max ? ' \u2014 did you mean "'+pick+'"?' : '';
+}
 const OPT_KEYS=new Set(['id','kind','type','shape','fill','color','stroke','text','in','plane','layer','label',
   'style','z','z-index','at','offset','w','h','width','height','unit','word','note','description','present','index','labels','data','numbering','from','to','gap',
-  'dir','extend','level','taillabel','headlabel','class','via','points','routing','src','dst','tailport','headport']);
+  'dir','extend','level','taillabel','headlabel','class','via','points','routing','src','dst','tailport','headport','mark']);
 // Applicable option keys per directive. Keys with dedicated diagnostics
 // (node kind/w/h, edge label/taillabel/headlabel, band from/to, and `color`
 // wherever `fill` replaced it) are listed so their specific error messages
@@ -528,7 +635,7 @@ const DIRECTIVE_OPTS={
   // range; the engine derives the elision row and the index labels from it,
   // exactly as it derives the dash and the caption from `present=`.
   field:['fill','stroke','class','description','present','index','note'], 'break':[],
-  cell:['fill','stroke','class'], width:[],
+  cell:['fill','stroke','class','mark'], width:[],
   signal:['data','fill','stroke'], gap:[]
 };
 protoless(DIRECTIVE_OPTS);
@@ -558,6 +665,16 @@ protoless(GENRE_DIRECTIVE_OPTS);
 const directiveOpts=(kw,genre)=>
   (genre && GENRE_DIRECTIVE_OPTS[genre] && GENRE_DIRECTIVE_OPTS[genre][kw])
     || DIRECTIVE_OPTS[kw];
+// The option keys `kw` takes in THIS document: the directive's row, plus the
+// legacy `plane=` where the header still declares it (see `legacyPlane`).
+const directiveOptsAt=(kw,doc)=>{
+  if(kw==='plane'&&legacyPlane(doc)) return ['z-index'];
+  const base=directiveOpts(kw,doc.genre);
+  if(kw==='signal'&&base&&doc.genre==='timing'&&signalClassKey(doc.version)&&!base.includes('class')) return base.concat('class');
+  if(base&&isNodeDesc(kw,doc.genre)&&nodeDescKey(doc.version)&&!base.includes('description')) return base.concat('description');
+  if(base&&legacyPlane(doc)&&PLANE_DIRECTIVES.has(kw)&&!base.includes('plane')) return base.concat('plane');
+  return base;
+};
 const STYLES=['solid','dashed','dotted'];
 // `RULE-POSITION-ENUMERATION`: every LIVE option key whose value grammar is an enum,
 // read off spec/vocabulary-sources.tsv (`shape` column = `enum`, `status`
@@ -566,7 +683,7 @@ const STYLES=['solid','dashed','dotted'];
 // `highlight`) is checked at each directive, because each has its own
 // positional layout. `type` is `chart`'s and is experimental; it is listed
 // because the rule is language-wide, not surface-wide.
-const ENUM_OPT_KEYS=['shape','style','numbering','extend','type'];
+const ENUM_OPT_KEYS=['shape','style','numbering','extend','type','mark'];
 // Retired option key. `color=` set the FILL, but CSS and the
 // diagram languages that borrowed from it use `color` for the TEXT colour and
 // `fill` for the fill — so the old spelling read as its own opposite and
@@ -735,7 +852,7 @@ const NOTE_ON_FIELD=
 // What replaced it was already there. Stripping both writings from that file
 // left the drawn SVG byte-identical apart from one `data-edge` index, because
 // `class=overlay` carried the meaning the whole time.
-const WITHDRAWN_PLANE_WHERE=' The decision and its evidence: MIGRATIONS 0.3, decisions/registry.md.';
+const WITHDRAWN_PLANE_WHERE=' The decision and its evidence: MIGRATIONS 0.3, decisions/registry.md. A block, topology, flowchart or statechart section that declares figdown 0.2 or earlier still has it: the header names the language the document was written in (core §13.0).';
 const RETIRED_PLANE='plane has been WITHDRAWN from the language (`PAINT-ORDER-CONSTRUCT`) — removed, not renamed, so there is no replacement spelling. It declared a DRAWING LAYER (a z-order), and in the genre that actually used it "plane" means the control / data / management partition of a network device, so the one word said the wrong thing to exactly the readers who write the figure. Delete the line and delete every plane= that referenced it: paint order is document order, a later line paints on top. If the elements form a logical layer of the SUBJECT, that is a class= whose label states it (core §5, `PRESENTATION-AS-MEANING-CARRIER`) — which is what the two authored uses were already doing alongside it.'+WITHDRAWN_PLANE_WHERE;
 const RETIRED_LAYER='layer has been WITHDRAWN: it was renamed plane, and plane was withdrawn from the language (`PAINT-ORDER-CONSTRUCT`). There is no replacement spelling. Delete the line: everything paints in one plane and paint order is document order (a later line paints on top). A logical layer of the SUBJECT — an overlay, a control plane — is a class= whose label says so (core §5, `PRESENTATION-AS-MEANING-CARRIER`).'+WITHDRAWN_PLANE_WHERE;
 // `THRESHOLD-KEYWORD-SPELLING`: the scene keyword `guide` became `threshold`.
@@ -855,7 +972,7 @@ function splitOpts(toks, laneMode){
   const pos=[], posq=[], posh=[], posT=[], opts={}, optT={}, unk=[]; let dup=null;
   for(const t of toks){
     const m = !t.q && /^([A-Za-z_][A-Za-z0-9_-]*)=([\s\S]*)$/.exec(t.v);
-    if(m && OPT_KEYS.has(m[1])){
+    if(m && OPT_KEYS.has(m[1]) && !(laneMode && m[2][0]==='=')){
       if(Object.prototype.hasOwnProperty.call(opts,m[1]) && dup===null) dup=m[1];
       opts[m[1]]=m[2];
       optT[m[1]]={t, off:m[1].length+1};
@@ -1404,7 +1521,7 @@ const WITHDRAWN_FROM_GENRE=(kw,genre)=>
   '"'+kw+'" is not allowed in genre '+genre+' — it was WITHDRAWN from this genre, not misspelled: '+
   GENRE_WITHDRAWN[genre][kw]+
   ' Subject vocabulary is per genre (core §1, `GENRE-VOCABULARY-OBLIGATION`): a spelling accepted by several genres is several '+
-  'independent declarations, and this genre\'s was withdrawn without touching any other\'s.'+WITHDREW_AT;
+  'independent declarations, and this genre\'s was withdrawn without touching any other\'s.'+WITHDREW_AT+LEGACY_STILL;
 // `SEQUENCE-TIME-GAP`/`SEQUENCE-PARTICIPANT-GROUPING`: THE OTHER HALF OF `SCENE-KEYWORD-MEMBERSHIP` — a spelling a genre REFUSED
 // AT BIRTH. It is a SEPARATE table from `GENRE_WITHDRAWN` and not a sixth row
 // of it, because the two state different facts and only one of them is a
@@ -1468,7 +1585,7 @@ const WITHDRAWN_OPT_FROM_GENRE=(key,genre)=>
   GENRE_WITHDRAWN_OPT[genre][key]+
   ' An option key is per genre for the same reason a keyword is (core §1, `GENRE-VOCABULARY-OBLIGATION`): the key is accepted '+
   'by the directive AND by the genre, and this genre\'s acceptance was withdrawn without touching any other\'s.'+
-  WITHDREW_OPT_AT;
+  WITHDREW_OPT_AT+LEGACY_STILL;
 // `UNDELIVERED-MESSAGE-MARKING`: the OPTION-KEY half of the refusal table, and the one
 // place in this engine where a diagnostic fires for a key that is NOT in
 // `OPT_KEYS`. That is deliberate and is the ruling's headline: `lost=` was
@@ -1878,7 +1995,7 @@ const connectorWordError=(surf,genre,version)=>{
   // The author wrote a word this genre really does use — just not in
   // the version they declared. That is a different mistake from the
   // wrong domain's word, and it has a different one-step fix.
-  if(need && version && need>version && GENRE_CONNECTOR_KW[genre]===surf)
+  if(need && version && verIdx(version)>=0 && verIdx(need)>verIdx(version) && GENRE_CONNECTOR_KW[genre]===surf)
     return WRONG_VERSION_WORD(surf,want,genre,need,version);
   return WRONG_WORD(surf,want,genre);
 };
@@ -1988,6 +2105,8 @@ function parseOne(text,lineBase=0){
   // second, false diagnostic ("bitfield has no fields") about the very line
   // that already failed. Only the line that would have FILLED the block
   // counts: a stray `break` in an empty bitfield leaves "no fields" true.
+  // The two retired option keys this document's header still declares.
+  const legacyPlaneKey=rk=>(rk==='plane'||rk==='z-index')&&legacyPlane(doc);
   const err=(n,m)=>{ errs.push('Line '+n+': '+m);
     if(cur&&n>cur.line&&/^\s*(field|signal)\b/.test(lines[n-1]||'')) cur.childErr=true; };
   // `RULE-POSITION-ENUMERATION`: the typed-block openers' LABEL is a positional string
@@ -2044,7 +2163,7 @@ function parseOne(text,lineBase=0){
       // to exist in both places (the same reason `UNDELIVERED-MESSAGE-MARKING`'s genre refusal does).
       if(isXReserved(u2[0])) err(n,X_RESERVED_OPT(u2[0]));
       else if(ro && ro[u2[0]]!==undefined) err(n,REFUSED_OPT_IN_GENRE(u2[0],doc.genre));
-      else err(n,'unknown option "'+u2[0]+'="');
+      else err(n,'unknown option "'+u2[0]+'="'+didYouMean(u2[0]+'=',[...OPT_KEYS].map(k=>k+'=')));
       return; }
     // `SEQUENCE-GENRE-VOCABULARY`: `message` adds ONE trailing positional — the
     // quoted message label — to the connector grammar, because that is where
@@ -2060,14 +2179,20 @@ function parseOne(text,lineBase=0){
         if(mid!==null){ err(n,'message has two labels — the inline -['+mid+']-> mid-label and the trailing "'+p2[0]+'". Write one'); return; }
         seqLabel=p2[0];
       }
-    } else if(p2.length){ err(n,'unexpected argument "'+p2[0]+'"'); return; }
+    } else if(p2.length){
+      // A quoted trailing string is a connector label written the `message`
+      // way. Only `message` takes it there; here the label goes INSIDE the
+      // connector, so name that spelling instead of a surplus argument.
+      const inl=pq2[0]&&mid===null?(op==='->'?'-['+p2[0]+']->':op==='--'?'-['+p2[0]+']-':null):null;
+      err(n,'unexpected argument "'+p2[0]+'"'+(inl?' — '+kw+' puts its label inside the connector: '+kw+' '+a+' '+inl+' '+b:''));
+      return; }
     // 0.1: `edge` has its own scanner, so the language-wide retired
     // keys need their own check here or `edge` would be the one directive
     // that reports the generic message for a retired spelling.
     for(const rk in RETIRED_OPT_KEYS)
-      if(o2[rk]!==undefined){ err(n,RETIRED_OPT_KEYS[rk]); return; }
+      if(o2[rk]!==undefined&&!legacyPlaneKey(rk)){ err(n,RETIRED_OPT_KEYS[rk]); return; }
     for(const k in o2)
-      if(!directiveOpts(kw,doc.genre).includes(k)){ err(n,kw+' does not take '+k+'='); return; }
+      if(!directiveOptsAt(kw,doc).includes(k)){ err(n,kw+' does not take '+k+'='); return; }
     for(const k of ['label','taillabel','headlabel'])
       if(o2[k]!==undefined){ err(n,k+'= is retired — write the label inline: '+kw+' A [tail] -[mid]-> [head] B (MIGRATIONS 0.1)'); return; }
     if(o2.fill!==undefined){ err(n,FILL_NO_INTERIOR(kw)); return; }
@@ -2300,14 +2425,18 @@ function parseOne(text,lineBase=0){
       // Multi-line cells (Br2): GFM-style HTML line breaks
       // <br> / <br/> / <br /> only — normalized to U+000A in the model;
       // other HTML is literal text, never markup.
+      const tokSpan=colspanToken(doc.version);
+      let emptySeg=false;
       const cells=segs.map(x=>{
-        if(x.length===0) return {v:'', m:'left'};
+        if(x.length===0){ if(tokSpan){ emptySeg=true; return {v:'',m:null}; } return {v:'', m:'left'}; }
         const t=x.trim();
         if(t==='^^') return {v:'', m:'up'};
-        let v=t.startsWith('\\^^')?t.slice(1):t;
+        if(tokSpan&&t===COLSPAN_TOKEN) return {v:'', m:'left'};
+        let v=t.startsWith('\\^^')||(tokSpan&&t==='\\'+COLSPAN_TOKEN)?t.slice(1):t;
         v=v.replace(/<br\s*\/?>/gi,'\n');
         return {v, m:null};
       });
+      if(emptySeg){ err(n,COLSPAN_EMPTY); continue; }
       if(cells[0].m==='left'){ err(n,'colspan cannot start in the first column'); continue; }
       if(cur.heads.length===0 && cells.some(c=>c.m==='up')){ err(n,'"^^" cannot appear in the first row'); continue; }
       if(!cur.sep){
@@ -2383,7 +2512,7 @@ function parseOne(text,lineBase=0){
       // `SEQUENCE-GENRE-VOCABULARY`: the row is read GENRE-FIRST. `state` is one
       // spelling with two declarations and two option sets (`GENRE-VOCABULARY-OBLIGATION`), and
       // `GENRE_DIRECTIVE_OPTS` is the only place that fact is recorded.
-      const allowed=directiveOpts(k,doc.genre);
+      const allowed=directiveOptsAt(k,doc);
       if(!allowed) return false;
       let bad=false;
       // same-line repeated option key (last-wins was silent data loss)
@@ -2402,7 +2531,7 @@ function parseOne(text,lineBase=0){
         // language will never register is a stronger fact than either.
         if(isXReserved(u)) err(n,X_RESERVED_OPT(u));
         else if(roOpt && roOpt[u]!==undefined) err(n,REFUSED_OPT_IN_GENRE(u,doc.genre));
-        else err(n,'unknown option "'+u+'="');
+        else err(n,'unknown option "'+u+'="'+didYouMean(u+'=',[...OPT_KEYS].map(k=>k+'=')));
         bad=true; }
       // `MEMBERSHIP-KEY-ACCEPTANCE`: the PER-GENRE option-key withdrawal, checked here —
       // after `unknown option`, so a key the LANGUAGE does not have keeps its
@@ -2414,7 +2543,7 @@ function parseOne(text,lineBase=0){
       // the author never sees the `unknown group "…"` this ruling removes.
       const gwOpt=(doc.genre&&GENRE_WITHDRAWN_OPT[doc.genre])||null;
       const gwHit=new Set();
-      if(gwOpt) for(const o in opts)
+      if(gwOpt && !legacyHeader(doc.version)) for(const o in opts)
         if(gwOpt[o]!==undefined && allowed.includes(o)){
           err(n,WITHDRAWN_OPT_FROM_GENRE(o,doc.genre)); gwHit.add(o); bad=true; }
       // Retired spelling: `color=` → `fill=`. Fires only where
@@ -2425,7 +2554,7 @@ function parseOne(text,lineBase=0){
       // 0.1 retirements: reported on every directive, because the
       // spelling left the language rather than moving between directives.
       for(const rk in RETIRED_OPT_KEYS)
-        if(opts[rk]!==undefined){ err(n,RETIRED_OPT_KEYS[rk]); bad=true; }
+        if(opts[rk]!==undefined&&!legacyPlaneKey(rk)){ err(n,RETIRED_OPT_KEYS[rk]); bad=true; }
       // `DRAWN-ANNOTATION-FORM`: the two `note=` refusals, in the order that gives
       // ONE error per line. `field` is checked first and unconditionally,
       // because it refuses the key at every version — telling a `figdown 0.2`
@@ -2439,6 +2568,11 @@ function parseOne(text,lineBase=0){
         if(k==='field'){ err(n,NOTE_ON_FIELD); bad=true; }
         else if(belowOptVersion('note',doc.version)){ err(n,NOTE_VERSION(doc.version)); bad=true; }
       }
+      // `POSITIONAL-FLAG-SPELLING`: `mark=` is gated like every added spelling
+      // (§13.7.2a). It has no prior meaning, so the message offers the two ways
+      // out: raise the header, or keep the bare word the older header has.
+      if(opts.mark!==undefined && allowed.includes('mark') && belowOptVersion('mark',doc.version)){
+        err(n,MARK_VERSION(doc.version)); bad=true; }
       // `RULE-POSITION-ENUMERATION`: RULE 2.4's enum half on the OPTION keys. One loop
       // for every enum-valued key, the same device the id-valued keys below
       // use — so a key that gains an enum grammar later is covered by
@@ -2458,10 +2592,12 @@ function parseOne(text,lineBase=0){
         if(opts[k]!==undefined && allowed.includes(k) && optHasQ(optT,k)){
           err(n,ENUM_BARE(k+'='+opts[k])); enumQ.add(k); bad=true; }
       for(const o in opts){
-        if(RETIRED_OPT_KEYS[o]) continue;          // already reported above
+        if(RETIRED_OPT_KEYS[o]&&!legacyPlaneKey(o)) continue;          // already reported above
         if(o==='style'&&NO_ITEM_STYLE.has(k)) continue;   // `STYLE-KEY-SCOPE`: named above
         if(allowed.includes(o)) continue;
         if(k==='group'&&o==='in') err(n,'group does not take in= — nesting is one level (node in=group) in v0.1');
+        else if(k==='signal'&&o==='class'&&doc.genre==='timing') err(n,SIGNAL_CLASS_GATED(doc.version));
+        else if(o==='description'&&isNodeDesc(k,doc.genre)) err(n,NODE_DESC_GATED(k,doc.version));
         else err(n,k+' does not take '+o+'=');
         bad=true;
       }
@@ -2561,8 +2697,9 @@ function parseOne(text,lineBase=0){
           // looking for a typo that is not there. The trailing `— write: …`
           // is the same shape WRONG_VERSION_WORD ends with: name the fix, do
           // not leave the author to derive it.
-          const later=Object.keys(GENRES_BY_VERSION).sort()
-            .find(v=>v>ver && GENRES_BY_VERSION[v].includes(pos[2]));
+          const later=verIdx(ver)<0?undefined:Object.keys(GENRES_BY_VERSION)
+            .sort((a,b)=>verIdx(a)-verIdx(b))
+            .find(v=>verIdx(v)>verIdx(ver) && GENRES_BY_VERSION[v].includes(pos[2]));
           if(later) err(n,'genre "'+pos[2]+'" requires figdown '+later+' (this document declares '+ver+') — write: figdown '+later+' '+pos[2]);
           else err(n,'unknown genre "'+pos[2]+'" '+GLIST);
         }
@@ -2644,7 +2781,7 @@ function parseOne(text,lineBase=0){
     // appears at line start, in every genre, AHEAD of the `GENRE-KEYWORD-ALLOWLIST` allowlist. A
     // `plane` line under `bitfield` gets the withdrawal, not "not allowed in
     // genre bitfield", which would be true and useless.
-    if(kw==='plane'){ err(n,RETIRED_PLANE); continue; }
+    if(kw==='plane'&&!legacyPlane(doc)){ err(n,RETIRED_PLANE); continue; }
     if(kw==='guide'){ err(n,RETIRED_GUIDE); continue; }
     if(kw==='wave'){ err(n,RETIRED_WAVE); continue; }
     if(kw==='size'){ err(n,RETIRED_SIZE); continue; }
@@ -2836,13 +2973,25 @@ function parseOne(text,lineBase=0){
         // be accepted and set the row mark. The index is found first so the
         // quotedness can be read off `posh` at the SAME index.
         const hli=pos.indexOf('highlight');
+        const keyForm=rowMarkKey(doc.version);
+        if(hli>0&&keyForm){ err(n,BARE_HIGHLIGHT); continue; }
         if(hli>0&&posh[hli]){ err(n,ENUM_BARE('cell '+pos[1]+' highlight')); continue; }
-        const hl=hli>0;
+        // `POSITIONAL-FLAG-SPELLING`: `mark=` is the key form. The version gate and
+        // the bare-enum rule ran above, with every other key; what is left is
+        // its value, a comma list drawn from ROW_MARKS with no repeats.
+        let markVals=null;
+        if(opts.mark!==undefined){
+          markVals=opts.mark.split(',');
+          const bm=markVals.find(v=>!ROW_MARKS.includes(v));
+          if(bm!==undefined){ err(n,'unknown row mark "'+bm+'" — mark= takes a comma list of '+ROW_MARKS.join('|')); continue; }
+          if(new Set(markVals).size!==markVals.length){ err(n,'duplicate row mark in mark='+opts.mark); continue; }
+        }
+        const hl=hli>0||markVals!==null;
         const cextra=pos.slice(2).find(x=>x!=='highlight');
         if(cextra!==undefined){ err(n,'unexpected argument "'+cextra+'"'); continue; }
         // any §5 presentation attribute is annotation enough to address a cell
         const cpres=opts.fill!==undefined||opts.stroke!==undefined;
-        if(!rc||(!cpres&&!opts['class']&&!hl)){ err(n,'cell needs [h]<row>[,<col>] with fill=…/class=… or highlight'); continue; }
+        if(!rc||(!cpres&&!opts['class']&&!hl)){ err(n,rowMarkText(doc.version,'cell needs ([h]<row>,<col>) with fill=…/class=…, or <row> highlight')); continue; }
         { const big=[rc[2],rc[3]].find(x=>x!==undefined&&notFinite(x)); if(big){ err(n,NOT_FINITE(big)); continue; } }
         if(!rc[1]&&+rc[2]===0){ err(n,'row 0 is retired — address header tiers as h1..hN (top-down)'); continue; }
         // `ROW-HIGHLIGHT-CELL-FILL-COLLISION`: `highlight` is a ROW mark, `fill=` is a CELL
@@ -2852,10 +3001,10 @@ function parseOne(text,lineBase=0){
         // Two keys for one channel with a silent precedence is the `color=`
         // and the §8.4 `fill=`/`stroke=` defect, and this project's answer to
         // it has always been a named line error, never a precedence rule.
-        if(hl&&rc[3]!==undefined){ err(n,CELL_HL_ON_CELL); continue; }
+        if(hl&&rc[3]!==undefined){ err(n,rowMarkText(doc.version,CELL_HL_ON_CELL)); continue; }
         if(hl&&rc[3]===undefined){
           if(rc[1]){ err(n,'highlight applies to data rows only'); continue; }
-          if(cpres||opts['class']!==undefined){ err(n,CELL_HL_ROW_OPTS); continue; }
+          if(cpres||opts['class']!==undefined){ err(n,rowMarkText(doc.version,CELL_HL_ROW_OPTS)); continue; }
           cur.rowmarks=cur.rowmarks||[];
           cur.rowmarks.push({r:+rc[2],line:n});
         } else if(rc[3]!==undefined&&(cpres||opts['class'])){
@@ -2865,10 +3014,10 @@ function parseOne(text,lineBase=0){
           // mark won and the second's options vanished without a word. As
           // with `duplicate width`, the second line is the error.
           const dupMk=cur.marks.find(m=>m.hdr===!!rc[1]&&m.r===+rc[2]&&m.c===+rc[3]);
-          if(dupMk){ err(n,'duplicate mark for cell ('+rc[1]+rc[2]+','+rc[3]+') — first on line '+dupMk.line+'; write all its options on that one line'); continue; }
+          if(dupMk){ err(n,'duplicate mark for cell ('+rc[1]+rc[2]+','+rc[3]+') — first on line '+(dupMk.line+lineBase)+'; write all its options on that one line'); continue; }
           cur.marks.push({hdr:!!rc[1],r:+rc[2],c:+rc[3],fill:opts.fill,stroke:opts.stroke,
                           cls:parseClassList(opts['class'],optList(optT,'class')).ids,line:n});
-        } else { err(n,'cell needs [h]<row>,<col> fill=…/class=… or <row> highlight'); }
+        } else { err(n,rowMarkText(doc.version,'cell needs ([h]<row>,<col>) with fill=…/class=…, or <row> highlight')); }
       } else if(cur.type==='timing' && kw==='signal'){
         const name=pos[1], lane=pos[2];
         if(!name||!lane){ err(n,'signal needs <name> <lane>'); continue; }
@@ -2880,6 +3029,7 @@ function parseOne(text,lineBase=0){
           // call site, reached by a third path), and gets the same answer.
           const xk=/^([^=]+)=/.exec(pos[3]);
           if(xk && isXReserved(xk[1])) err(n,X_RESERVED_OPT(xk[1]));
+          else if(posq[2]&&!posq[1]) err(n,'signal takes a name and a lane, not an id and a label: the name IS the label — write signal "'+pos[2]+'" '+pos[3]+(pos.length>4?' …':''));
           else err(n,'unexpected argument "'+pos[3]+'"');
           continue; }
         // `TIMING-LANE-ALPHABET`: `2`-`9` LEFT the alphabet. WaveDrom's schema gives
@@ -2919,13 +3069,15 @@ function parseOne(text,lineBase=0){
           labels=parts;
         }
         cur.signals.push({name,lane,labels,
-                          fill:opts.fill,stroke:opts.stroke});
+                          cls:parseClassList(opts['class'],optList(optT,'class')).ids,
+                          fill:opts.fill,stroke:opts.stroke,line:n});
       } else if(cur.type==='timing' && kw==='gap'){
         // `TYPED-BLOCK-SILENT-FALLBACK`: integer only (no parseInt truncation of 1.5→1), no silent
         // duplicates, range checked after the block closes (needs all lanes).
         const raw=pos[1];
         if(raw===undefined||!/^\d+$/.test(raw)){ err(n,'gap needs a non-negative integer cycle'); continue; }
         if(pos.length>2){ err(n,'unexpected argument "'+pos[2]+'"'); continue; }
+        if(notFinite(raw)){ err(n,NOT_FINITE(raw)); continue; }
         const t=+raw;
         if(cur.gaps.some(g=>g.t===t)){ err(n,'duplicate gap at cycle '+t); continue; }
         cur.gaps.push({t,line:n});
@@ -2952,7 +3104,9 @@ function parseOne(text,lineBase=0){
     // `GENRE-KEYWORD-ALLOWLIST`: after closing a typed region, top-level keywords
     // must be in the header genre allowlist. Child keywords still use the
     // "needs a bitfield/table/timing above" path when they appear with no cur.
-    if(sawHeader && doc.genre && GENRE_KW[doc.genre] && !CHILD_KW.has(kw) && !GENRE_KW[doc.genre].has(kw)){
+    if(sawHeader && doc.genre && GENRE_KW[doc.genre] && !CHILD_KW.has(kw) && !GENRE_KW[doc.genre].has(kw)
+       && !(legacyHeader(doc.version) && GENRE_WITHDRAWN[doc.genre] && GENRE_WITHDRAWN[doc.genre][kw])
+       && !(kw==='plane' && legacyPlane(doc))){
       // `GENRE-NODE-SPELLING`: a word this genre SPELLS DIFFERENTLY is not an
       // unknown word, and "not allowed in genre statechart" would send an
       // author looking for a construct they cannot have instead of the one
@@ -2972,7 +3126,7 @@ function parseOne(text,lineBase=0){
       else if(REFUSED_IN[doc.genre] && REFUSED_IN[doc.genre][kw])
         err(n, REFUSED_IN_GENRE(kw, doc.genre));
       else
-        err(n,'"'+kw+'" is not allowed in genre '+doc.genre);
+        err(n,'"'+kw+'" is not allowed in genre '+doc.genre+didYouMean(kw,GENRE_KW[doc.genre]));
       continue;
     }
     if(badOpts(kw)) continue;
@@ -3047,7 +3201,7 @@ function parseOne(text,lineBase=0){
         // FOUR §5 attributes it can still set. The paint-order attribute is
         // gone from the language, not merely off this directive.
         doc.classes.push({id,label:pos[2],fill:opts.fill,stroke:opts.stroke,
-                          style:opts.style,line:n});
+                          style:opts.style,plane:legacyPlane(doc)?opts.plane:undefined,line:n});
         break;
       }
       // `FLOWCHART-ROLE-KEYWORDS`: `process` / `decision` / `terminator` DESUGAR to
@@ -3092,7 +3246,7 @@ function parseOne(text,lineBase=0){
         // Display falls back to the id in render(), so the figure is unchanged.
         doc.nodes.push({id,label:pos[2]!==undefined?pos[2]:null,shape,role,fill:opts.fill,stroke:opts.stroke,
                         style:opts.style,cls:parseClassList(opts['class'],optList(optT,'class')).ids,
-                        note:opts.note,
+                        note:opts.note,desc:opts.description,
                         group:opts['in']||null,plane:opts.plane||'base',line:n});
         break;
       }
@@ -3115,6 +3269,25 @@ function parseOne(text,lineBase=0){
                          style:opts.style,gap:ggap,cls:parseClassList(opts['class'],optList(optT,'class')).ids,
                          note:opts.note,
                          plane:opts.plane||null,line:n});
+        break;
+      }
+      case 'plane': {
+        // Reached only under a header that still declares `plane` (see
+        // `legacyPlane`); under `figdown 0.3` or later the keyword is refused
+        // before dispatch.
+        const id=pos[1];
+        { const e=idErr(id,posq[1],'plane needs an id'); if(e){ err(n,e); break; } }
+        if(planeIds.has(id)){ err(n,'duplicate plane id "'+id+'"'); break; }
+        if(pos[2]!==undefined&&!posq[2]){ err(n,'plane label must be quoted: plane '+id+' "'+pos[2]+'" — '+Q_WHY); break; }
+        if(pos.length>3){ err(n,'unexpected argument "'+pos[3]+'"'); break; }
+        let z=doc.planes.length;
+        const zi=opts['z-index'];
+        if(zi!==undefined){
+          if(!/^-?\d+$/.test(zi)){ err(n,'z-index must be a number'); break; }
+          z=parseInt(zi,10);
+        }
+        planeIds.add(id);
+        doc.planes.push({id,label:pos[2]!==undefined?pos[2]:null,z});
         break;
       }
       case 'external': {
@@ -3515,16 +3688,16 @@ function parseOne(text,lineBase=0){
 
   // semantic checks
   for(const nd of doc.nodes){
-    if(nd.group && !groupIds.has(nd.group)) errs.push('Line '+nd.line+': unknown group "'+nd.group+'"');
+    if(nd.group && !groupIds.has(nd.group)) errs.push('Line '+nd.line+': unknown group "'+nd.group+'"'+didYouMean(nd.group,groupIds));
     if(nd.plane && !planeIds.has(nd.plane)) errs.push('Line '+nd.line+': unknown plane "'+nd.plane+'"');
   }
   for(const g of doc.groups){
     if(g.plane && !planeIds.has(g.plane)) errs.push('Line '+g.line+': unknown plane "'+g.plane+'"');
   }
   for(const e of doc.edges){
-    if(!nodeIds.has(e.a)&&!groupIds.has(e.a)&&!boundaryIds.has(e.a)) errs.push('Line '+e.line+': unknown endpoint "'+e.a+'"');
+    if(!nodeIds.has(e.a)&&!groupIds.has(e.a)&&!boundaryIds.has(e.a)) errs.push('Line '+e.line+': unknown endpoint "'+e.a+'"'+didYouMean(e.a,[...nodeIds,...boundaryIds]));
     else if(groupIds.has(e.a)) errs.push('Line '+e.line+': edge endpoint "'+e.a+'" is a group — connect to a member node (group edges are not in v0.1)');
-    if(!nodeIds.has(e.b)&&!groupIds.has(e.b)&&!boundaryIds.has(e.b)) errs.push('Line '+e.line+': unknown endpoint "'+e.b+'"');
+    if(!nodeIds.has(e.b)&&!groupIds.has(e.b)&&!boundaryIds.has(e.b)) errs.push('Line '+e.line+': unknown endpoint "'+e.b+'"'+didYouMean(e.b,[...nodeIds,...boundaryIds]));
     else if(groupIds.has(e.b)) errs.push('Line '+e.line+': edge endpoint "'+e.b+'" is a group — connect to a member node (group edges are not in v0.1)');
     if(e.plane && !planeIds.has(e.plane)) errs.push('Line '+e.line+': unknown plane "'+e.plane+'"');
   }
@@ -3601,27 +3774,33 @@ function parseOne(text,lineBase=0){
     // last one outside it, because which branch ran is exactly what the
     // figure does not say. Outside operands nothing changes: the linear
     // sequence is compared as before.
-    const scopeOwner=Object.create(null);
-    for(const o of doc.operands) scopeOwner[o.id]=o['in']||'';
-    for(const f of doc.fragments) scopeOwner[f.id]=f['in']||'';
-    const chainOf=id=>{
-      const out=[], seen=new Set();
-      let cur=id||'';
-      while(cur&&!seen.has(cur)){ seen.add(cur); out.push(cur); cur=scopeOwner[cur]||''; }
-      out.push('');
-      return out;
-    };
+    // 0.6 (owner decision 2026-11-13, option A): a fragment BOUNDARY
+    // resets the comparison. The scope rule above compared an occurrence AFTER
+    // a fragment with the last one written outside it, and that refused a
+    // document that is right: `state c "IDLE"`, an `alt` whose operand writes
+    // `state c "WAIT"`, then `state c "IDLE"` again is a real transition back,
+    // because which branch ran is exactly what the figure does not say. The
+    // rule is now one sentence: an occurrence is compared only with the
+    // lifeline's previous `state` when both sit in the SAME container and no
+    // fragment or operand opens between them. Entering a fragment and leaving
+    // one both reset it, so a restatement across a boundary (an outer `IDLE`,
+    // then `IDLE` inside an operand) is no longer reported. A pair written in
+    // one container with nothing between them, and a pair inside one operand,
+    // are the linear check they always were.
+    const boundaryLines=doc.fragments.map(f=>f.line).concat(doc.operands.map(o=>o.line));
     const lastState=Object.create(null);
     for(const st of doc.states.slice().sort((a,b)=>a.line-b.line)){
-      const chain=chainOf(st['in']);
-      const seen=lastState[st.ref]||(lastState[st.ref]=Object.create(null));
-      let prev=null;
-      for(const sc of chain){ const r=seen[sc]; if(r&&(!prev||r.line>prev.line)) prev=r; }
-      if(prev&&prev.name===st.name)
+      // A state whose `in=` names nothing (reported above) has no scope, so it
+      // is compared with nothing — and a later state of the lifeline is not
+      // compared with anything before it either. One fault, one error.
+      if(st['in']&&!fragIds.has(st['in'])&&!opIds.has(st['in'])){ lastState[st.ref]=null; continue; }
+      const prev=lastState[st.ref]||null;
+      const same=prev&&(prev.scope===(st['in']||''))&&!boundaryLines.some(l=>l>prev.line&&l<st.line);
+      if(same&&prev.name===st.name)
         errs.push('Line '+st.line+': lifeline "'+st.ref+'" is already in state "'+st.name+
           '" — a state that has not changed is never restated, and a transition is derived from the adjacent pair, so a restatement would assert a transition that did not happen (sequence.md, "state here is NOT statechart\'s state")'+
           (doc.operands.length?'. Occurrences in DIFFERENT operands of one fragment are exclusive and do not restate each other; this pair is not that':''));
-      seen[chain[0]]={name:st.name,line:st.line};
+      lastState[st.ref]={name:st.name,line:st.line,scope:st['in']||''};
     }
     const SM=seqModel(doc);
     // A containment CYCLE is checked before anything that walks the chain, or
@@ -3679,7 +3858,7 @@ function parseOne(text,lineBase=0){
     }
   }
   for(const r of doc.ranks) for(const id of r.ids)
-    if(!nodeIds.has(id)) errs.push('Line '+r.line+': unknown node "'+id+'" in rank');
+    if(!nodeIds.has(id)) errs.push('Line '+r.line+': unknown node "'+id+'" in rank'+didYouMean(id,nodeIds));
   // `MARKER-TARGET-KINDS`: `in=` on `threshold`/`band` also resolves a REGION id —
   // a `bitfield`, `table` or `timing` block. This is a WIDENING of the value
   // domain, not a third sense of `in=` and not a new spelling: the relation is
@@ -3905,6 +4084,7 @@ function parseOne(text,lineBase=0){
       operand:  {has:['stroke','style'],        a:'an operand'},
       field:    {has:['fill','stroke'],         a:'a field'},
       cell:     {has:['fill','stroke'],         a:'a cell'},
+      signal:   {has:['fill','stroke'],         a:'a signal'},
     };
     const clsChan=(x,kind)=>{
       const K=CLASS_CHANNELS[kind];
@@ -3953,6 +4133,7 @@ function parseOne(text,lineBase=0){
     for(const b of doc.blocks){
       if(b.fields) for(const f of b.fields) clsChan(f,'field');
       if(b.marks)  for(const mk of b.marks) clsChan(mk,'cell');
+      if(b.signals) for(const sg of b.signals) clsChan(sg,'signal');
     }
   }
   { // class references must resolve (closed grammar)
@@ -3960,7 +4141,7 @@ function parseOne(text,lineBase=0){
       if(cls===undefined||cls===null) return;
       const ids=Array.isArray(cls)?cls:[cls];
       for(const id of ids) if(!classIds.has(id))
-        errs.push('Line '+line+': unknown class "'+id+'"');
+        errs.push('Line '+line+': unknown class "'+id+'"'+didYouMean(id,classIds));
     };
     for(const x of doc.nodes) chk(x.cls,x.line);
     for(const x of doc.groups) chk(x.cls,x.line);
@@ -3968,6 +4149,7 @@ function parseOne(text,lineBase=0){
     for(const b of doc.blocks){
       if(b.fields) for(const f of b.fields) chk(f.cls,f.line);
       if(b.marks)  for(const mk of b.marks) chk(mk.cls,mk.line);
+      if(b.signals) for(const sg of b.signals) chk(sg.cls,sg.line);
       chk(b.cls,b.line);
     }
   }
@@ -4063,9 +4245,12 @@ function parseOne(text,lineBase=0){
     // different channel and stay legal on a highlighted row.
     if(b.type==='table'&&b.marks&&b.rowmarks&&b.rowmarks.length) for(const mk of b.marks){
       if(mk.hdr||!b.rowmarks.some(r=>r.r===mk.r)) continue;
+      // A mark that is itself out of range (reported above) paints nothing, so
+      // it collides with nothing: no second error for the same fault.
+      if(mk.r<1||mk.r>b.rows.length||mk.c<1||mk.c>b.cols.length) continue;
       const fills=mk.fill!==undefined
         || (mk.cls||[]).some(id=>{const c=doc.classes.find(x=>x.id===id); return c&&c.fill!==undefined;});
-      if(fills) errs.push('Line '+mk.line+': '+CELL_HL_ROW_CONFLICT(mk.r,mk.c));
+      if(fills) errs.push('Line '+mk.line+': '+rowMarkText(doc.version,CELL_HL_ROW_CONFLICT(mk.r,mk.c)));
     }
   }
   // §5 `plane=` resolves against the declared planes wherever it is written —
@@ -4613,6 +4798,29 @@ function tw(s){
   const longest=cwMax(s);
   return Math.max(30,longest*CH+2*PADX);
 }
+// 0.6: wrap ONE line of text to `maxU` Latin units, the same unit `tw()`
+// sizes a column in, so a column sized to its own text never wraps. Breaks at a
+// space; a word wider than the line, and a run of wide (CJK) characters, break
+// at the character, because those have no space to break at. A character is
+// always placed on a line however narrow `maxU` is, so this cannot loop. Line
+// breaking rules for punctuation (kinsoku) are NOT applied.
+function wrapToUnits(line,maxU){
+  const out=[]; let cur='', curW=0, lastSp=-1;
+  for(const ch of Array.from(String(line))){
+    const w=cwOf(ch.codePointAt(0));
+    if(ch===' ' && cur==='') continue;
+    if(curW+w>maxU && cur!==''){
+      if(ch===' '){ out.push(cur); cur=''; curW=0; lastSp=-1; continue; }
+      if(lastSp>=0){ out.push(cur.slice(0,lastSp)); cur=cur.slice(lastSp+1); curW=cw(cur); }
+      else { out.push(cur); cur=''; curW=0; }
+      lastSp=-1;
+    }
+    if(ch===' ') lastSp=cur.length;
+    cur+=ch; curW+=w;
+  }
+  out.push(cur);
+  return out.join('\n');
+}
 // ---- shape geometry (one source of truth for size and for clipping) ----
 // A node owns a bounding box (n.x,n.y,n.w,n.h), but only the rectangle
 // shapes fill it. shapeAxes() reports the shape as it is actually DRAWN:
@@ -4778,12 +4986,21 @@ function render(doc,ropts){
   // (`node a ""`) is an authorial act — the figure draws no text at all. The
   // id is an internal handle, never authored display text, so substituting it
   // would put words into a figure whose source has none.
-  const lbl=(x)=>(x.label===null||x.label===undefined)?Object.assign({},x,{label:x.id}):x;
+  // Every element is COPIED here, labelled or not: the class cascade below writes
+  // fill/stroke/style onto what it holds, and the caller's model must not change.
+  const cp=(x)=>Object.assign({},x);
+  const lbl=(x)=>(x.label===null||x.label===undefined)?Object.assign({},x,{label:x.id}):cp(x);
   doc=Object.assign({},doc,{
     nodes : doc.nodes.map(lbl),
     groups: doc.groups.map(lbl),
     trunks: (doc.trunks||[]).map(lbl),
-    blocks: doc.blocks.map(b=>b.type==='chart'?b:lbl(b)),
+    blocks: doc.blocks.map(b=>{
+      const c=b.type==='chart'?cp(b):lbl(b);
+      if(c.fields) c.fields=c.fields.map(cp);
+      if(c.marks)  c.marks=c.marks.map(cp);
+      return c;
+    }),
+    edges : doc.edges.map(cp),
   });
   // resolve class defaults (explicit element attributes win — rigidity, `LAYOUT-STABILITY`).
   // class= is multi-valued: ids apply left-to-right, later wins per channel
@@ -4803,17 +5020,27 @@ function render(doc,ropts){
   // The fifth was `plane`, and its cascade helper (`rsl`) is gone with the
   // key — a class can no longer set a paint order because the language has
   // no paint order to set. Everything is on the implicit `base` plane.
-  const rsAll=(x)=>{ rs(x,'fill'); rs(x,'stroke'); rs(x,'style'); };
+  // Legacy `plane=` (see `legacyPlane`): a class's plane is the default of the
+  // members that did not write their own. Classes carry one only under an old
+  // header, so for every other document this is a no-op.
+  const rsl=(x)=>{
+    if(!(x.plane===undefined||x.plane===null||x.plane==='base')) return;
+    for(const id of classIdsOf(x)){
+      if(C[id] && C[id].plane!==undefined) x.plane=C[id].plane;
+    }
+  };
+  const rsAll=(x)=>{ rs(x,'fill'); rs(x,'stroke'); rs(x,'style'); rsl(x); };
   for(const n of doc.nodes){ rsAll(n); if(n.style===undefined) n.style='solid'; }
   for(const g of doc.groups){ rsAll(g); }
   // 0.1 (§8.4): an edge has no interior, so it takes every class
   // channel EXCEPT `fill` — which the parser has already guaranteed is
   // accompanied by a `stroke` on any class an edge joins.
-  for(const e of doc.edges){ rs(e,'stroke'); rs(e,'style'); if(e.style===undefined) e.style='solid'; }
+  for(const e of doc.edges){ rs(e,'stroke'); rs(e,'style'); rsl(e); if(e.style===undefined) e.style='solid'; }
   for(const b of doc.blocks){
     rsAll(b);
     if(b.fields) for(const f of b.fields) rsAll(f);
     if(b.marks)  for(const mk of b.marks) rsAll(mk);
+    if(b.signals) for(const sg of b.signals){ rs(sg,'fill'); rs(sg,'stroke'); }
   }
   // GEOMETRY-TIME DIAGNOSTICS. `parse` cannot see a coordinate, so a defect
   // that is only visible in the DRAWING (a group band enclosing a non-member
@@ -4822,7 +5049,7 @@ function render(doc,ropts){
   // a caller that writes an artifact must treat a non-empty list exactly as it
   // treats a parse error, because the alternative is writing a picture that
   // states something the source does not.
-  let sceneErrs=[];
+  let sceneErrs=[], sceneWarns=[];
   const parts=[]; let y=0, maxW=0;
   if(doc.title && RO.title===true){ parts.push('<text x="0" y="16" font-size="15" font-weight="600">'+esc(doc.title)+'</text>'); y=30;
     maxW=Math.max(maxW, cw(doc.title)*8.6); }  // canvas must fit the title
@@ -4846,6 +5073,7 @@ function render(doc,ropts){
     const s=renderScene(doc,y); parts.push(s.svg); y=s.y; maxW=Math.max(maxW,s.w);
     sceneMeta=s.meta;
     if(s.errs&&s.errs.length) sceneErrs=sceneErrs.concat(s.errs);
+    if(s.warns&&s.warns.length) sceneWarns=sceneWarns.concat(s.warns);
   }
   // `MARKER-TARGET-KINDS`: a region-scope `threshold`/`band` is drawn HERE and not
   // in `renderScene`, because a region is not in the scene. Typed blocks stack
@@ -4952,7 +5180,8 @@ function render(doc,ropts){
       for(const x of (doc.operands||[])) use(x,false);
       for(const b of doc.blocks){ use(b,false);
         if(b.fields) for(const f of b.fields) use(f,false);
-        if(b.marks)  for(const mk of b.marks) use(mk,false); } }
+        if(b.marks)  for(const mk of b.marks) use(mk,false);
+        if(b.signals) for(const sg of b.signals) use(sg,true); } }
     for(const c of legendCls){
       const paints=c.fill!==undefined||c.stroke!==undefined||c.style!==undefined;
       // The samples this class earns, in the ruled order: LINE then BOX.
@@ -5028,7 +5257,7 @@ function render(doc,ropts){
     +'<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
     +'<line x1="0" y1="0" x2="0" y2="6" stroke="#bbb" stroke-width="2"/></pattern></defs>'
     +'<g transform="translate('+PADL+','+PADT+')">'+parts.join('')+'</g></svg>', w:W, h:H,
-    sceneMeta:sceneMeta, pad:{x:PADL,y:PADT}, errs:sceneErrs};
+    sceneMeta:sceneMeta, pad:{x:PADL,y:PADT}, errs:sceneErrs, warns:sceneWarns};
 }
 
 // ---- scene ----
@@ -5086,6 +5315,37 @@ function renderScene(doc,y0,extra){
     // direction). Grow the box until the label's text box is inside the
     // outline. An explicit extent is the author's word: a rigid node keeps
     // its box and the label shrinks to the inscribed width instead (`UNDECLARED-ATTRIBUTE-BEHAVIOUR`).
+    // 0.6: a node the author gave an explicit WIDTH (`pin a width=90`)
+    // wraps a label wider than it, in the same unit and the same rule as a
+    // table column: spaces first, then per character. The room is
+    // the width the outline offers at the label's own height, less 8 px a side
+    // (the same budget the shrink-to-fit below uses). An explicit HEIGHT is
+    // kept; without one the node grows to hold the lines. A node with no
+    // explicit width, or a label that already fits, is untouched.
+    if(s&&s.w&&String(n.label).trim()!==''){
+      const orig=String(n.label).split('\n');
+      const h0=n.h;
+      let lines=orig.length, lab=orig.join('\n'), ok=true;
+      for(let k=0;k<4;k++){
+        const g=shapeAxes(n);
+        const avail=2*inscribedHalfW(g,lines*8)-16;
+        const next=orig.map(l=>wrapToUnits(l,Math.max(1,avail/CH))).join('\n');
+        const cnt=next.split('\n').length;
+        lab=next;
+        if(!s.h) n.h=Math.max(n.h,NH+(cnt-1)*16);
+        if(cnt===lines) break;
+        lines=cnt;
+      }
+      // Keep the wrap only where it reads. An explicit height that the lines
+      // would overflow, and a shaped node (its inscribed width is narrow) whose
+      // wrap would cut a word, both keep the older shrink-to-fit.
+      if(s.h && lines>orig.length && lines*FONT*1.3>n.h) ok=false;
+      if(ok && n.shape && n.shape!=='box' && n.shape!=='rounded'){
+        const words=new Set(orig.join(' ').split(/\s+/));
+        if(lab.split(/\s+/).some(w=>w&&!words.has(w))) ok=false;
+      }
+      if(ok) n.label=lab; else n.h=h0;
+    }
     if(!n.rigid) fitOutline(n,labelBox(n.label));
   }
   // ranks: DFS from document-order sources classifies back-edges; a
@@ -5113,13 +5373,19 @@ function renderScene(doc,y0,extra){
     if(u!==v) adj[u].push({v,e});
   }
   const state=Object.create(null);
-  const classify=u=>{
-    state[u]=1;
-    for(const {v,e} of adj[u]){
-      if(state[v]===1) isBack.add(e);      // gray hit = back-edge
-      else if(!state[v]) classify(v);
+  // Iterative depth-first search, same visit order as the recursive form: a
+  // 6000-node chain used to overflow the call stack and throw instead of
+  // drawing or reporting a `Line N:` error.
+  const classify=root=>{
+    const st=[[root,0]]; state[root]=1;
+    while(st.length){
+      const f=st[st.length-1], a=adj[f[0]];
+      if(f[1]<a.length){
+        const {v,e}=a[f[1]++];
+        if(state[v]===1) isBack.add(e);    // gray hit = back-edge
+        else if(!state[v]){ state[v]=1; st.push([v,0]); }
+      } else { state[f[0]]=2; st.pop(); }
     }
-    state[u]=2;
   };
   for(const n of nodes){ const u=find(n.id); if(!state[u]) classify(u); }
   const radj=Object.create(null); nodes.forEach(n=>{ radj[find(n.id)]=radj[find(n.id)]||[]; });
@@ -5128,11 +5394,22 @@ function renderScene(doc,y0,extra){
     const u=find(e.a), v=find(e.b); if(u!==v) radj[v].push(u);
   }
   const rk=Object.create(null);
-  const rankOf=u=>{
-    if(rk[u]!==undefined) return rk[u];
-    rk[u]=0;                               // DAG: placeholder is never read
-    let r=0; for(const p of radj[u]) r=Math.max(r, rankOf(p)+1);
-    return rk[u]=r;
+  const rankOf=root=>{
+    if(rk[root]!==undefined) return rk[root];
+    rk[root]=0;                            // DAG: placeholder is never read
+    const st=[[root,0,0]];                 // [node, next predecessor, best rank]
+    while(st.length){
+      const f=st[st.length-1], ps=radj[f[0]];
+      if(f[1]<ps.length){
+        const p=ps[f[1]++];
+        if(rk[p]===undefined){ rk[p]=0; st.push([p,0,0]); }
+        else f[2]=Math.max(f[2], rk[p]+1);
+      } else {
+        rk[f[0]]=f[2]; st.pop();
+        if(st.length){ const g=st[st.length-1]; g[2]=Math.max(g[2], f[2]+1); }
+      }
+    }
+    return rk[root];
   };
   nodes.forEach(n=>n.rank=rankOf(find(n.id)));
   // SPINE CHAIN (item 27, ordering phase). A figure whose reading order is a
@@ -5179,6 +5456,20 @@ function renderScene(doc,y0,extra){
   // ALL nodes participate in auto layout (pinned ones hold their slot so
   // that pinning X never reflows Y); pins override coordinates afterwards.
   const horiz=(doc.flow==='right'||doc.flow==='left');
+  // 0.6: A SCENE WITH NO EDGES IS A LIST, NOT A GRAPH, AND IS DRAWN AS A
+  // GRID. With nothing to rank by, every node lands in rank 0 and the figure is
+  // one lane: 40 nodes drew 114 x 3196 px. Here the nodes are dealt into
+  // ceil(sqrt(N)) columns in document order, row by row. Only a figure that
+  // gives the engine nothing to respect is touched: no edge, no group, no
+  // `rank` line, no pin, no boundary, no bundle, and at least GRID_MIN nodes
+  // (below that one lane is already a short, readable list).
+  const GRID_MIN=5;
+  if(nodes.length>=GRID_MIN && !doc.edges.length && !doc.groups.length && !doc.ranks.length
+     && !Object.keys(doc.pins).length && !(doc.boundaries||[]).length && !(doc.trunks||[]).length
+     && nodes.every(n=>!n.group)){
+    const C=Math.ceil(Math.sqrt(nodes.length));
+    nodes.forEach((n,i)=>{ n.rank=horiz?i%C:Math.floor(i/C); });
+  }
   const lblPx=s=>cwMax(s)*6.5;
   const lay=[...nodes];                    // layout participants
   const chains=new Map();                  // edge -> [A, ...waypoints, B]
@@ -5974,7 +6265,7 @@ function renderScene(doc,y0,extra){
   // It runs HERE — after pins are applied and before the group origins are
   // taken — because the defect exists in the final geometry and nowhere else.
   // The source looks fine; that is the whole point of the defect.
-  const gErrs=[];
+  const gErrs=[], gWarns=[];
   {
     const SEP=16;         // clearance left between a band and what is pushed out
     const MAXPASS=60;     // resolution is monotone (always outward); this bounds
@@ -6288,6 +6579,32 @@ function renderScene(doc,y0,extra){
             +'the author says.'
           : 'Pin one of them clear of the other.')
         +' Partial overlap is not this error; only a complete cover is.');
+    }
+  }
+  // 0.6: OVERLAP WARNING. Two node boxes whose interiors intersect are
+  // reported on the `warns` channel — beside `errs`, never in it: the figure is
+  // still drawn, because two author-placed boxes may overlap however the author
+  // says (`PAINT-ORDER-CONSTRUCT`, `examples/rainbow.fd`) and the engine does not move a pin. The
+  // warning tells the author, or the agent that built the figure without
+  // looking at it, that the picture has boxes on top of each other. Any
+  // positive-area intersection counts; a box that merely touches does not. A
+  // complete cover is already an error above and is not repeated here.
+  {
+    const real=nodes.filter(n=>!n.boundary&&n.w>0&&n.h>0);
+    const inside=(a,b)=>a.x>=b.x-0.01&&a.y>=b.y-0.01
+                     &&a.x+a.w<=b.x+b.w+0.01&&a.y+a.h<=b.y+b.h+0.01;
+    for(let i=0;i<real.length;i++) for(let j=i+1;j<real.length;j++){
+      const a=real[i], b=real[j];
+      const ow=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+      const oh=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+      if(ow<=0.01||oh<=0.01) continue;
+      if(inside(a,b)||inside(b,a)) continue;
+      const who=pinned(b.id)?b.id:(pinned(a.id)?a.id:null);
+      const ln=who!==null?srcLine(doc.pins[who].line):srcLine(a.line);
+      gWarns.push('Line '+ln+': "'+a.id+'" and "'+b.id+'" overlap by '+Math.round(ow)+' x '+Math.round(oh)
+        +' px — their boxes are drawn on top of each other. '+(who!==null
+          ? 'Move a pin apart, or leave it if the overlap is deliberate (document order is paint order).'
+          : 'Pin one of them clear of the other.'));
     }
   }
   // Boundary adjacency in pinned scenes (presentation-only): auto-layout ranks
@@ -9456,6 +9773,7 @@ function renderScene(doc,y0,extra){
     }
     nsvg.push('<g data-node="'+n.id+'" data-x="'+n.x+'" data-y="'+n.y+'"'
       +(lassoMem.has(n.id)?' data-lasso="'+lassoMem.get(n.id).join(' ')+'"':'')+' style="cursor:move">');
+    if(n.desc!==undefined) nsvg.push('<title>'+esc(n.desc)+'</title>');
     const fill=n.fill||'#fff', stroke=n.stroke||'#8a8880', txt=labelInk(fill,'#1d1d1b');
     const ndash=n.style==='dashed'?' stroke-dasharray="6 4"':(n.style==='dotted'?' stroke-dasharray="2 4"':'');
     if(n.shape==='diamond'){
@@ -9632,7 +9950,7 @@ function renderScene(doc,y0,extra){
     return renderScene(doc,y0,{x:Math.max(0,Math.ceil(-lblMinX)),y:Math.max(0,Math.ceil(y0-lblMinY))});
   const yEnd=y0+20+Hh+10;
   return {svg:gsvg.join('')+esvg.join('')+nsvg.join('')+tsvg.join('')+sqsvg.join('')+lblsvg.join(''), y:yEnd, w:W+2,
-          meta:{W:W, top:y0+20+chShift+tShift, Hh:Hh, left:bShift+lShift}, errs:gErrs};
+          meta:{W:W, top:y0+20+chShift+tShift, Hh:Hh, left:bShift+lShift}, errs:gErrs, warns:gWarns};
 }
 // borderPoint: where the ray from n's centre toward (tx,ty) leaves the shape.
 // It must leave the DRAWN outline: a rectangle clip on a diamond or an ellipse
@@ -9676,15 +9994,83 @@ function clipSegRect(p,q,x0,y0,x1,y1){
 // avoided and are ignored. Returns the detour polyline, or null when the
 // straight segment is clear — callers keep their original rendering then.
 function segHitsObs(p,q,obs){
-  for(const r of obs)
-    if(clipSegRect(p,q,r.x+2,r.y+2,r.x+r.w-2,r.y+r.h-2)) return true;
+  // A rectangle whose box does not reach the segment's own box cannot be hit
+  // (the comparisons are strict, so a segment lying ON a rectangle's edge line
+  // still goes to the exact test): this keeps the answer identical while
+  // skipping the divisions for almost every obstacle.
+  const lx=p[0]<q[0]?p[0]:q[0], hx=p[0]<q[0]?q[0]:p[0];
+  const ly=p[1]<q[1]?p[1]:q[1], hy=p[1]<q[1]?q[1]:p[1];
+  for(const r of obs){
+    const x0=r.x+2, y0=r.y+2, x1=r.x+r.w-2, y1=r.y+r.h-2;
+    if(hx<x0||lx>x1||hy<y0||ly>y1) continue;
+    if(clipSegRect(p,q,x0,y0,x1,y1)) return true;
+  }
   return false;
+}
+// A segment-versus-obstacles test with the SAME answer as segHitsObs, for
+// callers that ask it many times over one fixed obstacle set. The obstacles go
+// into a uniform grid; a query visits only the grid cells along the segment
+// (widened by a hair, so rounding cannot drop a cell) and runs the exact
+// clipSegRect on the obstacles found there. A hit anywhere is a hit, so the
+// order the candidates are tried in cannot change the result.
+function makeBlocked(obs){
+  const plain=(a,b)=>segHitsObs(a,b,obs), n=obs.length;
+  if(n<24) return plain;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const r of obs){
+    minX=Math.min(minX,r.x+2); minY=Math.min(minY,r.y+2);
+    maxX=Math.max(maxX,r.x+r.w-2); maxY=Math.max(maxY,r.y+r.h-2);
+  }
+  if(!(isFinite(minX)&&isFinite(minY)&&isFinite(maxX)&&isFinite(maxY))) return plain;
+  let cell=Math.max(24,Math.sqrt(Math.max(1,(maxX-minX)*(maxY-minY))/n));
+  let cols=Math.floor((maxX-minX)/cell)+1, rows=Math.floor((maxY-minY)/cell)+1;
+  while(cols*rows>4*n+16){ cell*=1.5; cols=Math.floor((maxX-minX)/cell)+1; rows=Math.floor((maxY-minY)/cell)+1; }
+  const grid=new Array(cols*rows);
+  const clampC=v=>v<0?0:v>=cols?cols-1:v, clampR=v=>v<0?0:v>=rows?rows-1:v;
+  for(let i=0;i<n;i++){
+    const r=obs[i];
+    const c0=clampC(Math.floor((r.x+2-minX)/cell)), c1=clampC(Math.floor((r.x+r.w-2-minX)/cell));
+    const r0=clampR(Math.floor((r.y+2-minY)/cell)), r1=clampR(Math.floor((r.y+r.h-2-minY)/cell));
+    for(let cy=r0;cy<=r1;cy++) for(let cx=c0;cx<=c1;cx++){
+      const k=cy*cols+cx; (grid[k]||(grid[k]=[])).push(i);
+    }
+  }
+  const stamp=new Int32Array(n); let tick=0;
+  const EPS=1e-3;
+  return (p,q)=>{
+    const lx=p[0]<q[0]?p[0]:q[0], hx=p[0]<q[0]?q[0]:p[0];
+    const ly=p[1]<q[1]?p[1]:q[1], hy=p[1]<q[1]?q[1]:p[1];
+    if(!(isFinite(lx)&&isFinite(hx)&&isFinite(ly)&&isFinite(hy))) return plain(p,q);
+    if(hx<minX||lx>maxX||hy<minY||ly>maxY) return false;
+    tick++;
+    const dx=q[0]-p[0], dy=q[1]-p[1];
+    const cx0=clampC(Math.floor((Math.max(lx,minX)-minX)/cell)), cx1=clampC(Math.floor((Math.min(hx,maxX)-minX)/cell));
+    for(let cx=cx0;cx<=cx1;cx++){
+      let ya=ly, yb=hy;
+      if(dx!==0){
+        const xa=Math.max(lx,minX+cx*cell), xb=Math.min(hx,minX+(cx+1)*cell);
+        const t1=(xa-p[0])/dx, t2=(xb-p[0])/dx;
+        const y1=p[1]+dy*t1, y2=p[1]+dy*t2;
+        ya=Math.max(ly,Math.min(y1,y2)-EPS); yb=Math.min(hy,Math.max(y1,y2)+EPS);
+      }
+      const r0=clampR(Math.floor((ya-minY)/cell)), r1=clampR(Math.floor((yb-minY)/cell));
+      for(let cy=r0;cy<=r1;cy++){
+        const list=grid[cy*cols+cx]; if(!list) continue;
+        for(const i of list){
+          if(stamp[i]===tick) continue; stamp[i]=tick;
+          const r=obs[i];
+          if(clipSegRect(p,q,r.x+2,r.y+2,r.x+r.w-2,r.y+r.h-2)) return true;
+        }
+      }
+    }
+    return false;
+  };
 }
 function routeAround(p,q,obs){
   const M=10;
   const inside=(pt,r)=>pt[0]>r.x+2&&pt[0]<r.x+r.w-2&&pt[1]>r.y+2&&pt[1]<r.y+r.h-2;
   obs=obs.filter(r=>!inside(p,r)&&!inside(q,r));
-  const blocked=(a,b)=>segHitsObs(a,b,obs);
+  const blocked=makeBlocked(obs);
   if(!blocked(p,q)) return null;
   const V=[p.slice(),q.slice()];
   for(const r of obs){
@@ -9701,7 +10087,13 @@ function routeAround(p,q,obs){
     done[u]=true;
     for(let v=0;v<n;v++){
       if(done[v]) continue;
-      const d=dist[u]+Math.hypot(V[v][0]-V[u][0],V[v][1]-V[u][1]);
+      const dx=V[v][0]-V[u][0], dy=V[v][1]-V[u][1];
+      // hypot(dx,dy) >= max(|dx|,|dy|) and addition rounds monotonically, so
+      // when the larger leg alone cannot improve dist[v] the exact test below
+      // cannot either: the same relaxations, minus most of the hypot calls.
+      const lo=Math.abs(dx)>Math.abs(dy)?Math.abs(dx):Math.abs(dy);
+      if(dist[u]+lo>=dist[v]-1e-9) continue;
+      const d=dist[u]+Math.hypot(dx,dy);
       if(d<dist[v]-1e-9&&!blocked(V[u],V[v])){ dist[v]=d; from[v]=u; }
     }
   }
@@ -10172,7 +10564,7 @@ function renderSequence(doc,y0){
     const st=chan(e,'stroke')||'#334155';
     const dash=dashOf(chan(e,'style'),'');
     // Every message shaft carries `data-edge` (core §7, §13.7.5), as edge,
-    // flowline and transition do; until this release none did, so no tool
+    // flowline and transition do; until 0.5 none did, so no tool
     // and no editor click could name a message.
     if(ci===cj){                                   // self-message
       // a rectangular loop off the column and back to it. The shaft is one
@@ -10738,6 +11130,23 @@ function renderTable(t,y0){
     });
   }
   const totalW=widths.reduce((a,b)=>a+b,0);
+  // 0.6: a column the author gave an explicit width (`width 90,25%`)
+  // WRAPS its text to that width; an `auto` column still grows to its text and
+  // never wraps. Before this the text ran out of its cell as one long line. A
+  // spanning cell wraps to the sum of its columns, and only when every column
+  // it spans is explicit.
+  if(t.width){
+    const expl=t.width.vals.map(v=>v.t==='px'||v.t==='pct');
+    for(let r=0;r<grid.length;r++) for(let c=0;c<grid[r].length;c++){
+      const cell=grid[r][c]; if(cell.m||cell.v==null) continue;
+      let cs=1; while(c+cs<grid[r].length && grid[r][c+cs].m==='left') cs++;
+      let all=true; for(let k=c;k<c+cs;k++) if(!expl[k]) all=false;
+      if(!all) continue;
+      // the room a cell really has: 7px of padding a side, 12px text (CFS)
+      const maxU=(widths.slice(c,c+cs).reduce((a,b)=>a+b,0)-14)/(CH*CFS/FONT);
+      cell.v=String(cell.v).split('\n').map(l=>wrapToUnits(l,maxU)).join('\n');
+    }
+  }
   // row heights from max line-count among anchors that start on that row
   const rowH=grid.map(row=>{
     let ml=1;
@@ -11164,11 +11573,11 @@ function render(text, opts) {
   if (p.errors.length) return { svg: null, errors: p.errors };
   if (!p.docs.length) return { svg: null, errors: [] };
   var rs = p.docs.map(function (d) { return __engine.render(d, opts); });
-  var errs = [];
-  for (var i = 0; i < rs.length; i++) errs = errs.concat(rs[i].errs || []);
+  var errs = [], warns = [];
+  for (var i = 0; i < rs.length; i++) { errs = errs.concat(rs[i].errs || []); warns = warns.concat(rs[i].warns || []); }
   if (errs.length) return { svg: null, errors: errs };
   var svg = rs.length > 1 ? __engine.stackSectionSvgs(rs) : rs[0].svg;
-  return { svg: __a11y(svg, p.docs[0], opts), errors: [] };
+  return { svg: __a11y(svg, p.docs[0], opts), errors: [], warnings: warns };
 }
 // The accessibility profile's emission (spec/figdown-a11y.md; ACCESSIBILITY-PROFILE).
 // Applied to the FINISHED root, never inside a per-section render: ACCESSIBILITY-PROFILE gives
@@ -11190,7 +11599,7 @@ function renderDocs(docs, opts) {
   return __a11y(__engine.stackSectionSvgs(docs.map(function (d) { return __engine.render(d, opts); })),
                 docs[0], opts);
 }
-// artifact(text) -> { svg, errors }  svg is the full self-carrying SVG:
+// artifact(text) -> { svg, errors, warnings }  svg is the full self-carrying SVG:
 // the render plus a <metadata id="figdown-source"> block
 // embedding the source text, the SHA-256 OF THAT SOURCE, and the engine
 // version that rendered it (same convention as tools/build-svg.js; spec §7).
@@ -11211,7 +11620,7 @@ function artifact(text, opts) {
   var meta = '<metadata id="figdown-source" data-sha256="' + __sha256hex(src) + '"'
     + ' data-engine-version="' + VERSION + '"' + optAttr + '><![CDATA[\n'
     + src.replace(/]]>/g, ']]]]><![CDATA[>') + '\n]]></metadata>';
-  return { svg: p.svg.replace(/<\/svg>$/, function () { return meta + '</svg>'; }), errors: [] };
+  return { svg: p.svg.replace(/<\/svg>$/, function () { return meta + '</svg>'; }), errors: [], warnings: p.warnings };
 }
 
 var version = VERSION;

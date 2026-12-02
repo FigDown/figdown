@@ -64,7 +64,7 @@ conformance surface.
 |---|---|---|---|---|---|
 | `table` | `table <id> ["label"]` | top level, under any genre | NORMATIVE | `fill` `stroke` | label absent |
 | `\|` (row token) | `\| cell \| cell \|` | inside a `table` region ONLY | NORMATIVE | — | header tier above `\|---\|`, data row below |
-| `cell` | `cell (<r>,<c>)` · `cell <r> highlight` | inside a `table` region ONLY | NORMATIVE | `fill` `stroke` `class` — **`style=` LEFT this list at 0.1** (`STYLE-KEY-SCOPE`); **and NO `note=`** — this genre takes no drawn annotation on a cell at any version (`DRAWN-ANNOTATION-FORM`; see below) | needs a mark or `highlight` |
+| `cell` | `cell (<r>,<c>)` · `cell <r> mark=highlight` (`cell <r> highlight` before `figdown 0.6`) | inside a `table` region ONLY | NORMATIVE | `fill` `stroke` `class` `mark` (`mark` from `figdown 0.6`, the row form only) — **`style=` LEFT this list at 0.1** (`STYLE-KEY-SCOPE`); **and NO `note=`** — this genre takes no drawn annotation on a cell at any version (`DRAWN-ANNOTATION-FORM`; see below) | needs a mark or a row mark |
 | `width` | `width <w1>,<w2>[,<w3>…]` | inside a `table` region ONLY | NORMATIVE | — | all columns `auto`; ONE whitespace-free comma-delimited token. The space form was RETIRED at 0.1 (`POSITIONAL-LIST-SPELLING`); a `px` SUFFIX was rejected at 0.1, so this shares one unit grammar with the `width=` option (auto \| `<n>` \| `<n>%`) |
 | `chart` | `chart <table-id>` | top level, under any genre that hosts a `table` | **EXPERIMENTAL** | `type` | reads the table AS the data (rows→X, columns→Y, numeric cells→Z); `type=bar3d` is the only value. Added at 0.1: the keyword had prose mentions but no vocabulary row. Spelled `plot` with `kind=bars3d` until 0.1; `level=` was DELETED at 0.1, so `chart <table-id> [type=bar3d]` is the whole grammar. |
 
@@ -117,49 +117,49 @@ and never mentioned `:--` at all, while conformance case
 `502-table-separator-forms` pinned all four — so a second implementation had
 to reproduce a mapping no normative text stated.
 
-### The colspan is spelled by an EMPTY segment, and a formatter can destroy it
+### The colspan is the token `<<`; before `figdown 0.6` it was an EMPTY segment
 
-**Normative, and stated here because this is where an author
-meets it.** A cell merges LEFT when its **raw segment is empty — zero
-characters between the two `|`**. `||` is what that looks like when you type
-it, but the rule is the emptiness, not the digraph:
+**Normative.** From `figdown 0.6` a cell merges LEFT when its content is exactly
+`<<` — the colspan twin of `^^`, which merges UP. The cell merges into the one
+on its left, so `<<` may not be written in the first column.
 
-| written | reading |
+| written (`figdown 0.6`) | reading |
 |---|---|
-| `\| A \|\| B \|` | two columns; the first header cell **spans two** |
+| `\| A \| << \| B \|` | two columns; the first header cell **spans two** |
 | `\| A \|  \| B \|` | **three** independent cells, the middle one an ordinary empty cell |
+| `\| A \|\| B \|` | **a line error**: an empty segment (zero characters between the pipes) is not a merge from `figdown 0.6`, and is not silently an empty cell either, so a table written for an older header cannot change meaning by changing its header |
+| `\| \<< \| x \|` | an ordinary cell whose text is `<<` (the backslash is the escape, as `\^^` is for the caret pair) |
 
-The encoding is **injective** — the two are distinguishable and both are
-pinned as goldens — and it is the only place in v0.1 where absence in the
-*source text* carries meaning (core §12.3). Until 0.1 this document
-said only "`||` colspan-left", which reads as a token you type; the word
-"empty" did not appear in it at all, and the actual rule lived in
-`vocabulary-sources.tsv` and in a passing clause of a MIGRATIONS rewrite
-rule.
+**What this replaced, and why.** Up to `figdown 0.5` a merge was a **zero-length
+segment**: `| A || B |` merged and `| A |  | B |` did not. The encoding was
+injective, but the only evidence was the absence of characters, so a Markdown
+formatter that padded cells rewrote the figure with no error: `| A || B |`
+became four independent single-column headers. `TABLE-ROW-SYNTAX`, the decision that adopted
+`||`, had rejected whitespace-as-alignment for exactly that reason ("formatters
+like Prettier pad cells arbitrarily"; "invisible characters carrying semantics
+is a classic failure mode"), and applied the same argument to nothing else.
+Owner decision of 2026-11-13 (core §9 `COLSPAN-EMPTY-CELL-SPELLING`, closed) replaced the invisible
+character with a written one. After it, **no whitespace change inside a cell can
+alter the model**: a segment is `<<`, `^^`, or text, and an empty segment is a
+refusal.
 
-> **HAZARD — a Markdown formatter that pads cells rewrites your figure.**
-> `| A || B |` → `| A |  | B |` turns a two-tier header with two colspans
-> into four independent single-column headers. **No error is reported**: the
-> document is still legal, the model is different, and the figure is
-> different. If your tool chain runs a formatter over files containing
-> FigDown fences, exclude them, or verify the SVG after formatting — the
-> artifact's embedded source hash (core §7) is what shows the source moved.
+**The header decides the spelling (core §13.0, §13.7.2b).** A section that
+declares `figdown 0.5` or earlier still reads `||` as a merge, and reads `<<`
+as the two-character text it always was; nothing about an archived table moves.
+`node tools/migrate-figdown.js --to-0.6` rewrites a section's `||` to `<<` (and
+its bare row flag to `mark=highlight`, below) and raises its header to
+`figdown 0.6` (MIGRATIONS `0.5 → 0.6`).
 
-**This is filed, not fixed, and the project argued against itself here.**
-`TABLE-ROW-SYNTAX` — the decision that ADOPTED `||`/`^^` from MultiMarkdown — rejected
-whitespace-as-alignment *in the same paragraph*, because "formatters like
-Prettier pad cells arbitrarily" and "invisible characters carrying semantics
-is a classic failure mode (Makefile tabs) and a hallucination source for
-LLMs". Both arguments apply verbatim to the rule `TABLE-ROW-SYNTAX` adopted. Changing the
-spelling now is a language change in a frozen genre and every alternative
-costs something, so 0.1 owes the record rather than a fix: **core §9
-`COLSPAN-EMPTY-CELL-SPELLING`** states the alternatives, what would resolve it, and a lint that is
-proposed and deliberately not landed.
+**The price, stated (RULE 4.5).** `<<` is a reserved cell content in `table`
+from `figdown 0.6`: a cell whose whole text is `<<` must be written `\<<`, and the escape is
+the WHOLE cell (`<<x` and `\<<x` are ordinary text), so a cell whose whole text
+is `\<<` has no spelling under `figdown 0.6`. It
+spends no keyword and no option key, and it is local to a pipe row.
 
-`^^` is illegal in the first row and `||` in the first column — both are line
-errors. Comments are not recognized inside pipe rows (cell text is raw).
+`^^` is illegal in the first row and `<<` (`||` before `figdown 0.6`) in the
+first column — both are line errors. Comments are not recognized inside pipe rows (cell text is raw).
 Addressing: header tiers `h1..hN` top-down, data rows `1..` below the
-delimiter row; targeting a cell merged away by `^^`/`||` is a line error —
+delimiter row; targeting a cell merged away by `^^`/`<<` (`||` before `figdown 0.6`) is a line error —
 annotate the anchor cell. Use `cell … class=<id>` rather than a bare
 `fill=` whenever the mark means something (`MEANING-RECOVERY-SOURCE`/`CATEGORICAL-MEANING-MAPPING`): the class label states
 the meaning and its colour renders it.
@@ -177,8 +177,8 @@ is the HTML break used in GFM tables in practice:
 
 This is a **deliberate partial alignment with GFM** (HTML `<br>` inside
 table cells), not a full HTML-in-cell renderer and not the quoted-string
-`\n` escape of §1. The pipe-row escape set remains only `\|` (literal
-pipe) and `\^^` (literal caret pair). A reading agent treats U+000A in a
+`\n` escape of §1. The pipe-row escape set remains `\|` (literal
+pipe), `\^^` (literal caret pair) and, from `figdown 0.6`, `\<<` (literal `<<`). A reading agent treats U+000A in a
 cell value as a soft line break inside that cell; it MUST NOT invent
 breaks from geometry.
 
@@ -198,8 +198,8 @@ never in the layout zone.
 | `stroke` | same value set as `fill` — the OUTLINE of anything with an interior, and the WHOLE of a line, which is SVG's own asymmetry | NORMATIVE | absent |
 | *width value* (positional) | `auto` \| `<N>` \| `<N>%` | NORMATIVE | `auto`; count MUST match the column count. The value is a bare number — a `px` SUFFIX was REJECTED at 0.1 so that this keyword and the `width=` option share ONE unit grammar; `90px` is the line error `bad width "90px" — write the number without a unit: 90 (auto \| <px> \| <n>%)`. A number MUST be positive: any zero (`0`, `0.0`, `0%`, `0px`, …) is the line error `bad width "0" — a column needs a positive width (auto \| <px> \| <n>%)` (and `0px` from 0.5; a zero drew a zero-width column, while `pin width=0` was already refused). The form is ONE comma-delimited token, `width auto,90,25%`; the space form was RETIRED at 0.1 (`POSITIONAL-LIST-SPELLING`) — a positional list must terminate at whitespace for the rest of the line to be reservable for future `key=` options |
 | *cell address* (positional) | `h1..hN` header tiers top-down · `1..` data rows | NORMATIVE | required |
-| `highlight` (positional flag) | present / absent | NORMATIVE | absent; data rows only. **Never on a two-part address, and never on a row that also carries a cell `fill=` — 0.1, `ROW-HIGHLIGHT-CELL-FILL-COLLISION`** |
-| span markers (in cell text) | `\|\|` colspan-left · `^^` rowspan-up · `\\\|` literal pipe · `\\^^` literal caret pair | NORMATIVE | — |
+| `mark` (option key, from `figdown 0.6`) | a comma list of row marks, BARE; `highlight` is the only member | NORMATIVE | absent; data rows only. The bare positional flag `highlight` is the same row mark under `figdown 0.5` or earlier and a named line error from `figdown 0.6`. **Never on a two-part address, and never on a row that also carries a cell `fill=` — 0.1, `ROW-HIGHLIGHT-CELL-FILL-COLLISION`** |
+| span markers (in cell text) | `<<` colspan-left (an EMPTY segment `\|\|` before `figdown 0.6`) · `^^` rowspan-up · `\\\|` literal pipe · `\\^^` literal caret pair · `\<<` literal `<<` (from `figdown 0.6`) | NORMATIVE | — |
 | in-cell line break | `<br>` · `<br/>` · `<br />` → U+000A in the model | NORMATIVE | absent; `\n` is **not** an escape in pipe cells |
 | alignment (delimiter-row colons) | `\|:--\|` → `"left"` · `\|:-:\|` → `"center"` · `\|--:\|` → `"right"` · `\|---\|` (no colon) → `"none"` | NORMATIVE | `"none"` — the model records that the author declared nothing, not a guessed side. A `"none"` column RENDERS left in data rows and centre in header rows (GFM's own defaults) |
 
@@ -215,7 +215,7 @@ could erase the dash that is conditional presence's only carrier (`PRESENTATION-
 flag was then spelled `optional`; both it and `conditional` were retired in favour of `present=`); taking one of
 the three and leaving the others would have been a special case rather than a
 rule. A cell's dash now comes only from a `class=` it joins. Everything the `cell`/`width` surface is made of
-is normative: the cell addresses, the `highlight` flag and the span markers,
+is normative: the cell addresses, the row mark and the span markers,
 which carry the grid's meaning, and the column widths and alignment, which
 are presentation but have converged just as firmly.
 
@@ -302,7 +302,7 @@ where this release does accept it.
 **Where a typed slot exists, `note=` would not be the right answer anyway.**
 `table`'s slots are small and exact: a **category** shared by several cells is
 a `class` meaning, which earns a legend entry; a **row worth pointing at** is
-`cell <r> highlight`; **column widths** are `width` and **alignment** is the
+`cell <r> mark=highlight`; **column widths** are `width` and **alignment** is the
 delimiter row's colons; and a cell's own text is the cell. What a table cannot
 express in those, it expresses as another column.
 
@@ -451,6 +451,74 @@ and its own error conditions, and it takes its content-row syntax whole from
 GFM, which is exactly the settledness the three experimental genres still
 lack.
 
+### The row mark is `mark=highlight`; before `figdown 0.6` it was the bare flag `highlight`
+
+**Normative.** From `figdown 0.6` a data row is highlighted by the option key
+`mark=highlight`, written on a `cell` line whose address is the row alone:
+`cell 2 mark=highlight`. `mark=` takes a comma list of row marks; `highlight`
+is the only one today, so a second mark is one more list member and not a new
+grammar. The value is a closed set of spellings and is written BARE
+(SYNTAX-STYLE RULE 2.4); an unknown or repeated member, a header-tier address,
+a two-part address and a `fill=`/`stroke=`/`class=` beside it are line errors,
+as they were for the bare word. The model is unchanged: `highlights`.
+
+| written | reading |
+|---|---|
+| `figdown 0.6` · `cell 2 mark=highlight` | row 2 is highlighted |
+| `figdown 0.6` · `cell 2 highlight` | **line error** `` `highlight` as a bare word is not a row mark from figdown 0.6 — write `cell <row> mark=highlight` `` |
+| `figdown 0.5` · `cell 2 highlight` | row 2 is highlighted, as before |
+| `figdown 0.5` · `cell 2 mark=highlight` | **line error** naming the version and both ways out: raise the header, or keep the bare word |
+
+**What this replaced, and why.** `POSITIONAL-FLAG-SPELLING`: a bare positional flag cannot grow.
+Two bare words have no terminator, no order and no way to say "none", so the
+first second flag would have forced a grammar change on a frozen genre; a
+`key=value` token terminates itself (SYNTAX-STYLE RULE 3.1). The key is the
+HTML `<mark>` borrow `cell.highlight` already recorded, and the value stays the
+coinage it was. **Rejected:** `attributes=highlight`, the spec's first
+proposal (a key that names nothing and invites every future flag into one
+bucket); `highlight=row` (the address already says row); keeping both spellings
+(two ways to write one thing, with a withdrawal still owed later).
+**The header decides the spelling** (core §13.0, §13.7.2b): an archived table
+keeps its bare word. `node tools/migrate-figdown.js --to-0.6` moves a section's
+row marks together with its merges and raises the header.
+
+**An explicit column width wraps its text (owner decision 2026-11-24, option B).**
+A column the author gave a number or a percentage (`width 90,25%`) WRAPS the text of
+its cells to that width; an `auto` column still grows to fit its text and never
+wraps. Before this release a cell wider than its explicit column ran out of the
+cell as one long line (reported by a downstream user in about 45 sessions, who
+pre-wrapped with `<br>` by hand). Breaks fall at a space; a word wider than the
+column, and a run of wide (CJK) characters, break at the character. The room is
+the column less 7 px of padding a side, measured in the engine's own width unit,
+so a column sized to its text never wraps. A spanning cell wraps to the sum of
+its columns and only when every column it spans is explicit. `<br>` still forces
+a break. No new spelling: the author already stated the width. Header cells wrap
+like data cells. **Not done:** punctuation line-breaking rules (kinsoku), hyphenation,
+and any limit on an `auto` column. **Rejected:** a `wrap` option (spends an
+option key for a thing `width` already says); wrapping `auto` columns at a
+maximum (changes documents that stated no width). The estimate is the engine's
+(see the glyph-width record in DECISIONS), so a wrap can come a little early in a
+narrow real font. Reopen if the real tables a downstream user supplies show `auto`
+columns that also need a limit.
+
+**A row mark is emphasis, not a category (owner decision 2026-11-14, option A).**
+`mark=highlight` tints a row and states NO meaning of its own, so it earns no
+legend entry and the engine invents no text for one: the model says "row 2 is
+highlighted" and nothing about why. A fact the reader must be told — "re-measured",
+"over budget" — is a `class` meaning, which is the one channel that draws a
+legend (§10; `GUI-WRITEBACK-STRUCTURE`/`PRESENTATION-AS-MEANING-CARRIER`: presentation may render meaning, never be its only
+carrier). Write `class review "Re-measured" fill=…` and `cell (2,1) class=review`
+when the row means something, and `mark=highlight` when it is only to be found
+quickly. **Rejected:** a fixed legend line such as "Highlighted row" (engine-written
+text that still does not say why, and it would move every existing figure);
+`mark=highlight "text"` (a second place to state a meaning, which `class` exists
+to prevent). Reopen if a corpus audit finds highlighted rows whose meaning is
+stated nowhere on the figure at a rate that makes the guidance unusable.
+
+**The sections below were written for the bare word.** Read `cell <r> highlight`
+there as `cell <r> mark=highlight` from `figdown 0.6`; every rule they state is
+unchanged, and the diagnostics quote the spelling the section uses.
+
 ### `highlight` and a cell `fill=` are one channel (`ROW-HIGHLIGHT-CELL-FILL-COLLISION`)
 
 A row `highlight` and a cell `fill=` both paint the **cell interior**. Writing
@@ -503,7 +571,7 @@ on one line: `cell (1,1) fill=#ff0000 stroke=#0000ff`. Repeating
 
 A table's meaning is its **logical grid**: header tiers (rows above the
 delimiter row, addressed `h1..hN` top-down) and data rows (1-based below the
-delimiter row), with `||`/`^^` producing spanned logical cells anchored at their
+delimiter row), with `<<`/`^^` (`||`/`^^` before `figdown 0.6`) producing spanned logical cells anchored at their
 top-left cell.
 
 - `cell` marks and `highlight` are annotations attached to grid addresses.
@@ -556,16 +624,29 @@ from the other.
 ## Example
 
 ```figdown
-figdown 0.1 table
+figdown 0.6 table
 table fib "FIB Table"
-| Route          || Forwarding    ||
+| Route          | << | Forwarding    | << |
 | Prefix | Next Hop | Port | VRF   |
 |--------|:--------:|------|-------|
 | 10.0.0.0/8  | R2  | p1  | default |
 | 10.1.0.0/16 | R4  | p2  | default |
 | ^^          | R3  | p2  | default |
 width auto,90,auto,25%
-cell 2 highlight
+cell 2 mark=highlight
 cell (3,2) fill=#dbeafe
 cell (h1,1) fill=#eeede6
 ```
+
+**What a percentage is a share of (decided 2026-11-24, option A; behaviour unchanged).**
+In `width <w1>,<w2>,…` a `<n>%` is a share of the table's NATURAL width: the sum
+of its columns as they would be drawn with no `width` line (each `auto` column
+sized to its text). It is not a share of the page or of the canvas, so
+`width 10%,60%,30%` leaves the table as wide as before and only narrows the
+columns (text then wraps). A writer who needs to cap the width of
+the whole table writes pixels: the column widths are then the table width.
+**Rejected:** a fixed reference width as the basis (it changes the meaning of every
+existing percentage and puts a new constant in the spec), and a new table-level
+width spelling (the pixel form already gives the capability). **Reopen** when a
+real table shows pixel widths are not enough (many columns that must scale with
+the page).

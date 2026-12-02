@@ -161,14 +161,15 @@ function formatReports(reports) {
 function readFlags(base) {
   const raw = (readIf(base + '.flags') || '').trim();
   const argv = raw ? raw.split(/\s+/) : [];
-  let colorMeans = null, flagExp = false;
+  let colorMeans = null, flagExp = false, colspanToken = false;
   for (const a of argv) {
     if (a === '--color-means=fill') colorMeans = 'fill';
     else if (a === '--color-means=text') colorMeans = 'text';
     else if (a === '--flag-experimental') flagExp = true;
+    else if (a === '--to-0.6') colspanToken = true;
     else throw new Error('unsupported flag in ' + path.basename(base) + '.flags: ' + a);
   }
-  return { colorMeans, flagExp, argv, raw };
+  return { colorMeans, flagExp, colspanToken, argv, raw };
 }
 
 function collect(filter) {
@@ -199,7 +200,7 @@ function main() {
     const isRefusal = fs.existsSync(c.base + '.refused.fd');
     const problems = [];
 
-    const r = migrateText(input, flags.colorMeans);
+    const r = migrateText(input, flags.colorMeans, flags);
     const reports = flags.flagExp ? r.rawReports : r.reports;
     for (const ch of r.changes) rulesSeen.set(ch.rule, (rulesSeen.get(ch.rule) || 0) + 1);
     for (const rp of reports) codesSeen.set(rp.code, (codesSeen.get(rp.code) || 0) + 1);
@@ -258,7 +259,7 @@ function main() {
     // idempotence means there is that the refusal is STABLE — the tool
     // computes the same rewrite and refuses it again, rather than oscillating
     // or writing on the second attempt.
-    const again = migrateText(landed, flags.colorMeans);
+    const again = migrateText(landed, flags.colorMeans, flags);
     if (introduced.length) {
       if (again.text !== r.text) {
         problems.push('UNSTABLE REFUSAL — a second run computes a different rewrite\n' + diff(r.text, again.text));

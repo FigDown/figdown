@@ -4,7 +4,7 @@
 # legal ids by the id rule (core §1): nothing in the grammar reserves them.
 # A JavaScript engine that keys an id, a class name or an option value into a
 # plain object reads them as the object's inherited members instead. The
-# reference engine did, until this release: `node constructor` plus any edge
+# reference engine did, until 0.5: `node constructor` plus any edge
 # threw, a lone one drew `viewBox="0 0 NaN NaN"`, and a `__proto__` key
 # reached the prototype every later render in the process shares.
 #

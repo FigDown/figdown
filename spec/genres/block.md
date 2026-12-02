@@ -453,8 +453,10 @@ reason: a `figdown 0.1` document cannot write the key at all.
 
 **`note=` and `description=` divide by AUDIENCE, not by length.**
 `description=` reaches the **machine**: it draws no ink beyond an SVG
-`<title>` tooltip, and under `block` no directive accepts it — the only one
-that does is `bitfield`'s `field` ([bitfield.md](bitfield.md)). `note=`
+`<title>` tooltip. Under `figdown 0.6` the node directives take it (see the
+last section of this file); under an earlier header no `block` directive
+accepts it, and the only one that does is `bitfield`'s `field`
+([bitfield.md](bitfield.md)). `note=`
 reaches the **human**, and it ALWAYS draws. Where an element can take both,
 writing both is legal and meaningful, and **neither is a fallback for the
 other**: a note is not a long tooltip, and a tooltip is not a quiet note.
@@ -983,3 +985,49 @@ connection crosses the figure's boundary.
   least one open-ended arrow.
 
 
+## An edgeless list is drawn as a grid (owner decision 2026-11-24, option B)
+
+A `block` scene with **five or more nodes and no `edge`, `group`, `rank` line,
+`pin`, `external` or bundle** has nothing for the layout to rank by; every node
+used to fall in one lane (40 nodes drew 114 x 3196 px). Such a scene is now
+dealt into `ceil(sqrt(N))` columns in document order, row by row (rows under
+`flow right`: the same order, down the columns' ranks). Any edge, group, rank
+line, pin, boundary or bundle, or fewer than five nodes, leaves the layout as it
+was. Rejected: wrapping long chains (a chain's direction is its meaning) and
+treating a figure with a few edges like a list (p04: 60 nodes and 3 edges stays
+tall); reopen if real figures with a handful of edges need it.
+
+## A node with an explicit width wraps its label (owner decision 2026-11-24, option B)
+
+`pin a width=90` states the node's width. A label wider than the room the
+outline offers (less 8 px a side) now wraps to it: at spaces, then per
+character for a word that is wider than the line, the rule a table column uses. Without a `height=` the node grows to hold the lines; with one the
+height is kept, and a label that would still overflow it keeps the older
+shrink-to-fit. A diamond, ellipse or other non-rectangular shape wraps only at
+spaces (its inscribed width is narrow). A node with no explicit width, an empty
+or blank label, and a label that already fits are unchanged. No new spelling.
+
+## A node may carry `description=`
+
+```figdown
+figdown 0.6 block
+node a "Ingress" description="Classifies frames before queueing"
+node b "Egress"
+edge a -> b
+```
+
+`description=` on a node is documentation prose for the machine: it draws
+**no ink** and is written as an SVG `<title>` inside the node's group, so a
+page that embeds the SVG inline shows it on hover and a reading agent finds it
+on the node it describes. It must be quoted, and it needs `figdown 0.6`:
+under an earlier header the line is an error that says so. It is accepted by
+the node directives of `block`, `topology`, `flowchart` and `statechart`
+(`node`, `state`, `process`, `decision`, `terminator`).
+
+A tooltip is **not visible** when the SVG is embedded as an image (`<img>`, a
+Markdown image, a slide or a PNG). A fact a reader must see belongs in the
+label, in a `class` meaning, or in `note=`, which always draws; the two keys
+divide by audience, not by length.
+
+*Rejected: the same key on `edge` and `group` (no real document needs it;
+reopen when one does).*

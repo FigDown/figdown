@@ -1,0 +1,14 @@
+# core §8.3.1 and sequence.md: a `state` whose `in=` names nothing has lost its
+# scope. It is compared with nothing, and the lifeline's next `state` is not
+# compared with anything before it. The unknown `in=` is the ONE error: no
+# restatement is reported for either pair below. The last pair IS a real
+# restatement and is still reported.
+figdown 0.5 sequence
+lifeline a "A"
+lifeline c "C"
+state a "S" in=nope
+state a "S"
+state c "BOUND"
+state c "RENEWING" in=t1
+state c "BOUND"
+state c "BOUND"

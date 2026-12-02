@@ -1,0 +1,37 @@
+# core §13.0: THE HEADER DETERMINES THE LANGUAGE. Every spelling
+# below was withdrawn from its genre at `figdown 0.3` (`SCENE-KEYWORD-MEMBERSHIP`, `MEMBERSHIP-KEY-ACCEPTANCE`) and is still
+# the language of a document that declares `figdown 0.2` or earlier, so each
+# section parses to a model with NO error. The same words under `figdown 0.3`
+# or later are the named refusals pinned by 241, 243, 244, 246, 247 and 248.
+figdown 0.2 flowchart
+group g "Phase"
+process a "A" in=g
+process b "B"
+flowline a -> b
+threshold "cap" in=g offset=50%
+band "Window" 20..40% in=g
+bundle t1 "T" a--b
+
+figdown 0.2 statechart
+group g "Composite"
+external x "Outside"
+state a "A" in=g
+state b "B"
+transition a -> b
+threshold "cap" in=g offset=50%
+band "Window" 20..40% in=g
+bundle t1 "T" a--b
+
+figdown 0.1 topology
+group g "G"
+node a in=g
+node b
+edge a -> b
+threshold "cap" in=g offset=50%
+band "Window" 20..40% in=g
+
+figdown 0.1 block
+node a
+node b
+edge a -> b
+bundle t1 "T" a--b

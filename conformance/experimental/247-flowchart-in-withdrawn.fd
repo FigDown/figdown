@@ -23,7 +23,7 @@
 # The header is `figdown 0.2` deliberately: the withdrawal is NOT gated by the
 # language version, because `flowchart` is EXPERIMENTAL and outside the
 # compatibility promise (`EDGE-GEOMETRY-CONSTRUCTS` precedent — no gate, no rewrite owed).
-figdown 0.2 flowchart
+figdown 0.3 flowchart
 node a "A" in=g
 process b "B" in=g
 decision c "C" in=g

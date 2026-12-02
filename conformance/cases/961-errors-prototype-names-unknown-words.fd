@@ -4,7 +4,7 @@
 # keyword, an enum value or an option key, `constructor`, `toString`,
 # `valueOf`, `hasOwnProperty` and `__proto__` are words the language does not
 # have, and each must get the SAME diagnostic any other unknown word gets
-# there. Until this release the reference engine looked them up in plain
+# there. Until 0.5 the reference engine looked them up in plain
 # objects: `shape=constructor` was refused with the text of a native function
 # as its message, and `constructor a b` was called a keyword WITHDRAWN from
 # this genre, with the same native text as the reason.

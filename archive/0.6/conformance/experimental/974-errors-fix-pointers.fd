@@ -1,0 +1,21 @@
+# 0.5 — three diagnostics that named the wrong fix, pinned.
+#
+# 1. A connector label written the `message` way: `edge`, `flowline` and
+#    `transition` take their label INSIDE the connector, and the error says
+#    so instead of reporting a surplus argument.
+# 2. `signal` takes a name, not an id and a label: the error names the
+#    spelling that works.
+# 3. A lane that starts with `z` and holds `=` is a lane, not the retired
+#    `z=` key.
+# 4. A gap cycle past the largest double is a number-too-large error, not
+#    `gap cycle Infinity`.
+figdown 0.5 topology
+node a
+node b
+edge a -> b "x"
+
+figdown 0.5 timing
+timing t "T"
+signal cs "CS#" 10........1
+signal MISO z======z
+gap 9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999

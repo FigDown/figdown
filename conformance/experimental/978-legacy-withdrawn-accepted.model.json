@@ -1,0 +1,292 @@
+{
+  "sections": [
+    {
+      "header": {
+        "version": "0.2",
+        "genre": "flowchart"
+      },
+      "flow": "down",
+      "classes": [],
+      "planes": [
+        {
+          "id": "base",
+          "z": 0
+        }
+      ],
+      "nodes": [
+        {
+          "id": "a",
+          "label": "A",
+          "role": "process",
+          "shape": "box",
+          "group": "g",
+          "plane": "base",
+          "line": 8
+        },
+        {
+          "id": "b",
+          "label": "B",
+          "role": "process",
+          "shape": "box",
+          "plane": "base",
+          "line": 9
+        }
+      ],
+      "groups": [
+        {
+          "id": "g",
+          "label": "Phase",
+          "line": 7
+        }
+      ],
+      "edges": [
+        {
+          "a": "a",
+          "op": "->",
+          "b": "b",
+          "plane": "base",
+          "line": 10
+        }
+      ],
+      "ranks": [],
+      "pins": [],
+      "thresholds": [
+        {
+          "label": "cap",
+          "in": "g",
+          "offset": 50,
+          "line": 11
+        }
+      ],
+      "bands": [
+        {
+          "label": "Window",
+          "in": "g",
+          "from": 20,
+          "to": 40,
+          "extend": "up",
+          "fill": "#e5e7eb",
+          "line": 12
+        }
+      ],
+      "bundles": [
+        {
+          "id": "t1",
+          "label": "T",
+          "members": [
+            "a--b"
+          ],
+          "line": 13
+        }
+      ],
+      "regions": []
+    },
+    {
+      "header": {
+        "version": "0.2",
+        "genre": "statechart"
+      },
+      "flow": "right",
+      "classes": [],
+      "planes": [
+        {
+          "id": "base",
+          "z": 0
+        }
+      ],
+      "nodes": [
+        {
+          "id": "a",
+          "label": "A",
+          "shape": "rounded",
+          "group": "g",
+          "plane": "base",
+          "line": 4
+        },
+        {
+          "id": "b",
+          "label": "B",
+          "shape": "rounded",
+          "plane": "base",
+          "line": 5
+        }
+      ],
+      "groups": [
+        {
+          "id": "g",
+          "label": "Composite",
+          "line": 2
+        }
+      ],
+      "externals": [
+        {
+          "id": "x",
+          "label": "Outside",
+          "line": 3
+        }
+      ],
+      "edges": [
+        {
+          "a": "a",
+          "op": "->",
+          "b": "b",
+          "plane": "base",
+          "line": 6
+        }
+      ],
+      "ranks": [],
+      "pins": [],
+      "thresholds": [
+        {
+          "label": "cap",
+          "in": "g",
+          "offset": 50,
+          "line": 7
+        }
+      ],
+      "bands": [
+        {
+          "label": "Window",
+          "in": "g",
+          "from": 20,
+          "to": 40,
+          "extend": "up",
+          "fill": "#e5e7eb",
+          "line": 8
+        }
+      ],
+      "bundles": [
+        {
+          "id": "t1",
+          "label": "T",
+          "members": [
+            "a--b"
+          ],
+          "line": 9
+        }
+      ],
+      "regions": []
+    },
+    {
+      "header": {
+        "version": "0.1",
+        "genre": "topology"
+      },
+      "flow": "right",
+      "classes": [],
+      "planes": [
+        {
+          "id": "base",
+          "z": 0
+        }
+      ],
+      "nodes": [
+        {
+          "id": "a",
+          "shape": "box",
+          "group": "g",
+          "plane": "base",
+          "line": 3
+        },
+        {
+          "id": "b",
+          "shape": "box",
+          "plane": "base",
+          "line": 4
+        }
+      ],
+      "groups": [
+        {
+          "id": "g",
+          "label": "G",
+          "line": 2
+        }
+      ],
+      "edges": [
+        {
+          "a": "a",
+          "op": "->",
+          "b": "b",
+          "plane": "base",
+          "line": 5
+        }
+      ],
+      "ranks": [],
+      "pins": [],
+      "thresholds": [
+        {
+          "label": "cap",
+          "in": "g",
+          "offset": 50,
+          "line": 6
+        }
+      ],
+      "bands": [
+        {
+          "label": "Window",
+          "in": "g",
+          "from": 20,
+          "to": 40,
+          "extend": "up",
+          "fill": "#e5e7eb",
+          "line": 7
+        }
+      ],
+      "bundles": [],
+      "regions": []
+    },
+    {
+      "header": {
+        "version": "0.1",
+        "genre": "block"
+      },
+      "flow": "right",
+      "classes": [],
+      "planes": [
+        {
+          "id": "base",
+          "z": 0
+        }
+      ],
+      "nodes": [
+        {
+          "id": "a",
+          "shape": "box",
+          "plane": "base",
+          "line": 2
+        },
+        {
+          "id": "b",
+          "shape": "box",
+          "plane": "base",
+          "line": 3
+        }
+      ],
+      "groups": [],
+      "edges": [
+        {
+          "a": "a",
+          "op": "->",
+          "b": "b",
+          "plane": "base",
+          "line": 4
+        }
+      ],
+      "ranks": [],
+      "pins": [],
+      "thresholds": [],
+      "bands": [],
+      "bundles": [
+        {
+          "id": "t1",
+          "label": "T",
+          "members": [
+            "a--b"
+          ],
+          "line": 5
+        }
+      ],
+      "regions": []
+    }
+  ]
+}

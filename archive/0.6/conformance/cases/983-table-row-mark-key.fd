@@ -1,0 +1,13 @@
+# `POSITIONAL-FLAG-SPELLING`: from `figdown 0.6` the table row mark is the option key
+# `mark=highlight`, a comma list whose only member today is `highlight`. The
+# model is the one the bare flag produced (`rowmarks`), and a cell fill on a
+# DIFFERENT row stays legal beside it.
+figdown 0.6 table
+table t "Row mark"
+| Queue | Depth |
+|---|---|
+| q0 | 40 |
+| q1 | 80 |
+| q2 | 90 |
+cell 2 mark=highlight
+cell (3,2) fill=#fde68a

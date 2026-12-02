@@ -1,4 +1,4 @@
-figdown 0.1 block
+figdown 0.3 block
 # `PAINT-ORDER-CONSTRUCT`: `plane` is WITHDRAWN from the LANGUAGE, and both option
 # keys that existed only for it go with it — `plane=`, which named a declared
 # plane, and `z-index=`, which was legal on `plane` and nowhere else. Removed,

@@ -134,6 +134,23 @@ const TASKS = {
 //                         `ok: false` in the first line says so unambiguously,
 //                         and no client hides it as an error string.
 // ---------------------------------------------------------------------------
+// REPEATED DIAGNOSTICS, SHOWN ONCE. A retired or withdrawn spelling carries a
+// long explanation (often 500-1400 characters), and a document written in the
+// old syntax repeats the same text on every offending line. This is
+// PRESENTATION only: the engine's messages are untouched. A message whose body
+// (the text after `Line N: `) is longer than 80 characters and identical to an
+// earlier one is shown as `Line N: same as line M`; shorter bodies are cheaper
+// than the reference and stay whole.
+function collapseRepeats(errors) {
+  const first = new Map();
+  return errors.map(e => {
+    const m = /^Line (\d+): ([\s\S]*)$/.exec(e);
+    if (!m || m[2].length <= 80) return e;
+    if (first.has(m[2])) return 'Line ' + m[1] + ': same as line ' + first.get(m[2]);
+    first.set(m[2], m[1]);
+    return e;
+  });
+}
 function text(...blocks) {
   return { content: blocks.filter(b => b !== null && b !== undefined).map(t => ({ type: 'text', text: String(t) })) };
 }
@@ -145,7 +162,7 @@ function parseFailed(label, errors) {
     'PARSE FAILED — ' + errors.length + ' diagnostic(s)' + (label ? ' in ' + label : '') + '.\n' +
     'This is a result, not a crash: each line names the 1-based line number, the reason,\n' +
     'and (for a retired spelling) what to write instead. Fix and call again.',
-    errors.join('\n')
+    collapseRepeats(errors).join('\n')
   );
 }
 
@@ -163,7 +180,7 @@ function figureRefused(label, errors) {
     'The source parses clean; the DRAWING would state something the source does not,\n' +
     'so nothing was rendered and no artifact was written (spec core §8). Each line names\n' +
     'the line you can act on — usually the `pin` that fixed the position.',
-    errors.join('\n')
+    collapseRepeats(errors).join('\n')
   );
 }
 
@@ -181,16 +198,119 @@ function refused(label, src, errors) {
 
 // `source` or `path`, never both, never neither. Returns {src, label, file} or
 // throws a message string.
+// ---------------------------------------------------------------------------
+// WHAT THIS SERVER MAY TOUCH. A tool that takes a `path` from an agent is a
+// file reader and a file writer in the agent's hands, so both are fenced:
+//
+//   FIGDOWN_ROOT               the directory tree the server may read and write
+//                              (default: the directory it was started in)
+//   FIGDOWN_MAX_SOURCE_BYTES   1 MiB    one document, inline or from disk
+//   FIGDOWN_RENDER_TIMEOUT_MS  10000    wall clock of one tool call's rendering
+//   FIGDOWN_RENDER_HEAP_MB     512      heap of that rendering
+//
+// A path is judged twice: as written (so a path outside the root says "outside"
+// whether or not the file exists — no existence oracle) and after symlinks are
+// resolved (so a link inside the root cannot lead out of it). Diagnostics quote
+// the source line they are about, so an unfenced read would hand back the
+// content of any file as a "diagnostic". Rendering runs in a worker thread
+// that is terminated at the timeout, the same limits core §15.5 asks of any
+// consumer that renders source it did not write; the engine imposes none.
+// ---------------------------------------------------------------------------
+const { Worker, MessageChannel, receiveMessageOnPort } = require('node:worker_threads');
+
+function envInt(name, dflt) {
+  const v = Number(process.env[name]);
+  return Number.isFinite(v) && v > 0 ? Math.floor(v) : dflt;
+}
+const OUTSIDE = 'path is outside the directory this server may read and write '
+  + '(FIGDOWN_ROOT; by default the directory the server was started in)';
+
+function rootDir() {
+  const want = process.env.FIGDOWN_ROOT || process.cwd();
+  try { return fs.realpathSync(path.resolve(want)); }
+  catch (e) { throw new Error('FIGDOWN_ROOT does not exist: ' + want); }
+}
+function inside(root, p) {
+  return p === root || p.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+}
+// The real path of `requested`, or a thrown string naming why it is refused.
+function confine(requested) {
+  const root = rootDir();
+  const resolved = path.resolve(root, requested);
+  if (!inside(root, resolved)) throw OUTSIDE;
+  let real;
+  try { real = fs.realpathSync(resolved); } catch (e) { throw 'no such path: ' + requested; }
+  if (!inside(root, real)) throw OUTSIDE;
+  return { real, resolved, root };
+}
+function checkSize(src, label) {
+  const max = envInt('FIGDOWN_MAX_SOURCE_BYTES', 1048576);
+  const n = Buffer.byteLength(src, 'utf8');
+  if (n > max) throw label + ' is ' + n + ' bytes; this server renders at most ' + max
+    + ' (FIGDOWN_MAX_SOURCE_BYTES)';
+}
+
+// Run one engine call in a worker thread and wait for it SYNCHRONOUSLY, so the
+// tool functions (and `handle`, which the test calls in-process) keep their
+// shape. The worker raises a flag and posts its result; the main thread sleeps
+// on the flag with a deadline. A worker that dies without posting simply
+// reaches the deadline.
+const WORKER_SRC = `
+const { workerData } = require('node:worker_threads');
+const { lib, op, args, sab, port } = workerData;
+const flag = new Int32Array(sab);
+let out;
+try {
+  const f = require(lib);
+  if (op === 'renderMany') out = { ok: true, value: args[0].map(s => f.render(s).errors) };
+  else if (op === 'parse') out = { ok: true, value: JSON.parse(JSON.stringify(f.parse(args[0]))) };
+  else out = { ok: true, value: f[op](...args) };
+  port.postMessage(out);
+} catch (e) {
+  port.postMessage({ ok: false, message: String(e && e.message || e) });
+}
+Atomics.store(flag, 0, 1);
+Atomics.notify(flag, 0);
+`;
+function guarded(op, args) {
+  const timeoutMs = envInt('FIGDOWN_RENDER_TIMEOUT_MS', 10000);
+  const sab = new SharedArrayBuffer(4);
+  const flag = new Int32Array(sab);
+  const { port1, port2 } = new MessageChannel();
+  const w = new Worker(WORKER_SRC, {
+    eval: true,
+    workerData: { lib: LIB, op, args, sab, port: port2 },
+    transferList: [port2],
+    resourceLimits: { maxOldGenerationSizeMb: envInt('FIGDOWN_RENDER_HEAP_MB', 512) },
+  });
+  w.on('error', () => {});
+  const waited = Atomics.wait(flag, 0, 0, timeoutMs);
+  const m = waited === 'timed-out' ? null : receiveMessageOnPort(port1);
+  w.terminate();
+  port1.close();
+  if (waited === 'timed-out') {
+    throw new Error('rendering exceeded ' + timeoutMs + ' ms (FIGDOWN_RENDER_TIMEOUT_MS) or its memory limit; the document was not rendered');
+  }
+  if (!m) throw new Error('rendering failed: the worker returned nothing');
+  if (!m.message.ok) throw new Error(m.message.message);
+  return m.message.value;
+}
+
 function takeSource(args, exts) {
   const hasSrc = typeof args.source === 'string';
   const hasPath = typeof args.path === 'string';
   if (hasSrc && hasPath) throw 'give either `source` or `path`, not both';
   if (!hasSrc && !hasPath) throw 'one of `source` or `path` is required';
-  if (hasSrc) return { src: args.source, label: '<source>', file: null };
-  const file = path.resolve(args.path);
-  if (!fs.existsSync(file)) throw 'no such file: ' + args.path;
+  if (hasSrc) { checkSize(args.source, '`source`'); return { src: args.source, label: '<source>', file: null }; }
+  const { real: file, resolved } = confine(args.path);
   if (fs.statSync(file).isDirectory()) throw args.path + ' is a directory (figdown_check accepts directories; this tool does not)';
-  if (exts && !exts.some(e => file.endsWith(e))) throw args.path + ' is not a ' + exts.join(' or ') + ' file';
+  if (exts && !exts.some(e => resolved.endsWith(e))) throw args.path + ' is not a ' + exts.join(' or ') + ' file';
+  const size = fs.statSync(file).size;
+  {
+    const max = envInt('FIGDOWN_MAX_SOURCE_BYTES', 1048576);
+    if (size > max) throw args.path + ' is ' + size + ' bytes; this server renders at most ' + max
+      + ' (FIGDOWN_MAX_SOURCE_BYTES)';
+  }
   return { src: fs.readFileSync(file, 'utf8'), label: args.path, file };
 }
 
@@ -206,7 +326,7 @@ function toolBuild(args) {
   // a geometry-time diagnostic that only `render` can see. Both give svg=null
   // and a non-empty `errors`, so nothing below can write a picture the engine
   // has already said is wrong.
-  const { svg, errors } = figdown.artifact(s.src, opts);
+  const { svg, errors } = guarded('artifact', [s.src, opts]);
   if (errors.length) return refused(s.label, s.src, errors);
 
   const wrote = args.write === true && s.file
@@ -215,7 +335,18 @@ function toolBuild(args) {
   if (args.write === true && !s.file) {
     return toolError('`write` needs `path` — the sidecar is written beside the source and nowhere else');
   }
-  if (wrote) fs.writeFileSync(wrote, svg);
+  if (wrote) {
+    // The sidecar's own name can be a symlink that leads out of the root (or a
+    // dangling one that writeFileSync would create the target of).
+    let link = false;
+    try { link = fs.lstatSync(wrote).isSymbolicLink(); } catch (e) { /* no such entry: fine */ }
+    if (link) {
+      let real = null;
+      try { real = fs.realpathSync(wrote); } catch (e) { /* dangling */ }
+      if (!real || !inside(rootDir(), real)) return toolError(path.basename(wrote) + ' is a symlink that leads outside the root; refusing to write through it. ' + OUTSIDE);
+    }
+    fs.writeFileSync(wrote, svg);
+  }
 
   // What a build returns, decided rather than defaulted: the SVG comes back
   // UNLESS it was just written to disk, in which case the path comes back and
@@ -238,7 +369,7 @@ function toolBuild(args) {
   // just wrote the source does not need it read back.
   let model = null;
   if (args.include_model === true) {
-    const p = figdown.parse(s.src);
+    const p = guarded('parse', [s.src]);
     model = 'MODEL (spec §12 semantic surface)\n' + JSON.stringify(p.docs, null, 1);
   }
 
@@ -248,40 +379,54 @@ function toolBuild(args) {
 // ---------------------------------------------------------------------------
 // TOOL 2 — figdown_check
 // ---------------------------------------------------------------------------
-function collect(dir, acc) {
+function collect(dir, acc, root, skipped) {
   for (const name of fs.readdirSync(dir).sort()) {
     if (name === 'node_modules' || name === '.git') continue;
     const p = path.join(dir, name);
+    // An entry whose real location is outside the root (a symlink) is not
+    // walked: the fence is on where a file IS, not on what it is called.
+    let real;
+    try { real = fs.realpathSync(p); } catch (e) { continue; }
+    if (!inside(root, real)) { skipped.n++; continue; }
     // A dangling symlink (an editor lock file such as `.#a.fd`) has no stat:
     // it is not a document, so it is skipped rather than aborting the walk.
     let st;
     try { st = fs.statSync(p); } catch (e) { continue; }
-    if (st.isDirectory()) collect(p, acc);
-    else if (name.endsWith('.fd')) acc.push(p);
+    if (st.isDirectory()) collect(real, acc, root, skipped);
+    else if (name.endsWith('.fd')) acc.push(real);
   }
   return acc;
 }
 
 function toolCheck(args) {
   const files = [];
-  let inline = null;
+  let inline = null, root = null;
+  const skipped = { n: 0 };
   if (typeof args.source === 'string' && typeof args.path === 'string') {
     return toolError('give either `source` or `path`, not both');
   }
   if (typeof args.source === 'string') {
     inline = args.source;
   } else if (typeof args.path === 'string') {
-    const p = path.resolve(args.path);
-    if (!fs.existsSync(p)) return toolError('no such path: ' + args.path);
-    if (fs.statSync(p).isDirectory()) collect(p, files);
-    else files.push(p);
+    let c;
+    try { c = confine(args.path); } catch (m) { return toolError(m); }
+    root = c.root;
+    if (fs.statSync(c.real).isDirectory()) collect(c.real, files, c.root, skipped);
+    else if (!c.resolved.endsWith('.fd')) return toolError(args.path + ' is not a .fd file (figdown_check takes a .fd file or a directory)');
+    else files.push(c.real);
   } else {
     return toolError('one of `source` or `path` is required');
   }
 
-  const units = inline !== null
-    ? [{ label: '<source>', src: inline }]
-    : files.map(f => ({ label: path.relative(process.cwd(), f), src: fs.readFileSync(f, 'utf8') }));
+  let units;
+  try {
+    if (inline !== null) { checkSize(inline, '`source`'); units = [{ label: '<source>', src: inline }]; }
+    else units = files.map(f => {
+      const src = fs.readFileSync(f, 'utf8');
+      checkSize(src, path.relative(root, f));
+      return { label: path.relative(root, f), src };
+    });
+  } catch (m) { return toolError(String(m && m.message || m)); }
 
   if (!units.length) return text('ok: true  0 .fd file(s) found under ' + args.path + ' — nothing to check.');
 
@@ -290,15 +435,17 @@ function toolCheck(args) {
   // there are any and geometry-time diagnostics (core §8) otherwise, which is
   // exactly the set that decides whether an artifact can be written.
   const bad = [];
-  for (const u of units) {
-    const errs = figdown.render(u.src).errors;
-    if (errs.length) bad.push(u.label + ':\n' + errs.map(e => '  ' + e).join('\n'));
-  }
+  const all = guarded('renderMany', [units.map(u => u.src)]);
+  units.forEach((u, i) => {
+    const errs = all[i];
+    if (errs.length) bad.push(u.label + ':\n' + collapseRepeats(errs).map(e => '  ' + e).join('\n'));
+  });
 
   // State the count. A checker that does not say how many files it looked at
   // is a checker that can silently look at none (tools/README §3.1(d)).
   const head = 'ok: ' + (bad.length === 0) + '  checked ' + units.length + ' document(s), '
     + (units.length - bad.length) + ' clean, ' + bad.length + ' with diagnostics'
+    + (skipped.n ? '\nskipped: ' + skipped.n + ' entr' + (skipped.n === 1 ? 'y' : 'ies') + ' whose real location is outside the root (symlinks)' : '')
     + '\nengine: ' + figdown.version;
   return bad.length ? text(head, bad.join('\n\n')) : text(head);
 }
@@ -332,8 +479,14 @@ function toolRead(args) {
         + figdown.version + ' — same source may not give a byte-identical render (RENDERING-DETERMINISM)');
     }
     const sidecar = s.file ? s.file.replace(/\.svg$/, '.fd') : null;
-    if (sidecar && fs.existsSync(sidecar) && recordedSha) {
-      const rebuilt = figdown.artifact(fs.readFileSync(sidecar, 'utf8'));
+    // The sidecar is a neighbour by NAME; a symlink there must not lead out.
+    let sidecarReal = null;
+    if (sidecar && fs.existsSync(sidecar)) {
+      try { const r = fs.realpathSync(sidecar); if (inside(rootDir(), r)) sidecarReal = r; } catch (e) { /* unreadable */ }
+    }
+    if (sidecarReal && recordedSha) {
+      checkSize(fs.readFileSync(sidecarReal, 'utf8'), path.basename(sidecar));
+      const rebuilt = guarded('artifact', [fs.readFileSync(sidecarReal, 'utf8')]);
       const live = rebuilt.svg;
       const liveSha = live && (live.match(/data-sha256="([0-9a-f]{64})"/) || [])[1];
       // A sidecar the engine now REFUSES cannot be compared, and calling that
@@ -350,7 +503,7 @@ function toolRead(args) {
     }
   }
 
-  const p = figdown.parse(src);
+  const p = guarded('parse', [src]);
   if (p.errors.length) return parseFailed(s.label, p.errors);
 
   const docs = p.docs;

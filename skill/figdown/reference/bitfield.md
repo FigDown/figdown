@@ -124,7 +124,7 @@ another way (`index="0..7 in steps of 2"`).
 Field options: `fill=` `stroke=` `class=` `description=` `present=` `index=`.
 `style=` is **not** among them: on a field the dash *is* conditional
 presence, so a per-field style could erase the only mark that carries it.
-A per-field dash comes from `present=` or from a `class=` the field joins.
+A per-field dash comes from `present=` only.
 
 Reading a bitfield someone else wrote — bit-number arithmetic, `present=`
 branching, repetition — is `reading.md`.

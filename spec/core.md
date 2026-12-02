@@ -294,7 +294,7 @@ comment, or at the end of the text — reported by the source scan as
 `illegal character U+000D — a CR not followed by LF …`, one per line. It
 ends no line, and XML 1.0 §2.11 turns it into LF inside the artifact's CDATA,
 so the embedded source (§15.4) could not be recovered; the same reason `XML-CHARACTER-LEGALITY`
-refuses the characters XML cannot carry. Until this release it was accepted
+refuses the characters XML cannot carry. Until 0.5 it was accepted
 inside a label or a comment. Only the CR of a CRLF is a line end. The §11 ABNF
 declared `CR` as a third form until 0.1; no implementation ever
 provided it and no fixture pinned it, so the grammar was corrected to the
@@ -327,7 +327,7 @@ comment, or blank.
 **A text with no significant line has no header, and is refused.** An empty document, one of blank lines only, and one of
 comments only get the line error `missing header — first line must be
 "figdown 0.5 <genre>" (comment and blank lines may precede it)` on line 1.
-Until this release they drew an empty figure with no error, because the
+Until 0.5 they drew an empty figure with no error, because the
 header check ran only when a significant line arrived. A CR-only file that
 opens with a comment is one comment line (a bare CR ends no line, above)
 and gets the same error.
@@ -702,7 +702,7 @@ Lexical rules:
     this list until 0.3, `PAINT-ORDER-CONSTRUCT`.);
   - an **enum value** or a **bare keyword flag** — `shape=` `style=`
     `numbering=` `extend=` `type=`, the `figdown` version and genre, the
-    `flow` direction, `cell … highlight` — is **BARE**, for the same reason:
+    `flow` direction, `cell … highlight` (`figdown 0.5` and earlier; `mark=highlight` from `figdown 0.6`) — is **BARE**, for the same reason:
     the position accepts a closed set of spellings, and quoting one suggests
     it accepts arbitrary text;
   - a **number**, a **point**, a **percentage** or a **range** — `gap=`,
@@ -713,7 +713,7 @@ Lexical rules:
     otherwise-numeric grammars and are inert with them: table `width auto`
     and `field … *` (SYNTAX-STYLE §8.6).
 - **BARE means no quote ANYWHERE in the token.** The
-  directive keyword at the start of a line is bare as well. Until this release only a WHOLLY quoted token was rejected in a bare position;
+  directive keyword at the start of a line is bare as well. Until 0.5 only a WHOLLY quoted token was rejected in a bare position;
   a token that was quoted in part was taken with its quotes silently
   removed — `node a"b"` declared the id `ab`, `node "c"d` the id `cd`,
   `"node" a` was `node a`, and `figdown 0".5" block` was a header. Each is
@@ -1818,6 +1818,13 @@ spacing are; what this section fixes is the *choice between them*. The
 reference engine uses `#ffffff` as the light ink and its per-context
 default text colour as the dark one.
 
+There is no figure-wide theme. Ink that sits on a shape follows the shape's
+fill, so a figure meant for a dark page gives its shapes explicit fills (or a
+class's) and every label on them takes the contrasting ink by itself. Ink that
+sits on the canvas — a typed block's title, an `external`'s label — is the
+renderer's fixed canvas ink and has no option to change it; a document that
+needs it legible on a dark page places the figure on a light panel.
+
 > **The edge-label split this closed.** Until 0.1 an edge's `[mid]`
 > label followed the line colour while its `[tail]`/`[head]` labels did
 > not — one construct, two undocumented defaults, so a `stroke=#0f766e`
@@ -1957,6 +1964,15 @@ transient). Deferred until the static core ships.
   id is stable under editing, while a source line changes when any line above
   it is inserted or deleted — which is why a channel that carried only the
   line could not honestly claim to name an element across revisions.
+  **Nodes and groups.** The renderer marks each drawn node with
+  `data-node` and each drawn group with `data-group`, and the value is **the
+  authored id**, which is stable under editing; a consumer may select an
+  element by it (`[data-node="a"]`). Unlike a connector it has no fallback: a
+  node and a group always have an id. A connector with no `id=` is keyed by
+  its source line, which is NOT comparable across revisions — write `id=` on
+  every connector a consumer must follow. The figure's other drawn parts
+  (bitfield fields, table cells, timing signals, sequence messages) carry no
+  addressing promise.
 - Same-basename pairing (`X.fd` ⇔ `X.svg`) is normative.
 - **Render options (renderer tier, not language).** A renderer MAY
   accept presentation options — v0.1 defined one and there are now
@@ -2030,6 +2046,26 @@ transient). Deferred until the static core ships.
   said is wrong. The class is deliberately narrow: a geometry-time error
   reports a FALSE STATEMENT in the drawing, never a matter of taste. Ugly
   is not an error; wrong is.
+
+  **A render WARNING is the other, non-blocking list.** Two
+  node boxes whose interiors intersect — a partial overlap, which is ugly
+  and not false — are reported as `Line N: "a" and "b" overlap by W x H px…`
+  on the renderer's separate `warnings` list. A warning never withholds the
+  artifact: the figure is drawn and written, and a caller shows the list
+  beside it. Boxes that merely touch do not warn, and a complete cover stays
+  the error above. The engine never moves a pin to cure it.
+
+  **A nearest-name suggestion may follow an unresolved name.**
+  `unknown endpoint "bta"` may continue ` — did you mean "beta"?`. It is made
+  for an endpoint id, a `rank` member, an `in=` group, a `class=` name, an
+  unregistered option key and a keyword the genre does not allow. The
+  candidates are the names the document or the language already holds; the
+  suggestion appears only when ONE candidate is nearest (within one edit for
+  a three-letter name, two for a longer one; letter case is not an edit; a
+  name of one or two letters never gets one). The text before the dash is
+  the diagnostic; the suggestion is advisory and is **not** part of the
+  conformance contract, so an implementation may omit it or phrase it
+  differently.
 - **A repeated option key on ONE line is a line error**, never last-wins:
   `node a fill=red fill=blue` → `duplicate option "fill=" on one line`.
   It is a property of the **option lexer**, not of any keyword, so it
@@ -2163,8 +2199,25 @@ not cover is named in §8.3.8 rather than left to be discovered.
 
 #### 8.3.1 The rule
 
-**A line that reports an error performs none of its state effects. No other
-line's parse changes because of it.**
+**A line that reports an error at the line stage performs none of its state
+effects. No other line's parse changes because of it.**
+
+The line stage is every stage of §8.3.2 from the source scan down to and
+including the directive stage. A fault found by the **resolution** or the
+**geometry** stage is a different kind of fault, and the rule is not about it:
+the line was read whole and is in the model — it declared its id, contributed
+its element, spent its slot — and what failed is a REFERENCE the line holds (an
+`in=` that names nothing, an endpoint that does not exist, a cell outside its
+table, a `gap` past the end of its lane). Such a line keeps its place, so a
+later line that collides with it still collides: `node a "A" in=zz` followed by
+`node a "A"` reports the unknown group **and** the duplicate id. Retracting it
+would instead put an `unknown …` error on every line that refers to it.
+
+One fault is one error. A check that compares a line with other lines — the
+`sequence` restatement check (a state repeated), a highlighted table row
+against a cell fill — **skips a line whose own reference failed** and says
+nothing about the pair, because a comparison made with a lost scope or a lost
+address would be a guess. The fault is reported once, on its own line.
 
 That is the whole model. Everything below is the enumeration a second
 implementation needs to apply it: which effects are *state* effects (§8.3.2),
@@ -2198,7 +2251,8 @@ because the header has no single fault to abandon on.
 
 #### 8.3.3 State effects, and the one exception
 
-The state effects a line can perform, all of which a failing line skips:
+The state effects a line can perform, all of which a line that fails at the
+line stage skips:
 
 1. **declaring an id** into the node/group/`external`/typed-block namespace
    (or into the `class` or `bundle` namespace);
@@ -2245,9 +2299,11 @@ The four cascade shapes, each with the fixture that pins it:
   messages, per §8.3.2's fifth state effect. No extra error, a different one.
 
 **Cascaded errors are never suppressed** — there is no de-duplication pass and
-no "errors downstream of a failure are hidden" rule. The engine's one
-suppression of this kind is the compact-field exception in §8.3.3, and it
-works by contributing to the model, not by hiding a message.
+no "errors downstream of a failure are hidden" rule. The engine's suppressions
+of this kind are two: the compact-field exception in §8.3.3, which works by
+contributing to the model, not by hiding a message; and the interaction checks
+of §8.3.1, which skip a line whose own reference has already failed, so one
+fault never produces a second error about a pair.
 
 #### 8.3.5 Regions open and close by rule
 
@@ -2936,6 +2992,23 @@ per-line guarantee is not mistaken for a per-document one.
   (3) Migration is mechanical and small (in-repo only), but it is a
   frozen-surface change and therefore owes a MIGRATIONS entry and a named
   diagnostic.
+  **CLOSED 2026-11-13 (owner decision): `mark=`.** The three
+  questions were answered. (1) The key is **`mark`**, not `attributes`: it is
+  the HTML `<mark>` borrow `cell.highlight` already recorded, it names what the
+  line does (it marks a row), and `attributes` is a bucket that names nothing.
+  (2) The key is `cell`'s, with its own value list; no cross-genre namespace was
+  built, because no second genre has a flag (`GENRE-NAMESPACE` `GENRE-VOCABULARY-OBLIGATION` stays as it is). (3) The
+  migration is `tools/migrate-figdown.js --to-0.6` (one flag with the colspan
+  token of `COLSPAN-EMPTY-CELL-SPELLING`, because a header raised for one refuses the other's old
+  spelling) and the named diagnostic is
+  `` `highlight` as a bare word is not a row mark from figdown 0.6 ``.
+  From `figdown 0.6` a data row is highlighted by `cell <row> mark=highlight`;
+  `figdown 0.5` and earlier keep the bare word (§13.7.2b;
+  [genres/table.md](genres/table.md) §"The row mark is `mark=highlight`").
+  **Rejected:** `highlight=row` (the address already says row), and keeping
+  both spellings (one thing written two ways, with a withdrawal owed later).
+  **Reopens** only if a second row mark is proposed whose spelling does not fit
+  a comma list.
 - `IDENTITY-ASSERTION`: **identity assertion** ("these two elements are the same entity")
   (2026-07-29 needs audit) — there is no equivalence or alias relation in
   FigDown: `class` asserts shared CATEGORY, not identity. This gap was the
@@ -3471,23 +3544,22 @@ per-line guarantee is not mistaken for a per-document one.
   Both arguments apply verbatim to the rule `TABLE-ROW-SYNTAX` adopted. Before 0.1
   this was acknowledged in **no** spec, design or conformance document and in
   none of `INDENTED-BLOCK-SUGAR`..S40.
-  **This is filed, not fixed, and the reason is stated rather than implied.**
-  Changing the colspan spelling is a language change in a FROZEN genre, and
-  every alternative costs something: an explicit token (`>` or `<`, multimd's
-  own alternative) spends a mark language-wide (RULE 4.5's price clause); a
-  `span=` option on a `cell` line moves the span out of the row it describes
-  and breaks the "the pipe row IS the table" property; forbidding
-  whitespace-only cells makes the two spellings one and loses the ordinary
-  empty cell. **What would resolve it**, in order: measure whether any
-  real-world Markdown formatter in the corpus's tool chain actually rewrites
-  FigDown fences (the hazard is real but its FREQUENCY is unmeasured); then,
-  if it does, price the three alternatives above against a v0.2 migration.
-  **A cheap partial mitigation is proposed and deliberately NOT landed:** a
-  lint that reports a pipe row containing a whitespace-only cell in a
-  document that also contains a `||` colspan, since that combination is the
-  signature of a half-padded row. It is a diagnostic, not a language change,
-  and it belongs in `tools/`, not in the engine — filed in
-  `decisions/registry.md`. v0.2.
+  **CLOSED 2026-11-13 (owner decision): replaced by a written
+  token.** From `figdown 0.6` a cell merges left when its content is exactly
+  `<<`, and a zero-length segment is a named line error rather than a merge or
+  an empty cell ([genres/table.md](genres/table.md) §"The colspan is the token
+  `<<`", §13.7.6). Before `figdown 0.6` the empty segment keeps its meaning
+  (§13.7.2b: the header names the language). The alternatives the filing
+  priced were each taken at their cost: the token spends one cell content in
+  `table` (RULE 4.5, stated beside the clause; no keyword, no option key); a
+  `span=` option was rejected for the reason already given (it moves the span
+  out of the row it describes); forbidding whitespace-only cells was rejected
+  because it loses the ordinary empty cell. The frequency measurement the
+  filing asked for was not needed once the owner ruled that the language,
+  not the tool chain, should not depend on invisible characters; the lint it
+  proposed is not built, because the refusal removes the half-padded row it
+  would have caught. **Reopens** only if a `table` cell content other than
+  `<<` is later needed for left-merge (it would be a MAJOR change after 1.0).
 - `MULTI-CELL-SINGLE-MARK`: **several INDEPENDENT cells cannot be marked as one thing**
   (2026-08-11, `BLANK-CELL-MEANING`). `class=` attaches to one `cell` and to one `field`, so
   four adjacent cells that share a class draw **four separate rings**, not one
@@ -4513,7 +4585,7 @@ this constraint, so it is enforced mechanically —
 may redefine a spelling's MEANING, but it cannot re-lex another genre's
 lanes. See [genres/experimental/timing.md](genres/experimental/timing.md).
 
-**Option-key registry (v0.1).** 46 keys. 0.1 registered six new
+**Option-key registry (v0.1).** 47 keys. 0.1 registered six new
 spellings — `plane` `type` `data` `points` `tailport` `headport` — and kept
 their predecessors `layer` `kind` `labels` `via` `src` `dst`, plus `unit`
 (replaced by `word`), registered as language-wide retired diagnostics; the
@@ -4531,7 +4603,7 @@ diagnostic) and `present` (`PRESENCE-CONDITION-EXPRESSION`) without recounting: 
 44 until 0.1**, which registered `index` (`BITFIELD-REPETITION-CONSTRUCT`, the `bitfield`
 repetition key): 44 + 1 = 45. The
 figure above is re-derived row by row from the key table below, which has
-47 rows for 46 distinct keys — the two NORMATIVE rows spelled `fill` are ONE key
+48 rows for 47 distinct keys — the two NORMATIVE rows spelled `fill` are ONE key
 with two registrations. The set
 is closed: a `key=`
 token whose key is not listed here is the line error
@@ -4542,7 +4614,7 @@ not the whole rule. The right-hand column is the complete set of
 directives that accept the key.
 
 **Namespaces (`GENRE-NAMESPACE`).** An option key belongs to the namespace of the
-directives that accept it. All 46 are classified; the fourth column of the
+directives that accept it. All 47 are classified; the fourth column of the
 table below is the same classification key by key. The last row is the one
 kind of registration that belongs to NO directive: a spelling retired from
 the language altogether, kept registered only so its rename — or its **withdrawal** — gets a named message wherever it appears.
@@ -4557,7 +4629,7 @@ only host directive, and they appear in the last row now.
 | **scene, experimental** (on the demoted `band`/`threshold`, `CONSTRUCT-STATUS-TIERS`; both are `block`'s alone since `SCENE-KEYWORD-MEMBERSHIP`) | `extend` `offset` | 2 | EXPERIMENTAL (`plane` and `z-index` were the other two until 0.3, `PAINT-ORDER-CONSTRUCT` — see the retired row) |
 | **`bitfield`** | `word` `numbering` `description` `present` `index` | 5 | NORMATIVE (0.1: `note` → `description`, `DESCRIPTION-KEY-SPELLING` — a rename **out of this namespace**, and the vacated spelling is live again language-wide since 0.3 (`DRAWN-ANNOTATION-FORM`) without returning here: `field` still refuses `note=`, §10 audience table. The positional flag `optional` became the key `present`, `PRESENCE-CONDITION-EXPRESSION`. 0.1: `index`, the repetition range, `BITFIELD-REPETITION-CONSTRUCT`) |
 | **`timing`** | `data` | 1 | EXPERIMENTAL (inherited from the `timing` genre) |
-| **`table`** | *(none of its own)* | 0 | NORMATIVE |
+| **`table`** | `mark` (on `cell`, from `figdown 0.6`, `POSITIONAL-FLAG-SPELLING`) | 1 | NORMATIVE |
 | **cross-namespace** (§5 presentation + `class` + `note` + `id`) | `fill` `stroke` `style` `class` `note` `id` | 6 | NORMATIVE (0.1: `style` lost its `field`/`cell`/`signal` acceptors — `STYLE-KEY-SCOPE` — and is now cross-namespace across the scene directives only. 0.3: `note` REVIVED as the drawn annotation, `DRAWN-ANNOTATION-FORM` — its acceptors span the scene namespace, `flowchart`'s and `statechart`'s own connector spellings and the `UNIVERSAL-CORE-KEYWORDS` core `title`, so no single namespace holds it. **0.5: `id` FILED here, `CONNECTOR-IDENTITY-KEY`/`REGISTERED-KEY-VALUE-GRAMMAR`** — its acceptors are `edge`, `flowline`, `transition` and `message`, which is the scene namespace plus `flowchart`'s, `statechart`'s and `sequence`'s own connector spellings, exactly the shape that made `note` cross-namespace. It was registered at `CONNECTOR-IDENTITY-KEY` and classified by no row of this table until `GRAMMAR-LAYERING-MODEL`, which is why the paragraph above read *"All 45"* against a registry of 46) |
 | **experimental** (outside the conformance surface) | `type` (on `chart` and on `sequence`'s `fragment`) | 1 | EXPERIMENTAL |
 | **retired language-wide** (no acceptor at all) | `w` `h` `dir` · `text` `z` · `kind` `layer` `labels` `unit` `via` `src` `dst` · `level` (DELETED not renamed) · `color` (`COLOUR-KEY-STATUS` — retired with NO replacement) · `points` `tailport` `headport` `routing` (`EDGE-GEOMETRY-CONSTRUCTS` — **WITHDRAWN** with the `path` directive, NO replacement) · `plane` `z-index` (`PAINT-ORDER-CONSTRUCT` — **WITHDRAWN** with the `plane` directive, NO replacement) | 20 | NORMATIVE (diagnostic) |
@@ -4607,8 +4679,8 @@ are demoted only because they are accepted solely by the demoted `band`
 and `threshold` — a keyword and its only acceptors move together (b′),
 which is also the rule that carried `plane=` and `z-index=` out of the
 language with `plane` (`PAINT-ORDER-CONSTRUCT`). The
-option-key totals therefore move with the keywords: **42 NORMATIVE and 4
-EXPERIMENTAL**, 46 in all. (`id` is the forty-sixth, added, `CONNECTOR-IDENTITY-KEY`:
+option-key totals therefore move with the keywords: **43 NORMATIVE and 4
+EXPERIMENTAL**, 47 in all. (`mark` is the forty-seventh, added, `POSITIONAL-FLAG-SPELLING`: one key, one acceptor (`cell`'s row form), NORMATIVE, gated on `figdown 0.6`. `id` is the forty-sixth, added, `CONNECTOR-IDENTITY-KEY`:
 one key, four acceptors, NORMATIVE — a connector is not an experimental
 construct, though two of its four spellings sit in experimental genres.) The four EXPERIMENTAL keys are `extend` `offset`
 `data` `type`; `EDGE-GEOMETRY-CONSTRUCTS`'s four withdrawals and `PAINT-ORDER-CONSTRUCT`'s two crossed the line the
@@ -4763,10 +4835,11 @@ and only its error text remains.
 | `index` | the field's repetition RANGE, `<first>..<last>`, separator EXACTLY two dots and whitespace around it not significant (§12.2). `<first>` is ALWAYS a literal integer; `<last>` is a literal integer or opaque prose; a literal end above 9007199254740991 is a line error (§12.2, §12.5). Tri-state (§12.3): key absent = no repetition claim; `index=""` = repeats, indices not stated; a fully-literal range = determinate. **Determinacy is decided by parsing both ends as integers, NEVER by quoting** — RULE 2.3 makes quotes inert here, so `index="0..7"` is determinate too. Classic `field` form only (`BITFIELD-REPETITION-CONSTRUCT`) | `field` | NORMATIVE |
 | `labels` | RETIRED language-wide at 0.1 — renamed `data=` (WaveDrom's own key is `data`, "an array of signal labels", one per value cell) | *(no acceptor; every directive rejects)* | NORMATIVE (diagnostic) |
 | `layer` | RETIRED language-wide at 0.1 — renamed `plane=` (`PLANE-KEYWORD-SPELLING`) — and `plane=` was itself **WITHDRAWN** at 0.3 (`PAINT-ORDER-CONSTRUCT`), so the message states the whole chain `layer=` → `plane=` → withdrawn and names NO live replacement. Naming `plane=` alone would send an author to a spelling that is itself a line error; the precedent for the repair is `route` → `path` at 0.1 | *(no acceptor; every directive rejects)* | NORMATIVE (diagnostic) |
-| `description` | authored documentation prose, quoted (`QUOTING-RULES`). Draws NO ink beyond an SVG `<title>` tooltip — a fact a human must SEE belongs in the label or a `class` meaning | `field` · under `sequence`: `lifeline`, `message`, `state`, `fragment`, `operand` | NORMATIVE |
+| `description` | authored documentation prose, quoted (`QUOTING-RULES`). Draws NO ink beyond an SVG `<title>` tooltip — a fact a human must SEE belongs in the label or a `class` meaning | `field` · under `sequence`: `lifeline`, `message`, `state`, `fragment`, `operand` · the node directives of `block`, `topology`, `flowchart`, `statechart` (`node`, `state`, `process`, `decision`, `terminator`) from `figdown 0.6` | NORMATIVE |
 | `id` | the connector's HANDLE: a bare id (`LINK-OPERATOR-IN-IDS`/`QUOTED-IDS`), unique within the section and joining the section's node/group/`external`/region namespace, so a repeat is `duplicate id` and not a new diagnostic. **Requires `figdown 0.5`** — the key does not exist under `0.1`–`0.4` and writing it there is a line error naming the version (§13.7.2a: the gate engages on ADDING A SPELLING, and this key is the first gated under that rule rather than on a prior meaning; it has none). OPTIONAL everywhere: an anonymous connector is the language's default and asserts nothing less (§12.7). The spelling carries NO meaning — not a category, not an ordinal, not a relation to a similarly-spelled id (`CLASS-EMPTY-MEANING`'s rule for `class`, applied here). What consumes it: a `bundle` member ([experimental.md](experimental.md) §E5), `data-edge` in the artifact (§7), and a diff's pairing key | `edge` `flowline` `transition` `message` | NORMATIVE |
 | `note` | the DRAWN annotation: authored prose the human reader must SEE, quoted (`QUOTING-RULES`) and rendered as a UML-style folded-corner box beside its carrier. **Requires `figdown 0.3`** — under `0.1`/`0.2` the spelling is still the retired one that meant `description=`, and writing it there is a line error naming the version. Retired at 0.1 (`DESCRIPTION-KEY-SPELLING`) *in order to reserve the name*, revived at 0.3 (`DRAWN-ANNOTATION-FORM`) under SYNTAX-STYLE RULE 4.9, which is why this is a reservation cashed and not a decision reversed. The author does not place the box (`DOMAIN-CONVENTION-DIRECTIVES`, §2.9); on `field` it is refused at every version, naming the audience division below | `node` (incl. `process`/`decision`/`terminator`) `state` `group` `edge` `flowline` `transition` `title` · under `sequence`: `lifeline`, `message`, `state`, `fragment`, `operand` | NORMATIVE |
 | `present` | the field's presence CONDITION as authored prose, quoted and MANDATORY. Tri-state (§12.3): key absent = no presence claim; `present=""` = conditional, condition not stated; `present="C = 1"` = conditional, condition stated. Quotable, never parsable (§12.7) | `field` | NORMATIVE |
+| `mark` | a comma list of row marks, BARE; `highlight` is the only member (`POSITIONAL-FLAG-SPELLING`, `figdown 0.6`; `figdown 0.5` and earlier spell the row mark as the bare word `highlight`) | `cell` (the row form `cell <row> mark=highlight`) | NORMATIVE |
 | `numbering` | `lsb0`\|`msb0` (REQUIRED, §4.1) | `bitfield` | NORMATIVE |
 | `plane` | **WITHDRAWN from the language at 0.3 (`PAINT-ORDER-CONSTRUCT`)** with the `plane` keyword that declared its only legal values (b′). Was the id of a declared plane, on `node` `group` `external` `edge` `bundle` `threshold` `band` `class`. NO replacement: the correct action is to delete the key, and doing so does not change the rendered output — paint order is document order (§2.4). `external` took this key and no other, so it now takes none | *(no acceptor; every directive rejects)* | NORMATIVE (diagnostic) |
 | `points` | WITHDRAWN language-wide at 0.1 (`EDGE-GEOMETRY-CONSTRUCTS`) — removed with the `path` directive, **not renamed**, so there is no spelling to migrate to. Author waypoints are outside the stable prior-art intersection (§9, `EDGE-IDENTITY-AND-GEOMETRY`) | *(no acceptor; every directive rejects)* | NORMATIVE (diagnostic) |
@@ -4804,7 +4877,7 @@ it will try to merge them. They are not two spellings of one thing:
 
 | key | audience | draws | acceptor |
 |---|---|---|---|
-| `description=` | **the machine** | no — an SVG `<title>` tooltip and nothing else | `field` — unchanged |
+| `description=` | **the machine** | no — an SVG `<title>` tooltip and nothing else | `field` — unchanged; the node directives from `figdown 0.6` |
 | `note=` | **the human** | **yes** | the directives listed above |
 
 Writing **both on one element is legal and meaningful** — a long
@@ -5026,13 +5099,15 @@ addition and to the hundredth alike.
 document       = *insignificant header *line
 insignificant  = comment-line / blank-line
 header         = "figdown" SP version SP genre eol
-version        = "0.1" / "0.2" / "0.3" / "0.4" / "0.5"
+version        = "0.1" / "0.2" / "0.3" / "0.4" / "0.5" / "0.6"
                                           ; wire major.minor token only
 genre          = "block" / "topology" / "flowchart"
                / "bitfield" / "table" / "timing"
                / "statechart"             ; version "0.2" and up (STATECHART-GENRE-SCOPE)
                / "sequence"               ; version "0.4" and up (SEQUENCE-GENRE-VOCABULARY)
                ; "0.5" adds no genre: it adds the option key `id=` (CONNECTOR-IDENTITY-KEY)
+               ; "0.6" adds no genre: it adds the table cell token `<<`, and refuses
+               ; the empty segment it replaces (COLSPAN-EMPTY-CELL-SPELLING)
 line           = directive-line / table-row / insignificant
 directive-line = keyword *(SP argument) [SP comment] eol
 argument       = qstring / option / bare-token
@@ -5172,7 +5247,7 @@ fields are **omitted** when the condition does not hold — see §12.3.
 | `note` | string | when the `title` line carries `note=` | the FIGURE-LEVEL drawn annotation (§2.9, 0.3, `DRAWN-ANNOTATION-FORM`) — an aside about the figure as a whole, with no element to attach to. It is a document key rather than a member of a `notes` array because there is at most one: `title` is single-valued per section (`REPEATED-DIRECTIVE-HANDLING`, §8.1), so its option is too. Reading rule in §12.7; it is prose, never structure |
 | `flow` | `"right"`\|`"down"`\|`"left"`\|`"up"` | always | the reading axis (§3), materialized from the genre default when no `flow` line is written |
 | `classes` | array of *Class* | always (MAY be empty) | §2.7 |
-| `planes` | array of *Plane* | always, exactly one entry | wholly NORMATIVE since 0.3: it holds the implicit `base` and nothing else, because `PAINT-ORDER-CONSTRUCT` withdrew the only directive that could declare a second (§2.4). Spelled `layers` until 0.1 (`PLANE-KEYWORD-SPELLING`) |
+| `planes` | array of *Plane* | always; one entry, the implicit `base`, for every document that declares `figdown 0.3` or later | wholly NORMATIVE since 0.3: `PAINT-ORDER-CONSTRUCT` withdrew the only directive that could declare a second plane (§2.4). A scene-genre document that declares `figdown 0.2` or earlier still has that directive (§13.7.2b) and carries one further entry per `plane` line, in document order after `base`. Spelled `layers` until 0.1 (`PLANE-KEYWORD-SPELLING`) |
 | `nodes` | array of *Node* | always (MAY be empty) | §2.1 |
 | `groups` | array of *Group* | always (MAY be empty) | §2.2 |
 | `externals` | array of *External* | when the document declares at least one `external` | §2.8. Spelled `boundaries` until 0.1 (`EXTERNAL-ENDPOINT-NAMING`) |
@@ -5231,8 +5306,8 @@ exceptions rather than unconditionally.
 
 | key | type | present | meaning |
 |---|---|---|---|
-| `version` | string | always | the wire-grammar version **as the document declared it** — `"0.1"`, `"0.2"`, `"0.3"`, `"0.4"` or `"0.5"` (§1; `"0.3"` since 0.3, `"0.4"` since 0.4 and `"0.5"` since 0.5, §13.7). It stopped being a constant at `STATECHART-GENRE-SCOPE`: while exactly one version existed, "emit the literal `\"0.1\"`" and "copy the source token" were the same instruction, and they are not any more. **An engine MUST emit the token the header declared**, never the newest version it implements and never the one it would have preferred — the declared version is the contract the author wrote against, and §13.7 forbids a reader inferring it from anything else. It is NOT the dev increment (0.1), which appears in a rendered artifact's `data-engine-version` and never in the model (§12.6). Stated normatively at 0.1; it was a hard-coded constant in `conformance/normalize.js` until `STATECHART-GENRE-SCOPE` |
-| `genre` | string | always | one of the genre tokens legal at `version` (§1) — the six of `figdown 0.1`, those plus `statechart` at `figdown 0.2` and `figdown 0.3` (0.3 added an option key, no genre), or those plus `sequence` at `figdown 0.4` (`SEQUENCE-GENRE-VOCABULARY`) and `figdown 0.5` (0.5 added an option key, no genre). REQUIRED in the source since 0.1, so it can be absent only from a document that failed to parse. Since `GENRE-NAMESPACE` it also names the NAMESPACE the document's top-level keywords belong to — a consumer resolves every non-core keyword against it (§1 `GENRE-NAMESPACE`, §12.7) |
+| `version` | string | always | the wire-grammar version **as the document declared it** — `"0.1"`, `"0.2"`, `"0.3"`, `"0.4"`, `"0.5"` or `"0.6"` (§1; `"0.3"` since 0.3, `"0.4"` since 0.4, `"0.5"` since 0.5 and `"0.6"` since 0.6, §13.7). It stopped being a constant at `STATECHART-GENRE-SCOPE`: while exactly one version existed, "emit the literal `\"0.1\"`" and "copy the source token" were the same instruction, and they are not any more. **An engine MUST emit the token the header declared**, never the newest version it implements and never the one it would have preferred — the declared version is the contract the author wrote against, and §13.7 forbids a reader inferring it from anything else. It is NOT the dev increment (0.1), which appears in a rendered artifact's `data-engine-version` and never in the model (§12.6). Stated normatively at 0.1; it was a hard-coded constant in `conformance/normalize.js` until `STATECHART-GENRE-SCOPE` |
+| `genre` | string | always | one of the genre tokens legal at `version` (§1) — the six of `figdown 0.1`, those plus `statechart` at `figdown 0.2` and `figdown 0.3` (0.3 added an option key, no genre), or those plus `sequence` at `figdown 0.4` (`SEQUENCE-GENRE-VOCABULARY`), `figdown 0.5` (0.5 added an option key, no genre) and `figdown 0.6` (0.6 added a table cell token, no genre). REQUIRED in the source since 0.1, so it can be absent only from a document that failed to parse. Since `GENRE-NAMESPACE` it also names the NAMESPACE the document's top-level keywords belong to — a consumer resolves every non-core keyword against it (§1 `GENRE-NAMESPACE`, §12.7) |
 
 **Class** — `class` (§2.7).
 
@@ -5257,7 +5332,22 @@ object and no other, whether or not they stay on the normative surface.
 A *Plane* carries **no** `line`: the engine records none, and the one
 plane is never declared. The `label` key left the element with the
 keyword — only a `plane` line could write one — and so did the positional
-`z` default (`PLANE-Z-INDEX-DEFAULT`), which counted declared planes. The element and its
+`z` default (`PLANE-Z-INDEX-DEFAULT`), which counted declared planes.
+
+**Under a header that still declares `plane` (§13.7.2b), the element is
+what it was before `PAINT-ORDER-CONSTRUCT`.** A scene-genre document that declares `figdown 0.2`
+or earlier may write `plane` lines (an id, a quoted label and, optionally, `z-index=`), and `planes` then
+holds, after `base`, one *Plane* per line in document order:
+`{id, label, z}` — `label` the quoted string (or `null` when none was
+written) and `z` the `z-index=` integer, defaulting to the plane's 1-based
+position among the declared planes. `z` values need be neither unique nor
+contiguous, and ties keep document order. An element's `plane` reports the
+declared id its `plane=` named (or its class's `plane=` supplied, an
+element's own value winning), `"base"` otherwise; a *Class* carries `plane`
+only when it wrote one. The renderer paints edges, bands, bundles and
+thresholds in ascending `z`. Nothing in this paragraph applies to a document
+that declares `figdown 0.3` or later, whose `planes` is exactly the one
+entry above. The element and its
 model field were named `Layer`/`layer` until 0.1 (`PLANE-KEYWORD-SPELLING`); a model
 key rename is normative (`NORMATIVE-SEMANTIC-MODEL`), so a second implementation emits
 `plane`.
@@ -5655,22 +5745,21 @@ is about absence in the MODEL. There is exactly one construct in v0.1 where
 absence in the *source text* carries meaning, and until 0.1 this
 enumeration did not name it:
 
-> **A table pipe row's cell is a COLSPAN when its raw segment is EMPTY —
-> zero characters between the two `|`.** `| A || B |` is a two-column header
-> whose first cell spans two columns. A segment holding only WHITESPACE is an
-> ordinary empty cell: `| A |  | B |` is three independent single-column
-> cells. The encoding is INJECTIVE — the two are distinguishable, and both
-> are pinned as goldens — but the distinguishing evidence is the *absence of
-> characters*, which is why it belongs in this section.
+> **Up to `figdown 0.5`, a table pipe row's cell is a COLSPAN when its raw
+> segment is EMPTY — zero characters between the two `|`.** `| A || B |` is a
+> two-column header whose first cell spans two columns; a segment holding only
+> WHITESPACE is an ordinary empty cell. **From `figdown 0.6` this is no longer
+> true:** a merge is the written token `<<`, a zero-length segment is a line
+> error, and no construct in the language gives meaning to the absence of
+> characters in source text (`COLSPAN-EMPTY-CELL-SPELLING`, closed 0.6).
 
-The consequences are stated where an author meets them,
-[genres/table.md §"The colspan is spelled by an empty segment"](genres/table.md),
-and they include a real hazard: **a formatter that pads cells rewrites the
-figure.** `| A || B |` → `| A |  | B |` turns a two-tier header with a
-colspan into independent single-column headers — no error, a different model,
-a different figure. That is a `RENDERING-DETERMINISM` stability break through an ordinary tooling
-pass, and it is filed as **§9 `COLSPAN-EMPTY-CELL-SPELLING`**, not fixed: changing the spelling is a
-language change in a frozen genre.
+The reading above is what a document that declares `figdown 0.5` or earlier
+still means (§13.7.2b), and its hazard was real: **a formatter that pads cells
+rewrote the figure.** `| A || B |` → `| A |  | B |` turned a two-tier header
+with a colspan into independent single-column headers — no error, a different
+model, a different figure, a `RENDERING-DETERMINISM` stability break through an ordinary tooling
+pass. The rule is stated where an author meets it,
+[genres/table.md §"The colspan is the token `<<`"](genres/table.md).
 
 **The empty string is a written value.** The rule above distinguishes
 *absent* from *written*; an explicitly empty label is *written*, and it
@@ -5711,7 +5800,7 @@ The list is exhaustive for the current language version.
    | `flow` | the genre default — `"down"` for `flowchart`, `"right"` for the other seven — unless a `flow` line overrides it | §1, `GENRE-NAMESPACE` `PER-GENRE-DEFAULTS` |
    | `node.shape` | `"box"`; a `statechart` `state` derives `"rounded"` | §2.1 |
    | `node.plane`, `edge.plane` | `"base"` | §2.4 |
-   | `planes[0]` | the implicit base plane `{id: "base", z: 0}`, always first, never declared, and since 0.3 the only entry (§2.4, `PAINT-ORDER-CONSTRUCT`) | §2.4, `PLANE-Z-INDEX-DEFAULT` |
+   | `planes[0]` | the implicit base plane `{id: "base", z: 0}`, always first, never declared; under `figdown 0.3` or later the only entry (§2.4, `PAINT-ORDER-CONSTRUCT`), under an older header followed by the declared planes (§13.7.2b) | §2.4, `PLANE-Z-INDEX-DEFAULT` |
    | `band.extend` | `"up"` | §2.6 |
    | `band.fill` | the renderer's band colour | caveat below |
    | `bitfield.word` | `32` | §4.1 |
@@ -6017,7 +6106,7 @@ no BOM, LF line endings, with:
    reachable, because the value grammars bound neither magnitude nor
    precision (§15.5): `pin at=(1000000000000000000000,0)` gives
    `"x": 1e+21` and `at=(0.0000001,20)` gives `"x": 1e-7` (fixture
-   `968-pin-exponent-serialization`; until this release this rule called
+   `968-pin-exponent-serialization`; until 0.5 this rule called
    them unreachable). `NaN` and the infinities cannot occur. A plain
    decimal too long to be a finite double (about 309 integer digits) is a
    line error, `number too large: … is not a finite number`, at every
@@ -7138,15 +7227,15 @@ still runnable for anyone who chooses not to move.
 
 - **The reference engine's accepted set, stated (`STATECHART-GENRE-SCOPE`, 0.2;
   extended 0.3, `DRAWN-ANNOTATION-FORM`; extended 0.4, `SEQUENCE-GENRE-VOCABULARY`; extended
-  0.5, `CONNECTOR-IDENTITY-KEY`).**
+  0.5, `CONNECTOR-IDENTITY-KEY`; extended 0.6, `COLSPAN-EMPTY-CELL-SPELLING`).**
   `editor/figdown.html` and everything generated from it — `dist/`,
   `skill/figdown/figdown.html`, `tools/build-svg.js` — accept **`figdown
-  0.1`, `figdown 0.2`, `figdown 0.3`, `figdown 0.4` and `figdown 0.5`**, and
-  nothing else.
+  0.1`, `figdown 0.2`, `figdown 0.3`, `figdown 0.4`, `figdown 0.5` and
+  `figdown 0.6`**, and nothing else.
   Any other version token is
-  `unsupported version "<token>" (expected 0.1 or 0.2 or 0.3 or 0.4 or 0.5)` — the list
+  `unsupported version "<token>" (expected 0.1 or 0.2 or 0.3 or 0.4 or 0.5 or 0.6)` — the list
   is the constant joined, so the message grows with the set. The set lives in
-  one constant, `LANG_VERSIONS` — `['0.1','0.2','0.3','0.4','0.5']` — so this sentence
+  one constant, `LANG_VERSIONS` — `['0.1','0.2','0.3','0.4','0.5','0.6']` — so this sentence
   and the code cannot
   drift. **This bullet is what §13.7.2a's second ground is about: it names a
   set of LANGUAGES, and it can only do that while every added spelling is
@@ -7314,6 +7403,51 @@ diagnostic added or reworded, a drawing convention (`DOMAIN-CONVENTION-DIRECTIVE
 that makes a previously-erroring document parse without adding a spelling.
 The discriminator is the spelling, not the novelty and not the risk of
 misreading.
+#### 13.7.2b A WITHDRAWAL is gated on the declared version
+
+**A spelling that a language version accepted is accepted by every document
+that declares that version. Withdrawing it from a later version changes what
+that later version declares — never what the earlier one does.** This is
+§13.7.2a read from the other side, and it is the rule the record already keeps
+for a rename (`flowline` is refused under `figdown 0.1` and `edge` is not):
+the header names the language the document was written in, `read/<X.Y>/`
+describes that language, and §13.0 lets only a MAJOR version remove.
+
+**It binds the EXPERIMENTAL surface too.** EXPERIMENTAL (§10,
+[experimental.md](experimental.md)) means a construct is outside the
+compatibility promise: it MAY be absent from a later language version, with a
+named refusal under that later header. It does not mean it may stop working
+under the header that had it. A figure written under `figdown 0.2` is an
+archived document and "simply has to render" (§13.9.1). The experimental
+split is still the removal mechanism (§13.9.2), because what a withdrawal
+costs is one language version's worth of NEW documents, never an old one.
+
+**The record.** `v0.3.0` withdrew `plane` from the language and, per genre,
+`bundle`, `threshold`, `band`, `group`, `external` and the key `in=` (`SCENE-KEYWORD-MEMBERSHIP`,
+`PAINT-ORDER-CONSTRUCT`, `MEMBERSHIP-KEY-ACCEPTANCE`), and it read the declared version for none of them: a `figdown
+0.2` document that wrote one stopped parsing whatever its header said, which is
+the sentence MIGRATIONS `0.2 → 0.3` used to open with. That was this section's
+defect, owner-decided closed on 2026-11-13 (0.5). Under `figdown 0.2`
+or earlier those spellings are the language again — in `block`, `topology`,
+`flowchart` and `statechart` for `plane`, in the genres of §10's withdrawal
+table for the rest — and under `figdown 0.3` or later they are the named
+refusals they were, each now saying that the older header still has them.
+
+**What this does not cover, stated so it is not read wider.** It is about
+spellings the language ACCEPTED. A check that REFUSES a document the language
+once drew — `CLASS-CHANNEL-REACH`'s class-paint check, the group-band refusal of 0.3 —
+is a tightening, not a withdrawal, and is outside this rule; it is recorded as
+an open question in `decisions/registry.md`.
+
+**Rejected, and what would reopen it.** The ungated withdrawal (`EDGE-GEOMETRY-CONSTRUCTS`, `SCENE-KEYWORD-MEMBERSHIP`,
+`PAINT-ORDER-CONSTRUCT`) kept the experimental code out of the engine and cost no document that
+anyone had measured. It is rejected because the header then stopped
+determining the language, the frozen `read/0.1/`–`read/0.2/` trees described a
+language the engine refused, and an archived figure stopped rendering. It
+reopens only for a withdrawal whose earlier behaviour cannot be reproduced at
+all (a construct whose drawing depended on something that no longer exists); a
+withdrawal is then a MAJOR change.
+
 #### 13.7.3 A discovered error in a frozen reading contract — the erratum path
 
 A `read/<X.Y>/` tree is frozen the moment its release ships (§13.5, and the
@@ -7500,6 +7634,41 @@ increment, one genre later.
   freeze covers and the fourth that nothing hashes. *(Corrected 2026-10-14:
   `read/0.5/` is hashed in both trees, as are `read/0.2/`–`read/0.4/`; see
   the correction under §13.7.4.)*
+
+#### 13.7.6 The fifth `Y`, and the first spellings that REPLACE one
+
+`figdown 0.6` (engine 0.6, 0.6) makes **two `table` spelling
+changes, each adding a form and refusing the one it replaces**, under the header
+only: the merge token `<<` (`COLSPAN-EMPTY-CELL-SPELLING`) and the row-mark key `mark=highlight`
+(`POSITIONAL-FLAG-SPELLING`, below). The rest of this section is written for the first; the second
+follows it point for point, with the new form `cell <row> mark=highlight`, the
+refused form the bare word `highlight`, and the same two-way gate.
+
+- **What it added.** A `table` pipe-row cell whose content is exactly `<<`
+  merges left (the colspan twin of `^^`), with `\<<` as its literal. No
+  keyword, no option key, no genre; `figdown 0.6`'s genre set is
+  `figdown 0.5`'s.
+- **What it refused.** A zero-length segment (`||`) is a line error
+  *under `figdown 0.6` or later* and means what it always meant under
+  `figdown 0.5` or earlier (§13.7.2b). It is refused rather than read as an
+  empty cell so that a table cannot change meaning by changing its header
+  and nothing else.
+- **Why the LANGUAGE number moved.** §13.0's test again: a document that
+  writes `<<` means something different under a language that does not have
+  the token (it is text), so one `figdown 0.5` could not name both.
+- **It is GATED in both directions** (§13.7.2a, §13.7.2b): `<<` is a merge
+  only under `figdown 0.6`, and `||` is a merge only before it. Both halves
+  are pinned by goldens.
+- **The model does not move.** `cell.m:"left"` is unchanged; only the source
+  spelling differs, so a `figdown 0.5` table and its `figdown 0.6` rewrite
+  produce the same model except for `version`.
+- **It owes a `read/0.6/` at release, not here**, on §13.7.1's rule, and it
+  owes `table.md`'s reading rule the new spelling.
+- **Rejected, with the reopen condition.** Keeping `||` and warning on
+  whitespace-only neighbours (a lint) was rejected because the semantics
+  would still hang on an invisible character; it reopens only if a measured
+  corpus shows the token form costs more reading errors than the empty
+  segment did.
 
 ### 13.8 What tier 2 costs, stated honestly
 
@@ -7828,11 +7997,11 @@ down, with each one's specification state stated rather than implied:
 
 | state | count | names |
 |---|---|---|
-| **SPECIFIED** in normative text | 5 | `data-sha256`, `data-engine-version`, `data-render-options`, `data-edge` (all §7); `data-desc-state` ([`figdown-a11y.md`](figdown-a11y.md), `ACCESSIBLE-DESCRIPTION-SOURCES`) |
+| **SPECIFIED** in normative text | 7 | `data-sha256`, `data-engine-version`, `data-render-options`, `data-edge`, `data-node`, `data-group` (all §7); `data-desc-state` ([`figdown-a11y.md`](figdown-a11y.md), `ACCESSIBLE-DESCRIPTION-SOURCES`) |
 | **MENTIONED**, never defined | 1 | `data-note-for` (§2.9, one clause) |
-| **ENUMERATED ONLY** — carried by this list and `gate:safesvg`, and promised nowhere | 14 | `data-node`, `data-x`, `data-y`, `data-group`, `data-gx`, `data-gy`, `data-gline`, `data-gtop`, `data-gbot`, `data-cell`, `data-bus`, `data-lasso`, `data-note-on`, `data-port-sq` |
+| **ENUMERATED ONLY** — carried by this list and `gate:safesvg`, and promised nowhere | 12 | `data-x`, `data-y`, `data-gx`, `data-gy`, `data-gline`, `data-gtop`, `data-gbot`, `data-cell`, `data-bus`, `data-lasso`, `data-note-on`, `data-port-sq` |
 
-**Listing a name here is not a promise about it.** The third row's fourteen
+**Listing a name here is not a promise about it.** The third row's twelve
 are the renderer's own working channel: they are what this engine emits
 today, they are inside the closed vocabulary assertion, and **nothing in this
 specification says any of them is stable, addressable, or safe to build on**

@@ -4,7 +4,7 @@
 # a 22-digit coordinate is the double 1e21 and a seventh decimal place is
 # 1e-7. ECMA-262 Number::toString writes both with an exponent, and the
 # canonical model carries exactly that spelling: "x": 1e+21, "x": 1e-7.
-# Until this release rule 6 called these forms unreachable.
+# Until 0.5 rule 6 called these forms unreachable.
 figdown 0.5 block
 node far "Far"
 node near "Near"

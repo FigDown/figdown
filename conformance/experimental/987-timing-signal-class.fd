@@ -1,0 +1,14 @@
+# 0.6 (owner decision 2026-11-14, option A): a timing `signal` joins a
+# class with `class=`, as a `field` and a `cell` already do. The class's `stroke=`
+# paints the wave and its `fill=` the data boxes; the model gains `class` on the
+# signal. A class list keeps its written order, and a signal that writes its own
+# `stroke=` keeps it.
+figdown 0.6 timing
+class meas "Measured separately" stroke=#dc2626
+class bus  "Bus data"            fill=#fde68a stroke=#b45309
+class tint "Highlighted"         fill=#e0f2fe
+timing t "Read"
+signal clk pppp
+signal rdy 0011 class=meas
+signal d   =.== data=A,B,C class=bus
+signal q   0110 class=meas,tint stroke=#16a34a

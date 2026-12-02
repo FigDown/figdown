@@ -1,0 +1,10 @@
+# `COLSPAN-EMPTY-CELL-SPELLING`, the other direction (core §13.7.2a/§13.7.2b): the header
+# decides the language. Under `figdown 0.5` an empty segment is the merge it
+# always was, and `<<` is the two-character text it always was. The same rows
+# under `figdown 0.6` are case 981's refusal and case 980's merge.
+figdown 0.5 table
+table t "Before 0.6"
+| A || C |
+| A | B | C |
+|---|---|---|
+| << | x | y |

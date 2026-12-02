@@ -1,0 +1,13 @@
+# `COLSPAN-EMPTY-CELL-SPELLING`: from `figdown 0.6` a pipe-row cell whose content is
+# exactly `<<` merges into the cell on its left — the colspan twin of `^^`.
+# The model is the one `||` produced before: `m:"left"` on the continuation.
+# `\<<` is the literal (a cell whose text is `<<`), and a whitespace-only cell
+# is an ordinary empty cell, so no padding of a cell can change the model.
+figdown 0.6 table
+table t "Colspan token"
+| Route | << | Forwarding | << |
+| Prefix | Next Hop | Port | VRF |
+|---|---|---|---|
+| 10.0.0.0/8 | R2 | p1 |   |
+| \<< | << | p2 | ^^ |
+| 10.2.0.0/16 | R5 | << | << |

@@ -24,6 +24,27 @@ and writing that source's sidecar. **There is no arbitrary output path:** the
 only file this server ever writes is `X.svg` beside the `X.fd` it was given,
 and only when the call passes `write: true`.
 
+## What the server may touch
+
+A `path` the agent names is a file read (and, with `write: true`, a file write)
+performed with the operator's rights, and a diagnostic quotes the line it is
+about — so an unfenced `figdown_check` would return the content of any file as
+"diagnostics". The server is therefore fenced:
+
+| Setting | Default | Effect |
+|---|---|---|
+| `FIGDOWN_ROOT` | the directory the server was started in | the only tree it reads or writes; relative paths resolve against it |
+| `FIGDOWN_MAX_SOURCE_BYTES` | 1048576 | the largest document, inline or on disk |
+| `FIGDOWN_RENDER_TIMEOUT_MS` | 10000 | wall clock of one tool call's rendering, after which its worker is terminated |
+| `FIGDOWN_RENDER_HEAP_MB` | 512 | heap of that rendering |
+
+A path outside the root is refused whether or not the target exists, and a
+symlink inside the root that leads out is refused too (in a directory walk it is
+skipped and counted). `figdown_check` on a single file takes a `.fd` only. A
+sidecar that is itself a link out of the root is never written through. Start
+the server from the project directory, or set `FIGDOWN_ROOT`, and an agent that
+passes an absolute path outside it gets a tool error naming the setting.
+
 ## It does not contain a copy of the engine
 
 This repository has shipped seven four-copy-drift incidents. There are four
@@ -72,7 +93,7 @@ Configure an MCP client with either the published executable or the path:
 }
 ```
 
-Two environment overrides, in the style of `tools/build-svg.js`: `FIGDOWN_LIB`
+Two environment overrides for locating files, in the style of `tools/build-svg.js`: `FIGDOWN_LIB`
 (path to `figdown.js`) and `FIGDOWN_SKILL` (path to the `skill/figdown/`
 directory holding `SKILL.md` and `reference/`).
 

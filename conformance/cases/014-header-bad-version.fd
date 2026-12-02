@@ -15,5 +15,7 @@
 # `CONNECTOR-IDENTITY-KEY`: and again, for the fourth time. `id=` on the four scene
 # connectors is a new OPTION KEY, which core §13.0 makes a `Y` and never a `Z`,
 # so `0.5` joined LANG_VERSIONS and this fixture moves on to `0.6`.
-figdown 0.6 block
+# `COLSPAN-EMPTY-CELL-SPELLING`: and a fifth time. A table merge is spelled by a token
+# from `figdown 0.6`, so `0.6` joined LANG_VERSIONS and this fixture moves on to `0.7`.
+figdown 0.7 block
 node a "A"

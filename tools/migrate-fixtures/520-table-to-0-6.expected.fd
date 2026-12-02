@@ -1,0 +1,14 @@
+# 0.6/154 (`COLSPAN-EMPTY-CELL-SPELLING`, `POSITIONAL-FLAG-SPELLING`), OPT-IN via `--to-0.6`: a table's merge becomes
+# the token `<<`, a bare row flag becomes `mark=highlight`, and the header moves
+# to 0.6 (one flag, because the new header refuses either old spelling). Text that was `<<`, or began `\<<`,
+# is escaped so it keeps meaning what it meant; `\<<x` is ordinary text and stays. A section with no pipe row is
+# left at its own version, and a section already at 0.6 is not touched.
+figdown 0.6 table
+table t "Routes"
+| Route | << | Forwarding | << |
+| Prefix | Next Hop | Port | VRF |
+|---|:-:|---|---|
+| 10.0.0.0/8 | R2 | p1 |   |
+| \<< | \<<x | p2 | ^^ |
+| 10.2.0.0/16 | R5 | << | |
+cell 2 mark=highlight # the row mark keeps its comment

@@ -23,3 +23,12 @@ signal gnt   0...1=...0.. data=active
 signal data  xxxx==..xxxx data=d0,d1
 gap 6
 signal done  0......1.0..
+
+# --- `class=` on a signal (figdown 0.6): the class's stroke paints the wave and its
+# fill the data boxes; a signal may join several classes if they set different channels.
+figdown 0.6 timing
+class ok "Granted" stroke=#15803d
+class busy "Data phase" fill=#fef3c7
+timing grant "Class on a signal"
+signal gnt  0...1111..0. class=ok
+signal data xxxx==..xxxx data=d0,d1 class=ok,busy

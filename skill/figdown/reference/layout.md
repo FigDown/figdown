@@ -19,7 +19,9 @@ Try the lowest rung that makes the figure readable, and stop there.
 | 2 | `rank` | pull parallel peers onto one row or column — stages, layers, siblings. This is **content**, not layout: it stays above the `layout` line |
 | 3 | `pin` | placement IS the message. **Top rung** |
 
-Iteration loop: build → look at the SVG → run `node tools/layout-lint.js` →
+Iteration loop: build → look at the SVG → add **one** rung → repeat → stop
+when it is legible. (In the source repository, `node tools/layout-lint.js`
+also scores the drawing.)
 add **one** rung → repeat → stop when it is legible.
 
 **There is no rung above 3.** Edge geometry is not authorable: the engine
@@ -50,6 +52,11 @@ pin c at=(20,20)
   content, and pinning an extent on one is an error.
 - All three keys are optional in any combination; `pin a width=120` alone is
   legal. A `pin` carrying none of them is an error.
+- **Overlapping pins draw, and warn.** The engine puts a node where you pin
+  it. If two boxes overlap, the figure is still drawn and the build prints
+  `warning: Line N: "a" and "b" overlap by W x H px` (`warnings` in the
+  library). Space the pins by the box size, or leave it if the overlap is
+  meant.
 - **Two levels.** Pinning a `group` anchors its origin on the canvas;
   pinning a member is **group-local**. So moving a whole group is a one-line
   change, and groups never disturb each other's layout.
@@ -58,6 +65,20 @@ pin c at=(20,20)
 edit has to keep. Pin only the elements whose position *is* the message —
 auto-layout keeps improving, and rung-0 quality rises for free while a pinned
 figure stays exactly as rigid as you left it.
+
+## A list with no edges is dealt into a grid
+
+Five or more nodes and no `edge`, `group`, `rank`, `pin`, `external` or
+`bundle` is a list, not a graph: it is drawn as a grid of about √N columns, in
+declaration order, row by row. One edge, or any group or pin, turns this off and
+the ordinary layout applies. Four nodes or fewer stay in one lane.
+
+## A pinned width wraps the label
+
+`pin a width=90` is your width, so a label wider than it wraps inside it (spaces
+first, then per character) and the node grows taller to hold the lines. Add
+`height=` and the height is kept: a label that would then overflow keeps the
+older shrink-to-fit. A diamond or ellipse wraps only at spaces.
 
 ## Two facts that trip people up
 

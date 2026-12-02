@@ -5,7 +5,7 @@
 # compatibility promise. Experimental constructs are in table-experimental.fd.
 # The set demonstrates every FORM of every keyword, not just every keyword.
 # Coverage: node tools/reference-coverage.js --normative-only --strict table
-figdown 0.1 table
+figdown 0.6 table
 title "Egress scheduler profile"
 
 # `class` declares a meaning ONCE; cells join it with class=. Use it rather
@@ -25,7 +25,7 @@ table qos "Per-queue scheduling and drop policy"
 # top-down. `||` is colspan-LEFT: the empty segment merges into the cell on
 # its left, so "Scheduling" covers Class and Weight. It is a line error in the
 # first column, where there is nothing to its left.
-| Queue | Scheduling || Drop      | Notes |
+| Queue | Scheduling | << | Drop      | Notes |
 # `^^` is rowspan-UP. It is a line error in the very first row (nothing above
 # to merge into) and in the first DATA row (a span never crosses the delimiter
 # row), but legal BETWEEN header tiers — which is what holds Queue and Notes
@@ -60,7 +60,7 @@ width auto,70,60,110,auto
 cell fill=#dbeafe (h1,2)
 cell (h2,4) class=capped
 # `highlight` is the ROW form: a bare row number, no comma, data rows only.
-cell 1 highlight
+cell 1 mark=highlight
 # class= takes a comma-separated LIST, applied left to right and later wins
 # per channel; these two touch different channels, so the fill comes from
 # `review` and the outline colour from `vendor`.

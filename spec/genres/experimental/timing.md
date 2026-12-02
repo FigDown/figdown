@@ -104,7 +104,7 @@ genre.
 | Keyword | Form | Where | Status | Option keys | Default |
 |---|---|---|---|---|---|
 | `timing` | `timing <id> ["label"]` | top level, under any genre | **EXPERIMENTAL** | `fill` `stroke` | label absent |
-| `signal` | `signal <name> <lane-string>` | inside a `timing` region ONLY | **EXPERIMENTAL** | `data` `fill` `stroke` — **`style=` LEFT this list at 0.1** (`STYLE-KEY-SCOPE`) | lane string required |
+| `signal` | `signal <name> <lane-string>` | inside a `timing` region ONLY | **EXPERIMENTAL** | `data` `fill` `stroke`, and `class` from figdown 0.6 — **`style=` LEFT this list at 0.1** (`STYLE-KEY-SCOPE`) | lane string required |
 | `gap` | `gap <cycle>` | inside a `timing` region ONLY | **EXPERIMENTAL** | — | presentation only; never renumbers cycles |
 
 All three are EXPERIMENTAL by inheritance from the genre (`CONSTRUCT-STATUS-TIERS`), not on their own
@@ -143,7 +143,7 @@ when the previous cell's end level differs from this cell's start level.
 So `pp`, `0p`, `p1` and `n0` draw one, and `pn`, `np`, `1p` and `0n` meet at
 one level and draw none, which is why alternating `p` and `n` is not a
 clock. `x` and `=` cells have no level; their box border marks the
-boundary, and no edge is drawn on either side of one. Until this release a
+boundary, and no edge is drawn on either side of one. Until 0.5 a
 `p` or `n` cell drew an edge after any cell, and a `0` or `1` cell drew
 none after `p` or `n`.
 
@@ -212,6 +212,7 @@ plus the region make the reading unambiguous.
 | `data` | comma-separated names for the `=` data cells, in order of appearance | **EXPERIMENTAL** | absent |
 | `fill` | `#rgb` · `#rrggbb` · one of the 147 CSS colour names · `transparent` | NORMATIVE | absent |
 | `stroke` | same value set as `fill` — the OUTLINE of anything with an interior, and the WHOLE of a line, which is SVG's own asymmetry | NORMATIVE | absent |
+| `class` | one or more class ids, comma-separated, bare — **from `figdown 0.6`**; under an older header the key stays refused on `signal` | **EXPERIMENTAL** | absent |
 | *lane string* (positional) | closed alphabet `0` `1` `p` `n` `x` `=` `.` — a strict subset of WaveDrom's; `2`–`9` retired 0.1 (`TIMING-LANE-ALPHABET`) | **EXPERIMENTAL** | required; any other character is a line error |
 | *cycle* (positional, on `gap`) | integer ≥ 0 | **EXPERIMENTAL** | required |
 
@@ -219,6 +220,25 @@ plus the region make the reading unambiguous.
 promoted `stroke=`; `COLOUR-KEY-STATUS` retired `color=`, so there is no text channel).
 Neither may ever be meaning's only carrier (`GUI-WRITEBACK-STRUCTURE`/`PRESENTATION-AS-MEANING-CARRIER`). They stay
 reachable in a `timing` document only as far as the genre itself is.
+
+**`class=` joins `signal` at figdown 0.6.** A signal's wave colour was
+a bare `stroke=` with no way to say what the colour *means*, while `field` and
+`cell` already join a class; a category shared by several signals (§ below) is
+exactly a class meaning. The class's `stroke=` paints the WAVE and its `fill=`
+the data boxes, `class=` accepts the same comma list as everywhere (§10), an
+explicit `stroke=`/`fill=` on the signal wins over the class, an unknown id is a
+line error, and two classes binding one paint channel on one signal are refused
+as on a `field` (`CLASS-CHANNEL-COLLISION`). A class carried by a signal earns the document's
+legend entry like any other; a signal is a LINE, so a stroke-only class gets
+the line sample and one that declares `fill=` also gets the box. It is a new
+spelling and so gated on the header (§13.7.2a): under `figdown 0.5` or older
+`class=` on a `signal` stays a line error whose message names `0.6`. The model
+gains `class` on the signal (absent when none was written).
+Rejected: a block-level `class=` on `timing` only (it already exists and paints
+every lane the same — the point is to distinguish lanes), and `meaning=` on the
+signal (a second place to state a meaning is what `class` exists to prevent).
+Reopen if a second per-lane channel (a line style) is ever wanted: that is the
+moment `style=` on a signal is reconsidered (`STYLE-KEY-SCOPE`), not this key.
 
 **`style=` left `signal` (`STYLE-KEY-SCOPE`).** A lane's meaning is its lane
 string; a dashed waveform said nothing the string did not, and it had **0

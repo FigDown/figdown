@@ -494,7 +494,7 @@ function instrumentRepair() {
   const p = 'tools/repair-probe/results.json';
   if (!has(p)) { warn(p + ' is missing — repair probe omitted'); return null; }
   const j = readJSON(p);
-  const fr = j.floor_run, r1 = j.run1;
+  const fr = j.floor_run, runOne = j.run1;
   if (!fr) { warn(p + ' has no floor_run — repair probe omitted'); return null; }
   const A = fr.conditions.A, B = fr.conditions.B;
   const transcripts = countEntries('tools/repair-probe/transcripts', '.json');
@@ -521,8 +521,8 @@ function instrumentRepair() {
     'visible in the last column and is not a criterion: every chain eventually succeeded,',
     'and ' + (fr.suggested_fix_adoption ? fr.suggested_fix_adoption.adopted + ' of ' + fr.suggested_fix_adoption.suggested : 'n/a') + ' engine-suggested coordinates were adopted where offered.',
     '',
-    (r1 ? '- an earlier run over ' + r1.fixture_ids.length + ' single-error fixtures hit the ceiling — ' +
-      r1.conditions.A.first_round_success + '/' + r1.conditions.A.chains + ' and ' + r1.conditions.B.first_round_success + '/' + r1.conditions.B.chains +
+    (runOne ? '- an earlier run over ' + runOne.fixture_ids.length + ' single-error fixtures hit the ceiling — ' +
+      runOne.conditions.A.first_round_success + '/' + runOne.conditions.A.chains + ' and ' + runOne.conditions.B.first_round_success + '/' + runOne.conditions.B.chains +
       ' first-round in both conditions — which measures nothing and gates nothing. It is kept as `run1` rather than deleted, because a ceiling result is the reason the final run was re-designed around compound fixtures and a weaker reader model.' : null),
     '- **' + transcripts + ' transcripts** committed at `tools/repair-probe/transcripts/`.',
     '- numbers: `tools/repair-probe/results.json`' + writeUp('design/repair-probe-baseline.md'),

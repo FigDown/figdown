@@ -25,7 +25,7 @@
 # seven genres are `918-withdrawn-plane-keyword` (NORMATIVE: `block`,
 # `bitfield`, `table`) and `919-withdrawn-plane-experimental-genres`
 # (`flowchart`, `statechart`, the `timing` genre header).
-figdown 0.1 topology
+figdown 0.3 topology
 node a "A"
 group g "G"
 threshold "Budget" 60% in=g

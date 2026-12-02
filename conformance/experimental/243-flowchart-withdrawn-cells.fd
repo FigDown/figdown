@@ -15,7 +15,7 @@
 # `node` is NOT withdrawn and is written here to prove it: `GENRE-CONNECTOR-SPELLING`'s asymmetry
 # keeps it in this genre, because a stage can have a role the source does not
 # state and `node` is the only spelling for that. The KEEP half is 242.
-figdown 0.2 flowchart
+figdown 0.3 flowchart
 node a "A"
 group g "G"
 threshold "Budget" 60% in=a

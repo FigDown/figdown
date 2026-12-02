@@ -150,7 +150,7 @@ whole and an umbrella spelling is the honest one.
   There is no way to address one of two parallel edges between the same
   pair, so a bundle over parallel links cannot be spelled — declare the
   members as distinct edges to distinct peers, as above.
-- `bundle` takes `fill=`, `stroke=` and `style=`; the dashed ring is drawn
+- `bundle` takes `stroke=` and `style=`; the dashed ring is drawn for you.
   for you.
 
 ## Two mistakes this genre invites

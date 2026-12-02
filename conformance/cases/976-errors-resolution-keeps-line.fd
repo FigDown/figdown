@@ -1,0 +1,33 @@
+# core §8.3.1: the rule is about the LINE stage. A fault found by
+# the resolution stage — an `in=` that names nothing, an endpoint that does not
+# exist, a pin of an unknown id — leaves the line IN the model, so a later line
+# that collides with it still collides; and ONE fault is ONE error, so the
+# interaction checks skip a line whose own reference has failed.
+#
+# Section 1: the declared id survives its failed `in=` (duplicate id AND the
+# unknown group), and an edge keeps its `id=` past an unknown endpoint.
+figdown 0.5 block
+node a "A" in=zz
+node a "A"
+node b "B"
+edge b -> nope id=e1
+edge b -> b id=e1
+
+figdown 0.5 block
+# Section 2: a pin keeps its slot past an unknown id (duplicate AND unknown).
+node a "A"
+layout
+pin zz at=(1,2)
+pin zz at=(3,4)
+
+figdown 0.5 table
+# Section 3: a cell mark that is out of range paints nothing, so it conflicts
+# with no highlighted row: the two range errors, and no third.
+table t "T"
+| a | b |
+|---|---|
+| 1 | 2 |
+cell 9 highlight
+cell (9,9) fill=red
+cell 1 highlight
+cell (1,9) fill=red

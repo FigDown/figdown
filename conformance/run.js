@@ -350,7 +350,7 @@ function assertSameRankLabelClear(engine) {
 // no significant line at all. These inputs cannot live in a fixture file
 // (an empty case is not a case, and a CR-only file's line endings do not
 // survive every checkout), so they are built here. Each drew an empty figure
-// with 0 errors through this release.
+// with 0 errors through 0.5.
 function assertHeaderRequired(engine) {
   const bad = [];
   const want = /^Line 1: missing header/;
@@ -1134,7 +1134,9 @@ for (const entry of files) {
   }
 
   if (errs) {
-    const actual = errs.slice().sort().join('\n') + '\n';
+    // A nearest-name suggestion (` — did you mean "x"?`) is advisory
+    // text appended AFTER the contract part of a message; it is not compared.
+    const actual = errs.map(e => e.replace(/ \u2014 did you mean "[^"]*"\?$/, '')).sort().join('\n') + '\n';
     if (update) {
       fs.writeFileSync(errPath, actual);
       if (fs.existsSync(modelPath)) fs.unlinkSync(modelPath);

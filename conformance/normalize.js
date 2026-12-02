@@ -315,7 +315,7 @@ function region(b) {
         // ABSENCE, never truthiness — data= is either missing or a
         // non-empty list (empty / empty-members are line errors in the engine).
         ['data', s.labels != null ? s.labels : undefined],
-        ['fill', s.fill], ['stroke', s.stroke]]))],
+        ['fill', s.fill], ['stroke', s.stroke], ['class', cls(s.cls)]]))],
       // gaps are stored as {t,line} in the engine; the model projects cycles only
       ['gaps', b.gaps && b.gaps.length
         ? b.gaps.map(g => (g && typeof g === 'object' && 't' in g) ? g.t : g)

@@ -145,7 +145,7 @@ const EXCLUSIONS = [
   [/^archive\//,                    'frozen release trees — same rule'],
   [/^CHANGELOG\.md$/,               'the release narrative — written in this repository, which the register is not, and every standards claim it summarises is registered at the spec site that makes it'],
   [/^dist\//,                       'GENERATED from editor/figdown.html by tools/make-lib.js'],
-  [/^skill\/figdown\/(reference\/|figdown\.html$|build-svg\.js$)/, 'GENERATED from read/0.5/ and the engine by tools/make-skill.js — the engine claim is registered once, at editor/figdown.html (SKILL.md is hand-maintained source and IS checked)'],
+  [/^skill\/figdown\/(reference\/|figdown\.html$|build-svg\.js$)/, 'GENERATED from read/0.6/ and the engine by tools/make-skill.js — the engine claim is registered once, at editor/figdown.html (SKILL.md is hand-maintained source and IS checked)'],
   [/^tools\/comprehension\//,       'model transcripts and question fixtures — other agents\' words, not this project\'s assertions'],
   [/^tools\/migrate-fixtures\//,    'migration inputs, pre-migration by design'],
   [/^spec\/standards-claims\.tsv$/, 'THE REGISTER ITSELF'],

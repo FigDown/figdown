@@ -1,0 +1,407 @@
+# FigDown conformance — the REASON manifest for conformance/experimental/
+#
+# WHAT THIS IS
+# ------------
+# a fixture's status is decided by ONE thing and one
+# only: which directory it lives in.
+#
+#   conformance/cases/         the v0.1 conformance surface — NORMATIVE
+#   conformance/experimental/  outside it — EXPERIMENTAL
+#
+# This file no longer decides that. It records WHY each fixture in
+# `experimental/` is outside the surface, one line each, in one auditable
+# place. `conformance/run.js` validates the correspondence in BOTH
+# directions — a record naming a fixture that is not in `experimental/`
+# is a hard error, and a fixture in `experimental/` with no record is a
+# hard error — so neither list can silently rot.
+#
+# WHAT CHANGED, AND WHAT IT COST
+# --------------------------------------------
+# Until 0.1 this file was a per-case TAG and the 52 fixtures named
+# below sat inside `cases/` alongside the normative ones. The reasoning
+# recorded here for that choice was explicit — a tag keeps every citation
+# by filename valid, while a directory move breaks them — and the
+# isolation ruling OVERRULES it: frozen and experimental material must be
+# separated at the FILE level, so that a user or an agent who wants
+# nothing experimental can ignore whole files rather than filter a list.
+# The cost the old note predicted is real and was paid: every citation of
+# a moved case by path (DISCREPANCIES.md, the R-entries,
+# `spec/migrations.md`, `conformance/README.md`) had to be updated in the
+# same batch, and a future status change is now a file move plus a line
+# edit rather than a line edit alone. The 0.1 MIGRATIONS entry
+# lists the moved names.
+#
+# The unification also ended a genuine inconsistency: `experimental/`
+# already held the `chart` fixtures (700, 701) under a SECOND mechanism —
+# a corpus the default run never executed at all. They now run with
+# everything else and carry a recorded reason like every other fixture,
+# which is why the default TOTAL RUN grew by two while the NORMATIVE
+# total did not move. (HISTORICAL, as of 0.1: TOTAL RUN 211 → 213,
+# NORMATIVE unchanged at 159. Those are the figures of that release and
+# are NOT the current ones — see NO COUNTS LIVE IN THIS FILE below.)
+#
+# NO COUNTS LIVE IN THIS FILE
+# ---------------------------
+# This file records REASONS, not totals. Every total the suite has — the
+# normative count, the experimental count, the total run, and the
+# by-genre / by-construct / both split — is computed from these records
+# and from the directory contents on EVERY invocation of:
+#
+#   node conformance/run.js
+#
+# Quote that output, never a number typed here. Hand-maintained tallies
+# in this file drifted for several releases in a row and were removed at
+# 0.1 rather than corrected again; where a number appears below it
+# is marked HISTORICAL and dated, and states what a past release CHANGED
+# rather than what is true now.
+#
+# WHAT WAS DEMOTED, AND BY WHAT
+# -----------------------------
+# `CONSTRUCT-STATUS-TIERS` made the genres `topology`, `flowchart` and `timing`
+# (spelled `wave` until 0.1, `TIMING-GENRE-NAMING`)
+# EXPERIMENTAL and demoted nine constructs (`threshold` — spelled `guide`
+# until 0.1 — `band`, `bundle`,
+# `plane`, `path`, `routing`, `text=`, `stroke=`, `plane=`) to
+# EXPERIMENTAL. SIX of those nine have since moved: `stroke=` was
+# promoted back to NORMATIVE (`STROKE-KEY-STATUS`), `text=`/`color=`
+# left the language altogether (`TEXT-COLOUR-KEY-NAMING`, `COLOUR-KEY-STATUS`), `path`/`routing` were
+# WITHDRAWN outright (`EDGE-GEOMETRY-CONSTRUCTS`) — the first exercise of the
+# withdrawal path `CONSTRUCT-STATUS-TIERS` always allowed — and `plane`/`plane=` were WITHDRAWN
+# (`PAINT-ORDER-CONSTRUCT`), the second exercise of it, taking `z-index=` with
+# them (the key was legal on `plane` and nowhere else). The demoted set is
+# now three — `threshold`, `band`, `bundle` — and none of them is a paint
+# key. `bundle` is additionally the first construct to be demoted, kept, and
+# then withdrawn FROM ONE GENRE ONLY (`block`, `SCENE-KEYWORD-MEMBERSHIP`) while staying live in
+# another (`topology`), which is what per-genre vocabulary makes possible.
+# A second implementation may skip
+# all of that and still claim v0.1 conformance, so a fixture whose
+# SUBJECT is one of them must not be counted in the headline number.
+#
+# Nothing here changes what a fixture asserts: every fixture in
+# `experimental/` still RUNS on a default invocation and still has to
+# PASS. Its location decides which bucket it is COUNTED in, nothing else.
+#
+# THE DEFAULT
+# -----------
+# `default normative` states the rule for the OTHER directory: every
+# `cases/*.fd` is normative, with no per-file record needed. Everything
+# below names a fixture in `experimental/`.
+#
+# THE CRITERION (maintainer ruling)
+# ---------------------------------
+# A fixture's status follows what it TESTS, not what it happens to USE.
+#
+#   * A case is EXPERIMENTAL if its header genre is experimental — an
+#     implementation restricted to the normative genre surface cannot
+#     parse the fixture AT ALL, so it cannot be asked to.
+#   * A case is EXPERIMENTAL if it is a dedicated test of a demoted
+#     keyword: the demoted construct is the thing under test.
+#   * A fixture that merely USES a demoted construct while testing
+#     something normative stays NORMATIVE — it stays in `cases/`. Twelve
+#     are in this position
+#     (112, 115, 209, 214, 215, 233, 259, 301, 304, 305, 306, 307 —
+#     115 runs `bundle`, `threshold` and `band` through
+#     the generic option-before-label rule (`OPTION-POSITION-PARSING`), which is core lexing;
+#     the others are presentation and lexical sweeps touching
+#     `extend=`, or running `threshold`/`band`/`bundle`/`timing` through a
+#     generic check; 259 is nonetheless
+#     experimental below, by its `topology` header). Until 0.3 the
+#     same sentence named `plane` and `plane=`/`z=` alongside them, and
+#     `115` ran `bundle` under a `block` header: `SCENE-KEYWORD-MEMBERSHIP`/`PAINT-ORDER-CONSTRUCT` withdrew `plane`
+#     from the language and `bundle` from `block`, so those writings left
+#     `cases/` in that release — `115` grew a `topology` section to keep the
+#     `bundle` half of its coverage rather than lose it. Six more embed a
+#     `timing` block, itself EXPERIMENTAL, inside a normative-genre document
+#     (112, 214, 215, 304, 305, 414). Moving any of them would drag
+#     normative coverage of `fill=`, `style=`, the label absent/empty
+#     states and the cross-kind id rules out of the surface with them.
+#   * `904-errors-retired-keywords` is NORMATIVE, and stayed normative when
+#     `path` and `routing` were withdrawn: §10 classifies a
+#     retired registration as NORMATIVE (diagnostic), a WITHDRAWN spelling is a
+#     retired registration like any other, and the fixture writes the retired
+#     spellings in order to be told so. `913-withdrawn-edge-geometry-keys` is
+#     normative for the same reason, and it MOVED into `cases/`
+#     — it was `913-retired-path-option-keys` in `experimental/`, where it sat
+#     only because it hosted the retired keys on a `path` line. With `path`
+#     gone the keys have no acceptor at all, the host is a plain `node`, and
+#     nothing experimental is left in the fixture. `914-retired-guide-keyword` is EXPERIMENTAL by the
+#     opposite reading: it is a dedicated test of the demoted construct's
+#     own retirement, and it WRITES `guide` at line start.
+#   * OPEN QUESTION — THE CRITERION AND ITS OWN RECORDED
+#     EXCEPTIONS NOW DISAGREE, AND THIS IS THE RECORD OF THAT, NOT A RULING.
+#     `SCENE-KEYWORD-MEMBERSHIP` withdrew `bundle` from `block`, and the fixtures that USED it as a
+#     lexical host kept their coverage by APPENDING a `topology` section
+#     rather than deleting the line. ELEVEN normative fixtures now declare
+#     one: 115, 118, 119, 123, 214, 215, 304, 306, 804, 905, 906. (Three more
+#     declare `flowchart` or `statechart` and predate this release: 801, 802,
+#     807.)
+#     * AGAINST leaving them in `cases/`: criterion 1 above says a case is
+#       EXPERIMENTAL if its header genre is experimental, on the ground that
+#       "an implementation restricted to the normative genre surface cannot
+#       parse the fixture AT ALL, so it cannot be asked to". Read literally
+#       that reaches a fixture with ONE experimental section as surely as one
+#       with only experimental sections, and it would move eleven files and
+#       move the published normative count with them.
+#     * FOR leaving them: criterion 1's ground is about a WHOLE fixture being
+#       unparseable, and this file's own gloss on `224` already decides the
+#       multi-section case the other way — "its four headers are block/
+#       topology/bitfield/flowchart, so the genre criterion does not reach
+#       it" — which is why `224` carries `construct=role` alone. `801` and
+#       `802` are the same shape and are NORMATIVE. And
+#       criterion 3 governs directly: a fixture that merely USES an
+#       experimental construct while testing something normative stays
+#       normative, and a section is how a multi-genre lexical sweep USES one
+#       now that vocabulary is per genre.
+#     * What is NOT in dispute: `spec/experimental.md` §E0.1 already records
+#       that the skip promise is conditional and enumerates the fixtures that
+#       make it so. Whichever way this resolves, that enumeration is the
+#       honest statement to an implementer, and it is where the cost is
+#       already visible.
+#     RESOLVING IT is a maintainer ruling plus eleven file moves plus eleven
+#     records here, and it changes a published count — so it does not happen
+#     as a side effect of a vocabulary release. It is written down so the
+#     next reader finds the QUESTION rather than a rule that quietly stopped
+#     being true.
+#   * `915-retired-chart-level` is EXPERIMENTAL: `chart` is outside the
+#     v0.1 conformance surface entirely (§4.4), so its option key's
+#     deletion diagnostic is too.
+#   * `387`, `388`, `389`, `395`, `396` are NORMATIVE. They sit in the
+#     `38x`/`39x` bands but exercise the `layout` zone itself with `pin`
+#     — both core, both normative.
+#   * The `bundle`/`plane` demotion (same batch as the rest
+#     of `CONSTRUCT-STATUS-TIERS`) moved THREE cases and only three: `331`, `332` and `333`
+#     were dedicated `plane` tests written under a `block` header, so
+#     nothing but the construct criterion reached them. The other seven
+#     dedicated `bundle`/`plane` cases (`271`, `330`, `390`–`394`) were
+#     already experimental by their `topology` header and gained a
+#     `construct=` reason without changing status, exactly as
+#     `330-plane-paint-order` carried both. (HISTORICAL: `330`–`333` were
+#     DELETED with the construct — see the `plane` block
+#     below. The reading is recorded because it is the criterion, and the
+#     criterion outlives the fixtures that illustrated it.)
+#     `271`'s subject is read here as the
+#     `bundle` member rule (an external id resolving as a member); read
+#     as an `external` test instead it would lose the `construct=` half
+#     and keep its bucket either way — a one-line edit.
+#
+# FORMAT
+# ------
+#   <fixture-basename>  <reason>[,<reason>...]  <note — rest of line>
+#
+# Blank lines and lines starting with `#` are ignored. Fields are
+# whitespace-separated; the note is rest-of-line. (Until 0.1 this
+# read "lexed the way FigDown itself lexes `title`"; `title` now takes a
+# quoted string, so the comparison no longer holds and the note format is
+# stated on its own terms.) Reasons:
+#
+#   genre=<g>       the header genre is EXPERIMENTAL (spec §10, `CONSTRUCT-STATUS-TIERS`)
+#   construct=<k>   the case is a dedicated test of a demoted keyword, OR
+# of an EXPERIMENTAL genre-owned keyword —
+#                   `construct=role` is the flowchart role vocabulary (`FLOWCHART-ROLE-KEYWORDS`),
+#                   which is experimental because its genre is. 224 carries
+#                   the reason alone: its four headers are block/topology/
+#                   bitfield/flowchart, so the genre criterion does not reach
+#                   it, but its SUBJECT is the experimental keyword.
+#
+# Changing a fixture's status is now a FILE MOVE between the two
+# directories plus the matching line edit here. That is more expensive
+# than the one-line edit this file used to be, and it is the price of
+# file-level isolation; it is stated rather than hidden.
+
+default normative
+
+# --- A. header genre is EXPERIMENTAL --------------------------------------
+# (Size of this set, and of B and A ∩ B: `node conformance/run.js` prints it
+#  as `(N by genre, N by demoted construct, N both)`. It reads these very
+#  records, so it cannot disagree with them.)
+# flowchart
+011-header-genre-flowchart-flow   genre=flowchart   the flowchart genre header itself
+210-shape-diamond-geometry        genre=flowchart   diamond geometry scenario, authored as flowchart
+213-shape-back-edge-side-channel  genre=flowchart   square-on touch-down scenario, authored as flowchart
+220-flowchart-roles               genre=flowchart,construct=role  the three role keywords and the geometry derived from each (`FLOWCHART-ROLE-KEYWORDS`)
+221-flowchart-role-shape-override genre=flowchart,construct=role  shape= on a role line overrides the drawing only; the role stays the model
+222-flowchart-role-unstated       genre=flowchart,construct=role  a bare `node` under flowchart is role-UNSTATED, never a defaulted process (`UNSAFE-DEFAULT-ELIMINATION` §3)
+223-flowchart-role-errors         genre=flowchart,construct=role  every `node` rule governs a role line unchanged (id, label quoting, shape enum, options)
+224-flowchart-roles-genre-scoped  construct=role    the role keywords are rejected under block/topology/bitfield by `GENRE-NAMESPACE`'s allowlist (no per-keyword code)
+225-flowchart-flowline            genre=flowchart,construct=connector  `flowline` is the flowchart connector; every `edge` rule governs it unchanged (`GENRE-CONNECTOR-SPELLING`). The `plane=base` its last line also carried LEFT (`PAINT-ORDER-CONSTRUCT`) — incidental to the connector claim
+242-flowchart-subject-vocabulary  genre=flowchart   0.3 (`SUBJECT-VOCABULARY-SCOPE`/`SCENE-KEYWORD-MEMBERSHIP`): the KEEP half of the grid for this genre — `external` is the one subject word it declares, and its referent is ISO 5807 §9.4.2, not `block`'s
+243-flowchart-withdrawn-cells     genre=flowchart,construct=threshold,construct=band,construct=bundle  0.3 (`SCENE-KEYWORD-MEMBERSHIP`): the WITHDRAW half — `group`, `threshold`, `band` and `bundle`, each with the ground of its own cell; `node` is written alongside to pin that `GENRE-CONNECTOR-SPELLING`'s asymmetry keeps it
+247-flowchart-in-withdrawn        genre=flowchart   0.3 (`MEMBERSHIP-KEY-ACCEPTANCE`): `in=` is WITHDRAWN from this genre — `SCENE-KEYWORD-MEMBERSHIP` removed `group`, its only value domain, so every value was a dead end no spelling satisfied. All four acceptors are written, plus a `table` region to pin that `MARKER-TARGET-KINDS`'s region widening never reached `node`
+226-flowchart-edge-rejected       genre=flowchart,construct=connector  `edge` and `state` under flowchart are NAMED line errors, not `unrecognized line` (`GENRE-CONNECTOR-SPELLING`; header is 0.2 since `KEYWORD-RENAME-SCOPE` gated the rename to the version)
+235-flowchart-edge-legal-at-0-1   genre=flowchart,construct=connector  `edge` under `figdown 0.1 flowchart` STAYS legal — the rename is gated by the declared version (`KEYWORD-RENAME-SCOPE`)
+236-flowchart-flowline-requires-0-2  genre=flowchart,construct=connector  `flowline` under `figdown 0.1` is a line error NAMING the version, not a silent alias (`KEYWORD-RENAME-SCOPE`)
+237-mixed-version-sections        genre=flowchart,construct=connector  one file, `figdown 0.1` and `figdown 0.2` sections — the gate is PER SECTION (`KEYWORD-RENAME-SCOPE`, core `GENRE-NAMESPACE`)
+238-mixed-version-wrong-section   genre=flowchart,construct=connector  each spelling written in the wrong section: both are errors, each naming its own section's version (`KEYWORD-RENAME-SCOPE`)
+227-connector-words-genre-scoped  construct=connector  `flowline`/`transition`/`state` are rejected under block by the same allowlist, both directions (`GENRE-CONNECTOR-SPELLING`/`GENRE-NODE-SPELLING`)
+# statechart
+230-statechart-header             genre=statechart  the statechart genre header itself, and the scene default flow it does NOT override (`STATECHART-GENRE-SCOPE`)
+231-statechart-requires-0-2       genre=statechart  `figdown 0.1 statechart` is a NAMED version error, not `unknown genre` (core §13.7, `STATECHART-GENRE-SCOPE`)
+232-statechart-vocabulary-scoped  genre=statechart  the allowlist is the scene host set: flowchart's role keywords are rejected under it (`STATECHART-GENRE-SCOPE`)
+233-statechart-state-transition   genre=statechart,construct=connector  `state` and `transition` are the statechart vocabulary; `state` is `node` renamed (`GENRE-NODE-SPELLING`)
+234-statechart-old-spellings-rejected  genre=statechart,construct=connector  `node` and `edge` under statechart are NAMED line errors (`GENRE-NODE-SPELLING`)
+235-statechart-state-shape-derived  genre=statechart  0.4 (backlog 52): `state` derives `rounded` geometry from the directive (a statechart node has one kind, so there is no role to map), and an explicit `shape=` still overrides the DRAWING only — the flowchart precedent of 221 held for this genre
+244-statechart-withdrawn-cells    genre=statechart,construct=threshold,construct=band,construct=bundle  0.3 (`SUBJECT-VOCABULARY-SCOPE`/`SCENE-KEYWORD-MEMBERSHIP`): all five withdrawn cells. There is no KEEP fixture for this genre because it declares NO subject vocabulary at all — the empty declaration is what 230 and 233 already pin
+245-statechart-pinned-self-transition  genre=statechart,construct=connector  0.4 (backlog 64): a pinned state still draws its self-transition. The routing gate "neither endpoint is pinned" belongs to the CHANNEL route and used to swallow self-loops too, so `pin` silently deleted the arc and printed its trigger across the state's name. The MODEL is what this golden pins; the drawing is asserted by tools/shape-check.js on the v0.1 twin, conformance/cases/371-pin-self-edge-loop.fd
+248-statechart-in-withdrawn       genre=statechart  0.3 (`MEMBERSHIP-KEY-ACCEPTANCE`): `in=` is WITHDRAWN here on a RESERVATION, not merely because it is stranded — its future domain is a `state` id (UML 2.5.1 §14.2.3.4 composite states), so the fixture writes `in=<state id>`, the exact form the reservation is about
+# sequence
+280-sequence-header               genre=sequence   the `sequence` genre header itself, and NOTHING else — the token lands as a dispatch point and the document is a header with a blank body (`SEQUENCE-GENRE-VOCABULARY`)
+281-sequence-requires-0-4         genre=sequence   `figdown 0.3 sequence` is a NAMED version error, not `unknown genre` — answered by `STATECHART-GENRE-SCOPE`'s later-version search with no code added for the second case (core §13.7, `SEQUENCE-GENRE-VOCABULARY`)
+282-sequence-vocabulary-scoped    genre=sequence,genre=block  0.4 (`SEQUENCE-GENRE-VOCABULARY`): the allowlist row the genre did not have one increment ago, both directions in one file — `fragment`/`operand` under `block`, and the region openers and other genres' subject words under `sequence`
+283-sequence-message-model        genre=sequence,construct=connector  0.4: the `message` model golden — all three operators, the trailing label, a self-message `<->` (the [tail]/[head] positions it held are refused, case 970), `in=` and the presentation keys. What it pins is that `edges` stays EMPTY: a message is an occurrence with a place in the total order, not an edge (`SEQUENCE-ORDER-MODEL`)
+284-sequence-wrong-word           genre=sequence,construct=connector  0.4: `GENRE-CONNECTOR-SPELLING`/`GENRE-NODE-SPELLING` applied a fourth time — `node`/`edge` under `sequence` and `lifeline`/`message` under `block` are NAMED line errors in both directions, with no version gate because the GENRE requires figdown 0.4
+285-sequence-in-acceptors         genre=sequence   0.4 (`SEQUENCE-CONTAINMENT-SCOPE`): all FIVE acceptors of `in=` in one valid document — message, operand, lifeline, state, fragment — so the acceptor list is pinned by a model golden and not only by its errors. The `lifeline in=` form has no authored use anywhere and this is its only demonstrator
+286-sequence-in-errors            genre=sequence   0.4 (`SEQUENCE-CONTAINMENT-SCOPE`): the OBJECT rule — `in=` names a fragment or an operand id, and a lifeline id there is a specific mistake with its own sentence. `operand in=` is narrower still and refuses another operand
+287-sequence-fragment-type        genre=sequence   0.4: `type=` is MANDATORY on `fragment` and its twelve values are UML's InteractionOperatorKind taken whole. The clause number in the diagnostics is §17.12.15.3 — the fixture is also what pins that the FALSE §17.6.2 citation (standards-claims S024) is not printed to authors
+288-sequence-nesting-and-contiguity  genre=sequence   0.4 (`SEQUENCE-CONTAINMENT-SCOPE`): the ONE-LEVEL fragment nesting cap, new at this increment, beside the contiguity rule ported from the prototype. One offending line is reported once, against the DEEPEST container it splits, because that is the container whose `in=` repairs the document
+289-sequence-refusals             genre=sequence   0.4 (`UNDELIVERED-MESSAGE-MARKING`/`SEQUENCE-TIME-GAP`/`SEQUENCE-PARTICIPANT-GROUPING`): `gap`, `group` and `lost=` — refused, never withdrawn, so each carries its own diagnostic shape. `gap` is consulted before the typed-block-child exemption (it is both), and `lost=` fires on the unknown-option path because refusing it means adding NO key to OPT_KEYS
+290-sequence-message-direction    genre=sequence,genre=block,construct=connector  0.4: `--` is a line error on `message` and still parses on `edge` under `block` in the same file — the operator set is per genre for the same reason the keywords are. Endpoint resolution is pinned here too
+291-sequence-flow-rank-refused    genre=sequence   0.4 (draft §7): `flow` and `rank` get the PLAIN allowlist message, not one of the three named refusals, because their absence is a consequence of both axes being declaration-ordered rather than a ruling of its own
+292-sequence-declaration-order    genre=sequence   0.4 (`SEQUENCE-ORDER-MODEL`): the order-derivation golden. `messages` and `states` INTERLEAVE, so neither array alone is the trace and a model that lost the order would still look plausible; the per-element `line` and the array order that follows from it are the only record
+293-sequence-class-channel       genre=sequence   0.4 (`CLASS-CHANNEL-REACH`/`INTERIOR-LESS-ELEMENT-PAINT`): a `fill=`-only class reaches nothing on this genre's three interior-less members, and all three are pinned because they reach the model by three different parse paths. Until 0.4 the check ran over `edges` alone and a `message` is not an edge (`SEQUENCE-ORDER-MODEL`)
+294-sequence-class-meaning-only   genre=sequence   0.4 (`CLASS-CHANNEL-REACH`): the KEEP half — a class that claims a MEANING and declares NO paint is legal on every member. This is the genre's designed idiom, because `class` here carries what `group` (`SEQUENCE-PARTICIPANT-GROUPING`) and `lost=` (`UNDELIVERED-MESSAGE-MARKING`) were refused in favour of; it is what the genre's reference figure does, and it was a line error on an `edge` until `CLASS-PAINT-REQUIREMENT`'s second half retired
+295-sequence-state-operand-scope   genre=sequence   0.4 (backlog 35): the no-restatement check is OPERAND-SCOPED — state occurrences in DIFFERENT operands of one fragment are exclusive and do not restate each other, so an `alt` whose two branches both end in INIT parses. This is the case `examples/sequence/dhcp-lease.fd` had to carry in a description=
+296-sequence-state-restatement-errors   genre=sequence   0.4 (backlog 35): the KEEP half — the linear restatement and two occurrences in ONE operand are still line errors. (Until this release this also pinned an occurrence restating the state written OUTSIDE its fragment; a fragment boundary now resets the check, case 986.) Widening the check without pinning what it still refuses is how an over-strict rule becomes a silent one
+297-sequence-fragment-operand-id-collisions  genre=sequence   0.5 (`SEQUENCE-ID-COLLISION-ORDER`): fragment and operand ids collide with declarations written AFTER them — `lifeline f` after `fragment f` and `lifeline o` after `operand o` are `duplicate id`, as a `message id=` reusing either already was — and the same ids in a neighbouring section are no error, because the namespace is per section (core §1)
+298-sequence-fragment-range-rebased  genre=sequence,genre=block  0.5:the `(lines A–B)` range inside the operand-contiguity diagnostic is re-based to file line numbers in a document whose sequence section is not the first, matching the `Line N:` prefix it sits behind
+962-sequence-prototype-names     genre=sequence   0.5: the sequence half of normative `960` — `constructor`, `toString`, `valueOf`, `hasOwnProperty` and `__proto__` as lifeline, fragment, operand, class and state-scope ids parse and render like any other ids; until this increment `fragment __proto__` with a member threw and `class=__proto__` reached the shared prototype
+970-sequence-end-labels-refused genre=sequence   0.5: `[tail]` and `[head]` on a `message` are a line error — a UML Message has one name and no end labels (UML 2.5.1 §17.4.4.1); either position alone and both are refused, and the text goes in the message label or `note=`. Experimental because the genre is.
+971-sequence-operator-advice    genre=sequence   0.5: the "needs an operator" advice lists only `-> <- <->` under sequence, because `--` is a line error there; both scanner paths (with and without a [mid] label in view) are pinned. Experimental because the genre is.
+972-bundle-empty-members        genre=topology   0.5: an empty `bundle` member — `e1,,e2`, a leading or a trailing comma — is a line error, as an empty element already was in `rank` and `class=` (both pinned beside it); until this version it was dropped silently. Experimental because the genre is.
+973-group-encloses-rank-hint     genre=block      0.5: auto-layout puts a group's members on different ranks with a non-member between them and cannot separate it; the refusal ends with `rank <members>`, the line measured to clear it. Experimental because the hint reflects this engine's layout (group-aware rank assignment, engine-backlog item 32), not a conformance requirement.
+974-errors-fix-pointers        genre=topology   0.5: four diagnostics that named the wrong fix — a connector label written the `message` way on `edge`, an id-plus-label `signal`, a Hi-Z lane read as the retired `z=` key, a gap cycle past the largest double. Experimental because every construct it exercises (topology `edge`, timing `signal` and `gap`) is.
+977-errors-sequence-lost-scope  genre=sequence   0.5: a `state` whose `in=` names nothing has lost its scope and is compared with nothing (nor is the lifeline's next `state` compared with anything before it), so the unknown `in=` is the one error and no restatement is reported for either pair; a real restatement still is. Experimental because `sequence` and `state` are.
+986-sequence-restatement-fragment-boundary   genre=sequence   0.6: a fragment or operand BOUNDARY resets the state-restatement check — an IDLE after an `alt` whose operand wrote WAIT, and an IDLE inside an operand after an outer IDLE, are accepted; a repeat inside one operand and a repeat in one container with nothing between are still refused
+978-legacy-withdrawn-accepted  genre=flowchart construct=bundle construct=threshold construct=band  0.5: a spelling withdrawn from its genre at figdown 0.3 (`SCENE-KEYWORD-MEMBERSHIP`, `MEMBERSHIP-KEY-ACCEPTANCE`) is still accepted under a figdown 0.2 or earlier header — the header determines the language (core 13.0). Experimental because every word it exercises (bundle, threshold, band, a non-block group, external) is, in genres that are.
+979-legacy-plane-accepted  genre=topology construct=plane  0.5: `plane`, `z-index=` and `plane=` (on an element and on a class) are still the language under a figdown 0.2 or earlier header in the four scene genres — the header determines the language (core 13.0); under figdown 0.3 they are the named refusals of 918, 919 and 334. Experimental because `plane` was.
+# topology
+240-topology-subject-vocabulary   genre=topology,construct=bundle  0.3 (`SUBJECT-VOCABULARY-SCOPE`/`SCENE-KEYWORD-MEMBERSHIP`): the KEEP half of the grid for this genre — `group`, `external` and `bundle` all still parse
+249-in-legal-block-topology       genre=topology    0.3 (`MEMBERSHIP-KEY-ACCEPTANCE`): the KEEP half of the `in=` withdrawal — two sections, `block` and `topology`, both still resolving `in=` against a declared `group` id. A per-genre withdrawal is one declaration lapsing, never the key leaving the language
+241-topology-withdrawn-cells      genre=topology,construct=threshold,construct=band  0.3 (`SCENE-KEYWORD-MEMBERSHIP`): the WITHDRAW half — `threshold` and `band` with their per-cell diagnostics, plus the language-wide `plane` refusal pinned once in the genre that authored every `plane` in the tree
+251-edge-labels-three-positions   genre=topology    three edge-label positions, authored as topology
+258-edge-options                  genre=topology    edge option keys, authored as topology (the `plane` line and `plane=` it also carried LEFT, `PAINT-ORDER-CONSTRUCT` — incidental, and the subject is the option set)
+909-errors-band-chart-bundle      genre=topology,construct=chart error strings for band/chart/bundle — TWO sections (`SCENE-KEYWORD-MEMBERSHIP`), `block` for band/chart and `topology` for bundle, because the three no longer share a genre
+259-edge-order-preserved          genre=topology    written edge order, authored as topology
+265-enum-bare-experimental        construct=band,construct=chart  the two EXPERIMENTAL enum positions RULE 2.4 now reaches: `extend=` on a band, `type=` on a chart (`RULE-POSITION-ENUMERATION`). Its first section declared `topology` until 0.3 (`SCENE-KEYWORD-MEMBERSHIP`) and is REWRITTEN to `block`, the genre that still declares `band` — it is one of the two topology `band` occurrences the withdrawal cites, and both were fixtures
+271-external-bundle-member        genre=topology,construct=bundle both: a topology header AND the bundle member-rule test
+390-bundle-basic                  genre=topology,construct=bundle both: a topology header AND the bundle test
+391-bundle-member-errors          genre=topology,construct=bundle both: bundle member errors
+392-bundle-parallel-ambiguous     genre=topology,construct=bundle both: ambiguous parallel bundle member
+393-bundle-duplicate-id-rejected  genre=topology,construct=bundle both: duplicate bundle id
+394-bundle-member-reverse         genre=topology,construct=bundle both: reversed bundle member
+955-bundle-duplicate-member       genre=topology,construct=bundle both: `MEMBER-LIST-DUPLICATION`, the same resolved edge named twice in one bundle's member list — identical spelling and a reversed spelling both caught, because the check is on the resolved edge, not the string. Numbered 955, not in `39x`, because that band is exhausted (390-396 in use, 397-399 deleted by `EDGE-GEOMETRY-CONSTRUCTS` and not reused per the band's own rule)
+956-bundle-id-members             genre=topology,construct=bundle both: `CONNECTOR-IDENTITY-KEY`, a bundle whose members are CONNECTOR IDS — the parallel case the endpoint pair cannot address (case 392 pins that refusal), plus a mixed list where one member is an id and one is a pair. Numbered with 955 rather than in `39x` for the reason recorded there
+957-bundle-id-member-errors       genre=topology,construct=bundle both: `CONNECTOR-IDENTITY-KEY`, every way an id-form member fails — unknown id, an id naming a node, an id naming a bundle, a bare token that is not a legal id, an id and a pair resolving to ONE edge (`MEMBER-LIST-DUPLICATION` catches that with no rule of its own), and an id declared in a NEIGHBOURING SECTION, which is the unknown-id message because ids are unique per section
+958-bundle-lasso-encloses-pinned  genre=topology,construct=bundle both: `LASSO-ENCLOSURE-TRUTH`, a GEOMETRY-TIME refusal — pins put a non-member inside the bundle's lasso, which is the drawn extent of the members, so the drawing states a membership the source never declared. Golden is a `.geometry.txt` (the 369 precedent): the source parses clean and the defect exists only in the final coordinates
+959-bundle-lasso-encloses-auto    genre=topology,construct=bundle both: `LASSO-ENCLOSURE-TRUTH`, the same enclosure with NO author coordinate — auto-layout alone closes the lasso round a bystander and the separation pass has no free room to move it into, so the rule reports in the group band's own "could not separate" voice. The pair 958/959 pins both halves of the who-chose-the-position split
+# timing  (the genre was spelled `wave` until 0.1, `TIMING-GENRE-NAMING`)
+600-timing-alphabet               genre=timing      the timing signal alphabet
+601-timing-child-errors           genre=timing      timing child errors
+602-timing-no-signals             genre=timing      a timing block with no signals
+603-timing-lane-eq-token          genre=timing      `=` inside a timing lane token
+604-timing-data-gap-errors        genre=timing      data= count / empty / gap range (`TYPED-BLOCK-SILENT-FALLBACK`)
+605-timing-lane-retired-digits    genre=timing      lane digits 2-9 retirement diagnostic (`TIMING-LANE-ALPHABET`)
+606-timing-labels-retired         genre=timing      labels= → data= retirement diagnostic (`SIGNAL-DATA-KEY-SPELLING`)
+916-retired-wave-genre            genre=timing      the genre `wave` → `timing` retirement diagnostic (`TIMING-GENRE-NAMING`), in both positions: the header genre token and the block opener
+
+# --- B. dedicated test of a demoted keyword, or of an experimental
+# ---    genre-owned keyword. Some are listed under A above too, where
+# ---    the genre reason comes first; the runner prints how many ---------
+# role (220-223 are listed under A above; 224 is here only)
+# threshold / band   (`threshold` was spelled `guide` until 0.1, `THRESHOLD-KEYWORD-SPELLING`)
+370-threshold-basic               construct=threshold threshold, basic forms
+371-threshold-errors              construct=threshold threshold errors
+372-band-forms                    construct=band    band, the three forms
+373-band-errors                   construct=band    band errors
+374-threshold-percent-required    construct=threshold threshold requires a percentage offset=
+376-threshold-offset              construct=threshold 0.1: at= renamed offset= (no key with two value shapes)
+375-threshold-node-target         construct=threshold a threshold may target a node, not only a group
+914-retired-guide-keyword         construct=threshold guide → threshold retirement diagnostic (`THRESHOLD-KEYWORD-SPELLING`), plus the two-hop line → threshold
+# path / routing — NO RECORDS BELOW, deliberately
+# `EDGE-GEOMETRY-CONSTRUCTS` WITHDREW both keywords from the language, so there is no demoted
+# construct left for a fixture to be a dedicated test OF. HISTORICAL,
+# TEN fixtures were deleted (380, 381, 382, 383, 384, 385, 386,
+# 397, 398, 399) and ONE moved to `cases/` (913, renamed
+# `913-withdrawn-edge-geometry-keys`): its subject is a retirement
+# diagnostic, which §10 has always classified NORMATIVE. Eleven fixtures left this
+# directory in that release; ten of them left the suite.
+# This is what a WITHDRAWAL costs the suite, stated rather than absorbed:
+# 22 files removed from `experimental/` (ten `.fd` plus their goldens, and
+# the two files of the fixture that moved out), carrying 81 non-comment
+# lines of fixture input — none of which any second implementation was ever
+# obliged to run.
+# plane — ONE RECORD BELOW, and it is the retirement diagnostic
+# `PAINT-ORDER-CONSTRUCT` WITHDREW `plane`, `plane=` and `z-index=` from the
+# LANGUAGE, so — exactly as with `path`/`routing` above — there is no demoted
+# construct left for a fixture to be a dedicated test OF. The second exercise
+# of the withdrawal path, and it follows the first one line for line.
+# HISTORICAL: FIVE fixtures whose SUBJECT was `plane` had
+# nothing left to test and were DELETED — 124 (`z=` -> `z-index=`, pinning
+# `z-index=` as the LIVE spelling), 330 (paint order), 331 (duplicate plane
+# id, and `plane=` naming no declared plane), 332 (the 1-based default `z`
+# and an explicit override) and 333 (a non-integer `z` is a line error).
+# 264 went with them: its subject was `RULE-POSITION-ENUMERATION`'s one id position that tolerated a
+# quoted id, and that position WAS `edge … plane=`. `edge` has no id-valued
+# option key left — `DIRECTIVE_OPTS.edge` is `style class fill stroke label
+# taillabel headlabel note` — so the behaviour is unreachable rather than
+# rehostable, which is the test the 0.1 precedent applies: `118` and
+# `122` were KEPT and adjusted because their rules outlived the spellings
+# that illustrated them, and these six do not.
+# Twelve files left this directory, carrying 29 non-comment lines of fixture
+# input — none of which any second implementation was ever obliged to run.
+# The deleted NUMBERS are not reused, the 0.1 rule for the `38x` band.
+#
+# What survives is `334`, and only because its subject is a RETIREMENT
+# DIAGNOSTIC rather than the construct: §10 classifies a retired registration
+# NORMATIVE, and RULE 6.2 still binds a withdrawn spelling. It now carries the
+# WHOLE chain in one file — `plane`, `layer`, `layer=`, `plane=`, `z=` and
+# (new at this release) `z-index=`, which had no line of its own while 124
+# pinned it as live. Two of its hosts moved onto a plain `node`, the
+# `913-withdrawn-edge-geometry-keys` device: the `plane`
+# sweep runs ahead of the option scan and abandons the line, so a key written
+# on a `plane` line can no longer be reached at all.
+# ITS BUCKET IS AN OPEN QUESTION, recorded rather than settled. By the
+# 0.1 reading — `913` MOVED to `cases/` once its retired keys had no
+# experimental host left — `334` belongs in `cases/` too: its header is
+# `figdown 0.1 block` and nothing in it is experimental any more. It is left
+# here because 0.3 lands the language-wide `plane` refusals in
+# `cases/` directly, so the move would duplicate them rather than add
+# coverage; what `334` uniquely holds is the TWO-HOP chains (`layer` ->
+# `plane` -> withdrawn, `z=` -> `z-index=` -> withdrawn). Resolving it is a
+# file move plus this line.
+334-layer-retired                 construct=plane                 the whole plane/layer withdrawal chain: layer/layer= (`PLANE-KEYWORD-SPELLING`), z=/z-index= (`LANE-ALPHABET-KEY-RESERVATION`) and plane/plane= (`PAINT-ORDER-CONSTRUCT`). WRITES the retired spellings, do not migrate it
+919-withdrawn-plane-experimental-genres  genre=flowchart,genre=statechart,genre=timing,construct=plane  the EXPERIMENTAL half of 918: `plane` is refused by the retired-keyword sweep AHEAD of the genre allowlist, so "every genre" is a claim about all eight and is only checked if all eight are written. 918 holds the normative genres, 241 holds topology, this holds the other three — including `timing`, a REGION genre that never declared a scene keyword, which is what makes the message provably the `PAINT-ORDER-CONSTRUCT` sweep rather than an `SCENE-KEYWORD-MEMBERSHIP` per-cell withdrawal
+# chart (outside the conformance surface, §4.4; 909 is listed under A above)
+915-retired-chart-level           construct=chart   chart level= deletion diagnostic (`CHART-LEVEL-KEY`)
+700-chart-basic                   construct=chart   the chart block itself — held in this directory since before 0.1, under the SECOND mechanism the isolation ruling removed; it now runs on a default invocation like every other fixture
+701-chart-errors                  construct=chart   chart error strings — same history as 700
+# bundle (271 and 390-394 are listed under A above — all of them are in both sets)
+
+# A ∪ B is the whole of `conformance/experimental/`, and `cases/` is the
+# normative surface. For the sizes of A, B, A ∩ B and both corpora, run
+# `node conformance/run.js` — it derives all of them from the records above
+# and the directory contents. The A ∩ B MEMBERS are marked in place: every
+# record carrying both a `genre=` and a `construct=` reason is in it.
+#
+# (Until 0.1 a tally lived here. It was wrong in four ways at once —
+# it enumerated `381`, `398` and `399` as members of A ∩ B twenty lines
+# after recording their deletion — which is why the tally is gone rather
+# than corrected: a number no mechanism checks will drift again.)
+#
+# HISTORICAL — what past releases CHANGED, not what is true now:
+# 0.1 moved the 52 then-tagged fixtures out of `cases/` and added the
+# two `chart` fixtures (700, 701) that had been in this directory all along
+# under the second mechanism, taking B from 38 to 40 and the union from 52 to
+# 54. No fixture changed STATUS: what changed is where it lives and whether a
+# default run executes it. TOTAL RUN went 211 → 213; NORMATIVE stayed at 159.
+# 0.1 added four cases (419, 479, 520 normative; 916 experimental by
+# genre) and renamed six (476 and 600-606), so both totals grew and no case
+# changed bucket.
+# Only 331, 332 and 333 changed bucket when `bundle`/`plane` were demoted;
+# the other five additions to B were already experimental by genre. At
+# 0.1 the six new cases split 5 experimental (220-224, the role
+# vocabulary) and 1 normative (478 — `style=` leaving field/cell/signal is a
+# change to the NORMATIVE bitfield/table surface; only its `timing` third is
+# experimental, and a case's status follows what it TESTS).
+987-timing-signal-class   genre=timing   0.6: a timing signal joins a class with class= (stroke paints the wave, fill the data boxes); the model gains class on the signal, in written order, beside an explicit stroke=
+988-timing-signal-class-errors   genre=timing   0.6: class= on a signal is checked as on a field — an unknown id and two classes binding one paint channel are line errors
+989-timing-signal-class-gated   genre=timing   0.6: class= on a signal is a new spelling at figdown 0.6, so figdown 0.5 still refuses it and the message names the version

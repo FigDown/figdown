@@ -6,7 +6,7 @@
 //
 //   figdown.html          <- editor/figdown.html
 //   build-svg.js          <- tools/build-svg.js
-//   reference/**.md       <- read/0.5/**.md          (GENRE-REFERENCE-ADDRESS;
+//   reference/**.md       <- read/0.6/**.md          (GENRE-REFERENCE-ADDRESS;
 //                                                       repointed, STATECHART-GENRE-SCOPE,
 //                                                       DRAWN-ANNOTATION-FORM,
 //                                                       SEQUENCE-GENRE-VOCABULARY, and
@@ -22,10 +22,11 @@
 // time: `read/0.1/` is frozen at the bytes v0.1.0 shipped and hashed in
 // `archive/MANIFEST.tsv`, `read/0.2/` is the frozen figdown 0.2 contract, and
 // `read/0.3/` is the frozen figdown 0.3 contract, `read/0.4/` is the frozen
-// figdown 0.4 contract, and `read/0.5/` is the LIVE
+// figdown 0.4 contract, `read/0.5/` is the frozen figdown 0.5 contract, and
+// `read/0.6/` is the LIVE
 // contract this script
 // mirrors. The `figdown 0.1` reading is unchanged inside it — `Y` removes
-// nothing — plus what `figdown 0.2`, `0.3`, `0.4` and `0.5` added.
+// nothing — plus what `figdown 0.2`, `0.3`, `0.4`, `0.5` and `0.6` added.
 // `read/0.4/` is where erratum E1 (spec/ERRATA.md, GENRE-NAMESPACE) was discharged: it
 // states the layout-zone rule by NAMESPACE MEMBERSHIP rather than by textual
 // position, so the vendored mirror carries the corrected
@@ -33,20 +34,22 @@
 // `read/0.5/` (CONNECTOR-IDENTITY-KEY) is `read/0.4/` plus the connector handle's
 // reading rule — an id is what other constructs use to name an element, and
 // its spelling means nothing.
+// `read/0.6/` (COLSPAN-EMPTY-CELL-SPELLING/POSITIONAL-FLAG-SPELLING, 0.6/154) is `read/0.5/` plus the two table
+// spellings: the merge token `<<` and the row mark `mark=highlight`.
 // The bundle still needs its own copy, because `skill/figdown/`
 // is copied standalone into `~/.claude/skills/` and must work with no network
 // and no repository, so a path out of the bundle would dangle. That is a
 // fourth vendored copy of a text this project has already shipped SEVEN
 // four-copy-drift incidents against, so it is generated here and byte-gated by
 // `tools/skill-coverage.js` (check 0, VENDOR). Never hand-edit
-// `skill/figdown/reference/`; edit `read/0.5/` and re-run this script.
+// `skill/figdown/reference/`; edit `read/0.6/` and re-run this script.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const DEST = path.join(ROOT, 'skill', 'figdown');
-const READ_SRC = path.join(ROOT, 'read', '0.5');
+const READ_SRC = path.join(ROOT, 'read', '0.6');
 const REF_DEST = path.join(DEST, 'reference');
 
 fs.mkdirSync(DEST, { recursive: true });
@@ -58,7 +61,7 @@ for (const [src, dst] of [
   console.log('OK  ' + path.relative(ROOT, dst));
 }
 
-// reference/: mirror read/0.5/ exactly. Files that no longer exist upstream are
+// reference/: mirror read/0.6/ exactly. Files that no longer exist upstream are
 // DELETED here, because a stale leftover is the same defect as a stale copy —
 // SKILL.md's router would go on naming a file that source no longer has.
 function mirror(srcDir, dstDir) {

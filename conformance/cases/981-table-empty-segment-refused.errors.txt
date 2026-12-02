@@ -1,0 +1,2 @@
+Line 13: colspan cannot start in the first column
+Line 8: an empty segment (`||`) is not a merge from figdown 0.6 — write `<<` in the cell that merges into the one on its left (`| A | << |`), or put a space between the pipes for an ordinary empty cell. A section that declares figdown 0.5 or earlier still reads `||` as a merge: the header names the language the document was written in

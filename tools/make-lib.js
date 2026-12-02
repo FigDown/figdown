@@ -148,11 +148,11 @@ function render(text, opts) {
   if (p.errors.length) return { svg: null, errors: p.errors };
   if (!p.docs.length) return { svg: null, errors: [] };
   var rs = p.docs.map(function (d) { return __engine.render(d, opts); });
-  var errs = [];
-  for (var i = 0; i < rs.length; i++) errs = errs.concat(rs[i].errs || []);
+  var errs = [], warns = [];
+  for (var i = 0; i < rs.length; i++) { errs = errs.concat(rs[i].errs || []); warns = warns.concat(rs[i].warns || []); }
   if (errs.length) return { svg: null, errors: errs };
   var svg = rs.length > 1 ? __engine.stackSectionSvgs(rs) : rs[0].svg;
-  return { svg: __a11y(svg, p.docs[0], opts), errors: [] };
+  return { svg: __a11y(svg, p.docs[0], opts), errors: [], warnings: warns };
 }
 // The accessibility profile's emission (spec/figdown-a11y.md; ACCESSIBILITY-PROFILE).
 // Applied to the FINISHED root, never inside a per-section render: ACCESSIBILITY-PROFILE gives
@@ -174,7 +174,7 @@ function renderDocs(docs, opts) {
   return __a11y(__engine.stackSectionSvgs(docs.map(function (d) { return __engine.render(d, opts); })),
                 docs[0], opts);
 }
-// artifact(text) -> { svg, errors }  svg is the full self-carrying SVG:
+// artifact(text) -> { svg, errors, warnings }  svg is the full self-carrying SVG:
 // the render plus a <metadata id="figdown-source"> block
 // embedding the source text, the SHA-256 OF THAT SOURCE, and the engine
 // version that rendered it (same convention as tools/build-svg.js; spec §7).
@@ -195,7 +195,7 @@ function artifact(text, opts) {
   var meta = '<metadata id="figdown-source" data-sha256="' + __sha256hex(src) + '"'
     + ' data-engine-version="' + VERSION + '"' + optAttr + '><![CDATA[\\n'
     + src.replace(/]]>/g, ']]]]><![CDATA[>') + '\\n]]></metadata>';
-  return { svg: p.svg.replace(/<\\/svg>$/, function () { return meta + '</svg>'; }), errors: [] };
+  return { svg: p.svg.replace(/<\\/svg>$/, function () { return meta + '</svg>'; }), errors: [], warnings: p.warnings };
 }
 `;
 

@@ -25,12 +25,12 @@
 #
 # `flowchart` and `statechart` declare 0.2 because the genres do; `timing`
 # is legal from 0.1 (spelled `wave` until 0.1, `TIMING-GENRE-NAMING`).
-figdown 0.2 flowchart
+figdown 0.3 flowchart
 node a "A"
 plane over "Overlay"
 flowline a -> a plane=over
 
-figdown 0.2 statechart
+figdown 0.3 statechart
 state idle "IDLE"
 plane over "Overlay"
 transition idle -[tick]-> idle plane=over

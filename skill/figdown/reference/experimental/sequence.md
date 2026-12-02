@@ -119,7 +119,11 @@ id of its own. The quoted name is **mandatory** — a state occurrence with no
 name asserts nothing.
 
 Two consecutive `state` lines naming the same lifeline and the same name are a
-line error: a state that has not changed is never restated.
+line error: a state that has not changed is never restated. The comparison is
+only between a lifeline's previous `state` and the next one in the SAME container
+with no `fragment` or `operand` between them: a fragment boundary resets it,
+because which branch ran is not in the figure (`IDLE`, an operand writing
+`WAIT`, then `IDLE` again is a real transition back).
 
 ## `fragment` and `operand`: `type=` is mandatory
 
@@ -183,6 +187,12 @@ and the replacement. They are listed here so you do not reach for them.
   was sent and not delivered, declare `class dropped "Sent, never delivered"`,
   put `class=dropped` on the message, and put the per-message reason in
   `description=`.
+
+**There is no spelling for a phase bracket** (a titled box around a run of
+messages that states no ordering, as RFC 8446's Key Exchange / Authentication
+brackets do). It is a known gap, not a refusal. Write the phase name in the
+first message's label of the run, or in `description=`; do not use a `fragment`
+whose operator the figure does not mean.
 
 ## A whole document
 

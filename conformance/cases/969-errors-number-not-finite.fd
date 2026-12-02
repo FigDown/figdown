@@ -1,7 +1,7 @@
 # core §12.5.1 — A NUMBER MUST BE A FINITE NUMBER.
 #
 # Each value below matches its position's plain-decimal grammar and is
-# 400 digits long, past the largest double (~1.8e308). Until this release
+# 400 digits long, past the largest double (~1.8e308). Until 0.5
 # `pin at=` and table `width` drew `Infinity` coordinates, a classic
 # `field` never finished, and `word=` exhausted memory; the rest were
 # refused with a message that printed "Infinity". Each is now one line
