@@ -1,0 +1,4 @@
+figdown 0.6 bitfield
+bitfield h "Header" word=8 numbering=msb0
+field "C=0":1,"Rsvd=0":3,len:4 # 0.6: a quoted = is text, not the option separator
+field "a=b" 8 fill=#eee

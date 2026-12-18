@@ -1,0 +1,19 @@
+# E1: a group endpoint is the group AS A UNIT. Three shapes have
+# no such reading and are line errors by name, never drawn as something else:
+# an edge between a group and its own member (containment is not an edge), an
+# edge from a group to itself, and an edge to a group that has no members
+# (there is no band to end on). An unknown id is still the dangling-endpoint
+# error (group ids are now suggestion candidates; `gg` is too short for one).
+figdown 0.7 block
+group g "G"
+node a "A" in=g
+node b "B" in=g
+group z "Empty"
+node x "X"
+edge a -> g
+edge g -- b
+edge g -> g
+edge x -> z
+edge z -> g
+edge x -> gg
+edge x -> g

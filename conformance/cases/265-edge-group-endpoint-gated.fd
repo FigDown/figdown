@@ -1,0 +1,11 @@
+# E1, the other direction (core §13.7.2a, §13.7.7): the header
+# decides the language. Under `figdown 0.6` and earlier a group is not an edge
+# endpoint and the line is the error it always was, word for word (case 257
+# pins the same text under `figdown 0.1`). The same lines under `figdown 0.7`
+# are case 258.
+figdown 0.6 block
+group g "G"
+node a "A" in=g
+node x "X"
+edge x -> g
+edge g -- x

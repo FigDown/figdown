@@ -113,7 +113,7 @@ carrying the same construct into `block`.
 | `external` | `external <id> ["label"]` | T | NORMATIVE | **none** | never drawn (`EXTERNAL-EDGE-ENDPOINTS`); since 0.1 it took no paint key — `color=` was its only one and it is retired (`COLOUR-KEY-STATUS`) — and since 0.3 (`PAINT-ORDER-CONSTRUCT`) it takes **no option key at all**: `plane=` was its last one. No `note=` — it puts nothing on the page, so there is nothing for a note to stand beside |
 | `edge` | `edge <a> [tail] <op> [head] <b>` | T | NORMATIVE | `stroke` `style` `class` `note` (requires `figdown 0.3`) `id` (requires `figdown 0.5`) | op is written form; `[mid]` splits the operator; all three labels take the line's colour (`LABEL-COLOUR-SOURCE`); an edge is a LINK, physical or logical |
 | `bundle` | `bundle <id> ["label"] <member>,<member>` | T | **EXPERIMENTAL** | `stroke` `style` | a LAG, an ECMP set, an EVPN Ethernet Segment — see the declaration below. Ring drawn dashed; a member is an endpoint pair `a--b` **or**, from `figdown 0.5`, a connector `id` (`CONNECTOR-IDENTITY-KEY`); member list is ONE whitespace-free comma-delimited token (the space form was RETIRED at 0.1) with no empty member (`a--b,,c--d` and a leading or trailing comma are a line error since 0.5, as in `rank` and `class=`); no `fill=` — a ring has no interior (SYNTAX-STYLE §8.4) |
-| `class` | `class <id> "<meaning>"` | H | NORMATIVE | `fill` `stroke` `style` | the meaning FIELD is REQUIRED, its VALUE may be `""` (= no meaning claimed, no legend entry — `CLASS-EMPTY-MEANING`); a class an `edge` joins must not declare `fill=` without `stroke=` — an edge has no interior, so the two name ONE channel (`INTERIOR-LESS-ELEMENT-PAINT`). Declaring NO paint is legal: the class claims a meaning and the edge keeps its default line (`CLASS-PAINT-REQUIREMENT`'s second half RETIRED at 0.4, `CLASS-CHANNEL-REACH`) |
+| `class` | `class <id> "<meaning>"` | H | NORMATIVE | `fill` `stroke` `style` `weight` (from `figdown 0.7`) | the meaning FIELD is REQUIRED, its VALUE may be `""` (= no meaning claimed, no legend entry — `CLASS-EMPTY-MEANING`); a class an `edge` joins must not declare `fill=` without `stroke=` — an edge has no interior, so the two name ONE channel (`INTERIOR-LESS-ELEMENT-PAINT`). Declaring NO paint is legal: the class claims a meaning and the edge keeps its default line (`CLASS-PAINT-REQUIREMENT`'s second half RETIRED at 0.4, `CLASS-CHANNEL-REACH`) |
 | `flow` | `flow right\|down\|left\|up` | H | NORMATIVE | — | **`right`** |
 | `rank` | `rank <id>,<id>[,<id>…]` | H | NORMATIVE | — | two or more ids in ONE whitespace-free comma-delimited token; the space form was RETIRED at 0.1; the rest of the line is reserved for future options |
 | `layout` | `layout` | C | NORMATIVE | — | opens the layout zone (§3) |
@@ -177,6 +177,15 @@ figures actually have, is a question that could not even be asked while the
 sentence "one nesting level" belonged to no genre. It is this genre's
 question to answer, in this document, and answering it would not touch
 `block`.
+
+**A group may be an edge endpoint from `figdown 0.7`**. The
+rule is `block`'s, declared here in this genre's own right
+([../block.md](../block.md) §"A group as an endpoint"): the edge is one
+link to the group as a unit, drawn ending on the band, never one link per
+member; a group↔own-member edge, a group→itself edge and an edge to a
+group with no members are line errors; before `figdown 0.7` the endpoint is
+the line error it was. In this domain it reads as a link into a site or POD
+whose attachment device the figure does not state.
 
 #### `external` — NORMATIVE
 

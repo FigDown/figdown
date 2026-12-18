@@ -1,0 +1,1 @@
+Line 7: signal does not take class= under figdown 0.5: a class on a signal needs figdown 0.6, so an engine held to the version this document declares would refuse it. Raise the header to figdown 0.6 (and join the class with `signal <name> <lane> class=<id>`), or keep the header and write `stroke=`/`fill=` on the signal

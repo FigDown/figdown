@@ -569,6 +569,76 @@ branch working as specified. Each change above is entered in full, with its
 measurements, in the development entries below. This paragraph is the summary
 that ships.
 
+## 0.7  (2026-12-18, releasing as `v0.7.0`)
+
+The seventh released language version, and the project's **sixth `Y`**. It
+adds **two things, both gated at `figdown 0.7`**: in `block` and `topology` an
+`edge` may name a **group** as an endpoint (one relation with the group as a
+unit, drawn ending on its band), and a `class` may set **line weight**,
+`weight=thin|normal|thick`, which every member's outline or line and the
+legend sample take. It removes nothing a document that declares
+`figdown 0.1`–`0.6` can write, and adds no keyword and no genre. The group
+endpoint is the first language number moved for a meaning rather than a new
+spelling (core §13.7.2a records the exception). Nothing makes a document
+raise its header.
+
+**Three changes act on documents that do not move their header**, and none is
+version-gated. They are the sentences to read first.
+
+1. **A quoted `=` is text, and an option key carries no quotes**. A compact field `"C=0":1` is now the field
+   `C=0`; a token whose key or `=` is inside quotes (`"fill"=red`,
+   `fil"l=r"ed`) is no longer read as an option and is the line error
+   `unexpected argument`. Write the key bare: `fill=red`. Parse over the 662
+   tracked sources changed no model and no error set.
+2. **Two line-drawing fixes**. The two edges of
+   one node pair are no longer sent to a margin corridor as if they were one
+   line drawn twice; and a straight line between two **pinned** nodes that
+   face each other runs square across the gap when that line is clean.
+   Seven shipped figures changed their drawing: `examples/quic` (below) and
+   `examples/hash-chaining`, `examples/patterns/erd-a`,
+   `examples/pvlan-flows`, `examples/showcase/tcp-state-machine`,
+   `examples/srl-evpn-irb`, `examples/statechart/dhcp-client`, each by one to
+   three lines becoming exactly vertical or horizontal. Move a pin to get the
+   old slant back.
+3. **A `bitfield` continuation box names its field**: the
+   second box of a wrapped field reads `NAME (cont.)`, cut to a prefix and
+   `…` when it does not fit. `examples/quic` is the shipped figure that
+   changes.
+
+Everything else refuses nothing new: under a header older than `0.7`, an edge
+to a group and a `weight=` are line errors that name `figdown 0.7` and the
+one-step fix; one fault under a too-old header reports one error; a "did you
+mean" never suggests a key the header lacks; a group named in `rank` or a
+`bundle` member is reported as a group.
+
+**Known limit.** An edge to a group that skips a rank is routed round obstacles
+rather than through the corridor router, so another long edge can cross its
+arrowhead. Keep the other end in the next rank (`rank`, `pin`).
+
+**Not in this release.** The rest of the endpoint model — an edge to a table,
+row, cell or field (stage 2) and to an edge (stage 3) — moves to `figdown 0.8`
+by owner decision (2026-12-18).
+
+**The reading contract.** [`read/0.7/`](../read/0.7/reading.md) is the reading
+contract for `figdown 0.7` and is the **live** one from this release on:
+`read/0.6/` is frozen at the bytes `v0.6.0` shipped and is never edited again,
+on the same terms as `read/0.1/`–`read/0.5/`.
+
+**The archive (§13.5).**
+
+| | |
+|---|---|
+| **tag** | `v0.7.0` — created by the release act |
+| **runnable page** | `archive/0.7/figdown.html` — the published engine stamped `0.7.0` |
+
+`node tools/archive-check.js --write 0.7` appends the `0.7` rows to
+[`archive/MANIFEST.tsv`](../archive/MANIFEST.tsv), after which `gate:archive`
+holds them byte-frozen. An engine that stops at `0.6` rejects a `figdown 0.7`
+document by name (`unsupported version "0.7"`), which is core §13.0.1's `Y` < `y`
+branch working as specified. Each change above is entered in full, with its
+measurements, in the development entries below. This paragraph is the summary
+that ships.
+
 ## Entry format
 
 ```
@@ -1351,5 +1421,42 @@ Example: `figdown 0.5 table` … `| Route || Forwarding || |` and `cell 2 highli
 Ruling:  core §13.0 (a new spelling is a `Y`), §13.7.2a, §13.7.2b, §13.7.6; the
          development entries 0.5 … 0.6 below carry each
          ruling and its corpus measurement.
+
+---
+
+## 0.6 → 0.7  (2026-12-18, what a document must change to declare `figdown 0.7`)
+Change:  **NOTHING IS FORCED BY THE HEADER, AND THREE CHANGES ACT WITHOUT IT.**
+         A `figdown 0.6` document does not have to move: every document legal
+         at `v0.6.0` parses to the same model under this release, except a
+         token that put quotes round an option key or its `=` (item 3).
+         `figdown 0.7` buys two things and takes nothing away (items 1–2 need
+         a header of `figdown 0.7`; items 3–5 do not read the header).
+
+         **1. An `edge` may end on a group**, in `block` and
+         `topology`: one relation with the group as a unit. A group and its
+         own member, a group and itself, and a group with no members are line
+         errors. The model's `a`/`b` may now hold a group id; a consumer must
+         not expand it into members.
+         **2. `weight=thin|normal|thick` on a `class`**: half,
+         equal to or twice the default line, on every member and in the
+         legend. On an element it is a line error naming the class form; a
+         `field`, `cell` or `signal` takes no weight.
+         **3. Quoted keys and a quoted `=` are not options**: `"C=0":1` is the field `C=0`; `"fill"=red` is the
+         error `unexpected argument`.
+         **4. A line between two pinned nodes runs square when clean, and the
+         two edges of one pair are not a corridor conflict**.
+         **5. A `bitfield` continuation box reads `NAME (cont.)`**.
+
+Rewrite: Nothing is forced. To move a document up, change the header to
+         `figdown 0.7`; nothing else in it changes meaning. Whatever the
+         header, write an option key bare: `"fill"=red` → `fill=red`.
+
+Example: `figdown 0.6 block` … `edge mgmt -> cp1` (a member, standing in for
+         the group) → `figdown 0.7 block` … `edge mgmt -> cp` (the group);
+         `class main "Primary link" weight=thick` + `class=main`.
+
+Ruling:  core §2.7, §5, §13.7.2a, §13.7.7; `genres/block.md` §"A group as an
+         endpoint"; the development entries 0.6 … 0.7 below
+         carry each ruling and its corpus measurement.
 
 ---

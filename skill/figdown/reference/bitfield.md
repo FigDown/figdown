@@ -47,7 +47,8 @@ than `word=` spans rows by itself — declare it once, never split it by hand.
 It draws as ONE box with its name written once. The single exception is a
 field that starts mid-row and ends at or before that column on the next row:
 its two pieces touch only at a corner, so they draw as two boxes, the first
-carrying the name and the second an italic `(cont.)`. Both are still one
+carrying the name and the second an italic `NAME (cont.)` (the name cut
+short, or dropped, when the box is too narrow). Both are still one
 field; never split it to "fix" the picture.
 
 **`present=` is a tri-state, and the value is prose.** The key absent means
@@ -109,6 +110,10 @@ source. Use a single-row `table` or a `node` sequence instead.
 | Line | Purpose |
 |---|---|
 | `bitfield <id> "<title>" word=<bits> numbering=msb0` | opens the block; `numbering=lsb0` is the other value |
+| `field "<name>" <width>` | one field; `<width>` is a bit count, or `*` for "the rest of the row" — at most one `*` per block |
+| `field "<name>" <width> index=0..7` | one ELEMENT of a repeated run; the engine draws the first element, the elision and the last, indices appended to your label |
+| `field a:1,b:2,"Long Name":16` | compact list, same line |
+| `break` | end the drawing row early |
 
 The block title is a string and takes **quotes**; `numbering=` takes a bare
 value (`msb0` / `lsb0`), never `numbering="msb0"`. A `field` width may be
@@ -116,15 +121,13 @@ quoted or bare — it is a number, so the quotes change nothing. Inside
 `index=`, the word `step` is RESERVED for a future stepped range and is a
 line error today; if the last index is prose that needs the idea, write it
 another way (`index="0..7 in steps of 2"`).
-| `field "<name>" <width>` | one field; `<width>` is a bit count, or `*` for "the rest of the row" — at most one `*` per block |
-| `field "<name>" <width> index=0..7` | one ELEMENT of a repeated run; the engine draws the first element, the elision and the last, indices appended to your label |
-| `field a:1,b:2,"Long Name":16` | compact list, same line |
-| `break` | end the drawing row early |
 
 Field options: `fill=` `stroke=` `class=` `description=` `present=` `index=`.
 `style=` is **not** among them: on a field the dash *is* conditional
 presence, so a per-field style could erase the only mark that carries it.
-A per-field dash comes from `present=` only.
+A per-field dash comes from `present=` only. A class that reaches a field must carry `fill=` or `stroke=`: a
+`style=`-only or `weight=`-only class is an error there, because a field is
+drawn on the block's grid and has neither channel.
 
 Reading a bitfield someone else wrote — bit-number arithmetic, `present=`
 branching, repetition — is `reading.md`.

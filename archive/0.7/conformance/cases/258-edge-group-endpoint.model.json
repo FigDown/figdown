@@ -1,0 +1,128 @@
+{
+  "header": {
+    "version": "0.7",
+    "genre": "block"
+  },
+  "flow": "right",
+  "classes": [],
+  "planes": [
+    {
+      "id": "base",
+      "z": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "rib",
+      "label": "RIB",
+      "shape": "box",
+      "group": "cp",
+      "plane": "base",
+      "line": 8
+    },
+    {
+      "id": "fibm",
+      "label": "FIB manager",
+      "shape": "box",
+      "group": "cp",
+      "plane": "base",
+      "line": 9
+    },
+    {
+      "id": "parse",
+      "label": "Parser",
+      "shape": "box",
+      "group": "dp",
+      "plane": "base",
+      "line": 11
+    },
+    {
+      "id": "lkp",
+      "label": "Lookup",
+      "shape": "box",
+      "group": "dp",
+      "plane": "base",
+      "line": 12
+    },
+    {
+      "id": "mgmt",
+      "label": "Management",
+      "shape": "box",
+      "plane": "base",
+      "line": 13
+    }
+  ],
+  "groups": [
+    {
+      "id": "cp",
+      "label": "Control plane",
+      "line": 7
+    },
+    {
+      "id": "dp",
+      "label": "Data plane",
+      "line": 10
+    }
+  ],
+  "edges": [
+    {
+      "a": "rib",
+      "op": "->",
+      "b": "fibm",
+      "plane": "base",
+      "line": 14
+    },
+    {
+      "a": "parse",
+      "op": "->",
+      "b": "lkp",
+      "plane": "base",
+      "line": 15
+    },
+    {
+      "a": "mgmt",
+      "op": "->",
+      "b": "cp",
+      "plane": "base",
+      "line": 16
+    },
+    {
+      "a": "cp",
+      "op": "->",
+      "b": "dp",
+      "mid": "programs",
+      "plane": "base",
+      "line": 17
+    },
+    {
+      "a": "dp",
+      "op": "->",
+      "b": "cp",
+      "mid": "punt",
+      "plane": "base",
+      "style": "dashed",
+      "line": 18
+    },
+    {
+      "a": "mgmt",
+      "op": "--",
+      "b": "dp",
+      "plane": "base",
+      "line": 19
+    },
+    {
+      "id": "oam",
+      "a": "dp",
+      "op": "<->",
+      "b": "mgmt",
+      "plane": "base",
+      "line": 20
+    }
+  ],
+  "ranks": [],
+  "pins": [],
+  "thresholds": [],
+  "bands": [],
+  "bundles": [],
+  "regions": []
+}

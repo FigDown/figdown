@@ -1,8 +1,8 @@
-// figdown.mjs — FigDown embeddable library (0.6.0)
+// figdown.mjs — FigDown embeddable library (0.7.0)
 // GENERATED FILE, DO NOT EDIT. Built from editor/figdown.html.
 // Regenerate with: node tools/make-lib.js
 'use strict';
-var VERSION = "0.6.0";
+var VERSION = "0.7.0";
 
 // ---- engine (extracted verbatim from editor/figdown.html) ----
 var __engine = (function () {
@@ -32,7 +32,7 @@ function protoless(o){
 // input to that promise, and under core §13 a 0.x renderer may differ from
 // the next — which makes the recorded version the only thing that can
 // explain a diff between two renderings of one source.
-const FIGDOWN_VERSION = '0.6.0';
+const FIGDOWN_VERSION = '0.7.0';
 // `TYPED-BLOCK-TITLE-CANVAS`: a `Z`-only dev bump — RENDERER ONLY, no keyword, no
 // option key, no model field, so `figdown 0.5` still names one language. A
 // typed block's own title (bitfield/table/timing/chart) now joins the
@@ -90,7 +90,12 @@ const FIGDOWN_VERSION = '0.6.0';
 // language number is `id=` on the four scene connectors: core §13.0 makes an
 // added option key a `Y` and never a `Z`, because `figdown 0.4` must not name
 // two languages — the one v0.4 published and the one with `id=`.
-const LANG_VERSIONS = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6'];
+// E1 (owner decisions 2026-12-08): `figdown 0.7` joins the set
+// for a GROUP AS AN EDGE ENDPOINT. It adds no spelling, and core §13.7.2a's
+// letter would leave it ungated; it is gated because every ground that section
+// gives for gating a key holds here too (`read/0.6/` describes no such edge,
+// `archive/0.6` refuses one, and a `figdown 0.1` golden pins the refusal).
+const LANG_VERSIONS = ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7'];
 // Position of a version in release order. Versions are ORDERED by this index,
 // never as strings: '0.10' < '0.9' as text.
 const verIdx=v=>LANG_VERSIONS.indexOf(v);
@@ -148,12 +153,40 @@ const MARK_VERSION=(have)=>'mark= requires figdown '+ROWMARK_VERSION+' (this doc
 // (core §13.7.2a): under an older one `class=` on a signal stays an unknown
 // option for that directive.
 const SIGNALCLASS_VERSION='0.6';
+// 0.7 (owner decision 2026-12-18): `weight=` on a `class` — the line
+// weight of the members' outline or line, thin|normal|thick. Line weight is a
+// channel that survives grey-scale print, as the dash does; three fixed
+// values keep every figure on one scale. It is a CLASS channel only: an
+// element reaches it by joining a class, so the weight always has a meaning
+// in the legend. A new spelling gates on the header (core §13.7.2a).
+// A group as an edge endpoint needs figdown 0.7. Until the release
+// review (2026-12-18) the refusal kept its v0.1 words ("group edges are not
+// in v0.1"), which under a 0.6 header named the wrong version and hid the way
+// out; it now names both, as every other version gate does.
+const GROUP_END_GATED=(id,have)=>'edge endpoint "'+id+'" is a group — a group endpoint requires figdown 0.7 (this document declares '+(have||'an older version')+'): raise the header to figdown 0.7, or connect to a member node';
+const WEIGHT_VERSION='0.7';
+const WEIGHT_VERSION_MSG=(have)=>'weight= requires figdown '+WEIGHT_VERSION+' (this document declares '+have+'): line weight is not a channel under figdown '+have+'. Raise the header to figdown '+WEIGHT_VERSION+', or keep it and tell the members apart with style=dashed|dotted';
+const WEIGHT_ON_ELEMENT=(k)=>k+' does not take weight= — line weight is a class channel: declare class <id> "<meaning>" weight=thin|normal|thick and write class=<id> on the '+k+', so the legend says what the weight means';
+const WEIGHTS=['thin','normal','thick'];
+// stroke-width factor on the member's own default width
+const WEIGHT_K={thin:0.5,normal:1,thick:2};
+// the stroke width a member is drawn at: its default times its weight
+const weightW=(w,def)=>w&&WEIGHT_K[w]?Math.round(def*WEIGHT_K[w]*100)/100:def;
+// a `stroke-width` attribute for a member drawn at the SVG default width (1):
+// absent unless a weight moves it, so unweighted figures keep their bytes
+const weightAttr=(w)=>{ const v=weightW(w,1); return v===1?'':' stroke-width="'+v+'"'; };
 const signalClassKey=ver=>verIdx(ver)>=verIdx(SIGNALCLASS_VERSION);
 // `description=` on a NODE: documentation prose for the machine,
 // drawn as no ink and written as an SVG <title> inside the node's group. The
 // key already exists on `field` and on the `sequence` directives; this adds the
 // node of the four node genres. It needs figdown 0.6, so a document written
 // against an earlier header keeps its error and no earlier reading changes.
+// E1: an `edge` may end on a GROUP. The edge states ONE relation
+// with the group as a unit and is drawn as one line to the band; it is never
+// read as one edge per member. Under an older header the endpoint stays the
+// line error it always was, word for word (conformance 257).
+const GROUPEND_VERSION='0.7';
+const groupEndpoint=ver=>verIdx(ver)>=verIdx(GROUPEND_VERSION);
 const NODEDESC_VERSION='0.6';
 const nodeDescKey=ver=>verIdx(ver)>=verIdx(NODEDESC_VERSION);
 const NODEDESC_GENRES=new Set(['block','topology','flowchart','statechart']);
@@ -197,7 +230,10 @@ const GENRES_BY_VERSION = {
   // 0.6 (owner decision 2026-11-13, `COLSPAN-EMPTY-CELL-SPELLING`): `0.6` adds NO genre, for
   // the reason `0.5` added none. The version moved for a table SPELLING: a
   // merged cell is the token `<<` and the zero-length segment is refused.
-  '0.6': ['block','topology','flowchart','bitfield','table','timing','statechart','sequence']
+  '0.6': ['block','topology','flowchart','bitfield','table','timing','statechart','sequence'],
+  // E1: `0.7` adds NO genre. The version moved for what an
+  // `edge` may name: a group, as a unit.
+  '0.7': ['block','topology','flowchart','bitfield','table','timing','statechart','sequence']
 };
 protoless(GENRES_BY_VERSION);
 // The version an OPTION KEY first becomes legal in — the `CONNECTOR_MIN_VERSION`
@@ -225,7 +261,7 @@ protoless(GENRES_BY_VERSION);
 // gates, and `id=` (`CONNECTOR-IDENTITY-KEY`) is the first key gated under the restated rule.
 // `CONNECTOR-IDENTITY-KEY`: `id=` — the connector's optional handle. It has no prior
 // meaning of any kind; it is gated because it is a new spelling.
-const OPT_MIN_VERSION={note:'0.3',id:'0.5',mark:'0.6'};
+const OPT_MIN_VERSION={note:'0.3',id:'0.5',mark:'0.6',weight:'0.7'};
 protoless(OPT_MIN_VERSION);
 // True when the document's declared version is older than the key's own.
 // A document with no parsable header has already been diagnosed on line 1, so
@@ -494,7 +530,7 @@ function didYouMean(word, cands){
 }
 const OPT_KEYS=new Set(['id','kind','type','shape','fill','color','stroke','text','in','plane','layer','label',
   'style','z','z-index','at','offset','w','h','width','height','unit','word','note','description','present','index','labels','data','numbering','from','to','gap',
-  'dir','extend','level','taillabel','headlabel','class','via','points','routing','src','dst','tailport','headport','mark']);
+  'dir','extend','level','taillabel','headlabel','class','via','points','routing','src','dst','tailport','headport','mark','weight']);
 // Applicable option keys per directive. Keys with dedicated diagnostics
 // (node kind/w/h, edge label/taillabel/headlabel, band from/to, and `color`
 // wherever `fill` replaced it) are listed so their specific error messages
@@ -610,7 +646,7 @@ const DIRECTIVE_OPTS={
   // derives its geometry from its content).
   pin:['at','width','height'],
   layout:[],
-  'class':['fill','stroke','style'],
+  'class':['fill','stroke','style','weight'],
   // 0.1: `class=` is NOT accepted on the typed-block OPENERS. The
   // normative registry (core §10) lists its acceptors as node/group/edge/
   // field/cell — the block openers were an engine-only extra with 0 uses in
@@ -683,7 +719,7 @@ const STYLES=['solid','dashed','dotted'];
 // `highlight`) is checked at each directive, because each has its own
 // positional layout. `type` is `chart`'s and is experimental; it is listed
 // because the rule is language-wide, not surface-wide.
-const ENUM_OPT_KEYS=['shape','style','numbering','extend','type','mark'];
+const ENUM_OPT_KEYS=['shape','style','numbering','extend','type','mark','weight'];
 // Retired option key. `color=` set the FILL, but CSS and the
 // diagram languages that borrowed from it use `color` for the TEXT colour and
 // `fill` for the fill — so the old spelling read as its own opposite and
@@ -971,7 +1007,12 @@ function splitOpts(toks, laneMode){
   // bare there; every position that must be bare tests `posh`.
   const pos=[], posq=[], posh=[], posT=[], opts={}, optT={}, unk=[]; let dup=null;
   for(const t of toks){
-    const m = !t.q && /^([A-Za-z_][A-Za-z0-9_-]*)=([\s\S]*)$/.exec(t.v);
+    // 0.6: the `=` that separates key from value is a BARE `=`. A
+    // quoted one is text (`field "C=0":1,b:7`), so the token is positional.
+    const m0 = !t.q && /^([A-Za-z_][A-Za-z0-9_-]*)=([\s\S]*)$/.exec(t.v);
+    // 0.6: the KEY is bare too (§11 `option-key`). `"fill"=red` and
+    // `fill""=red` are positional tokens, not the option `fill=`.
+    const m = m0 && t.m[m0[1].length]==='.' && !sliceHasQ(t,0,m0[1].length) ? m0 : null;
     if(m && OPT_KEYS.has(m[1]) && !(laneMode && m[2][0]==='=')){
       if(Object.prototype.hasOwnProperty.call(opts,m[1]) && dup===null) dup=m[1];
       opts[m[1]]=m[2];
@@ -2163,7 +2204,7 @@ function parseOne(text,lineBase=0){
       // to exist in both places (the same reason `UNDELIVERED-MESSAGE-MARKING`'s genre refusal does).
       if(isXReserved(u2[0])) err(n,X_RESERVED_OPT(u2[0]));
       else if(ro && ro[u2[0]]!==undefined) err(n,REFUSED_OPT_IN_GENRE(u2[0],doc.genre));
-      else err(n,'unknown option "'+u2[0]+'="'+didYouMean(u2[0]+'=',[...OPT_KEYS].map(k=>k+'=')));
+      else err(n,'unknown option "'+u2[0]+'="'+didYouMean(u2[0]+'=',[...OPT_KEYS].filter(k=>!belowOptVersion(k,doc.version)).map(k=>k+'=')));
       return; }
     // `SEQUENCE-GENRE-VOCABULARY`: `message` adds ONE trailing positional — the
     // quoted message label — to the connector grammar, because that is where
@@ -2192,7 +2233,7 @@ function parseOne(text,lineBase=0){
     for(const rk in RETIRED_OPT_KEYS)
       if(o2[rk]!==undefined&&!legacyPlaneKey(rk)){ err(n,RETIRED_OPT_KEYS[rk]); return; }
     for(const k in o2)
-      if(!directiveOptsAt(kw,doc).includes(k)){ err(n,kw+' does not take '+k+'='); return; }
+      if(!directiveOptsAt(kw,doc).includes(k)){ err(n,k==='weight'&&!belowOptVersion('weight',doc.version)?WEIGHT_ON_ELEMENT(kw):kw+' does not take '+k+'='); return; }
     for(const k of ['label','taillabel','headlabel'])
       if(o2[k]!==undefined){ err(n,k+'= is retired — write the label inline: '+kw+' A [tail] -[mid]-> [head] B (MIGRATIONS 0.1)'); return; }
     if(o2.fill!==undefined){ err(n,FILL_NO_INTERIOR(kw)); return; }
@@ -2531,7 +2572,7 @@ function parseOne(text,lineBase=0){
         // language will never register is a stronger fact than either.
         if(isXReserved(u)) err(n,X_RESERVED_OPT(u));
         else if(roOpt && roOpt[u]!==undefined) err(n,REFUSED_OPT_IN_GENRE(u,doc.genre));
-        else err(n,'unknown option "'+u+'="'+didYouMean(u+'=',[...OPT_KEYS].map(k=>k+'=')));
+        else err(n,'unknown option "'+u+'="'+didYouMean(u+'=',[...OPT_KEYS].filter(k=>!belowOptVersion(k,doc.version)).map(k=>k+'=')));
         bad=true; }
       // `MEMBERSHIP-KEY-ACCEPTANCE`: the PER-GENRE option-key withdrawal, checked here —
       // after `unknown option`, so a key the LANGUAGE does not have keeps its
@@ -2573,6 +2614,8 @@ function parseOne(text,lineBase=0){
       // out: raise the header, or keep the bare word the older header has.
       if(opts.mark!==undefined && allowed.includes('mark') && belowOptVersion('mark',doc.version)){
         err(n,MARK_VERSION(doc.version)); bad=true; }
+      if(opts.weight!==undefined && allowed.includes('weight') && belowOptVersion('weight',doc.version)){
+        err(n,WEIGHT_VERSION_MSG(doc.version)); bad=true; }
       // `RULE-POSITION-ENUMERATION`: RULE 2.4's enum half on the OPTION keys. One loop
       // for every enum-valued key, the same device the id-valued keys below
       // use — so a key that gains an enum grammar later is covered by
@@ -2588,8 +2631,10 @@ function parseOne(text,lineBase=0){
       // follows by returning; the `figdown` header was made to follow it
       // here too, so all four sites agree.
       const enumQ=new Set();
+      // a key the header's version does not have is refused once, by the
+      // version gate above; its quoting is not a second error on the token
       for(const k of ENUM_OPT_KEYS)
-        if(opts[k]!==undefined && allowed.includes(k) && optHasQ(optT,k)){
+        if(opts[k]!==undefined && allowed.includes(k) && optHasQ(optT,k) && !belowOptVersion(k,doc.version)){
           err(n,ENUM_BARE(k+'='+opts[k])); enumQ.add(k); bad=true; }
       for(const o in opts){
         if(RETIRED_OPT_KEYS[o]&&!legacyPlaneKey(o)) continue;          // already reported above
@@ -2598,6 +2643,7 @@ function parseOne(text,lineBase=0){
         if(k==='group'&&o==='in') err(n,'group does not take in= — nesting is one level (node in=group) in v0.1');
         else if(k==='signal'&&o==='class'&&doc.genre==='timing') err(n,SIGNAL_CLASS_GATED(doc.version));
         else if(o==='description'&&isNodeDesc(k,doc.genre)) err(n,NODE_DESC_GATED(k,doc.version));
+        else if(o==='weight'&&!belowOptVersion('weight',doc.version)) err(n,WEIGHT_ON_ELEMENT(k));
         else err(n,k+' does not take '+o+'=');
         bad=true;
       }
@@ -2607,6 +2653,8 @@ function parseOne(text,lineBase=0){
       // §5 style enum — checked once, for every directive that takes style=
       if(opts.style!==undefined && allowed.includes('style') && !enumQ.has('style') && !STYLES.includes(opts.style)){
         err(n,'style must be solid|dashed|dotted'); bad=true; }
+      if(opts.weight!==undefined && allowed.includes('weight') && !enumQ.has('weight') && !belowOptVersion('weight',doc.version) && !WEIGHTS.includes(opts.weight)){
+        err(n,'weight must be thin|normal|thick'); bad=true; }
       // class= multi-value form: validate spelling here so every
       // directive that accepts class= shares one check; the parsed list is
       // re-derived at the push site via parseClassList.
@@ -3201,7 +3249,7 @@ function parseOne(text,lineBase=0){
         // FOUR §5 attributes it can still set. The paint-order attribute is
         // gone from the language, not merely off this directive.
         doc.classes.push({id,label:pos[2],fill:opts.fill,stroke:opts.stroke,
-                          style:opts.style,plane:legacyPlane(doc)?opts.plane:undefined,line:n});
+                          style:opts.style,weight:opts.weight,plane:legacyPlane(doc)?opts.plane:undefined,line:n});
         break;
       }
       // `FLOWCHART-ROLE-KEYWORDS`: `process` / `decision` / `terminator` DESUGAR to
@@ -3694,11 +3742,25 @@ function parseOne(text,lineBase=0){
   for(const g of doc.groups){
     if(g.plane && !planeIds.has(g.plane)) errs.push('Line '+g.line+': unknown plane "'+g.plane+'"');
   }
+  const grpOfNode=Object.create(null), grpSize=Object.create(null);
+  for(const nd of doc.nodes) if(nd.group){ grpOfNode[nd.id]=nd.group; grpSize[nd.group]=(grpSize[nd.group]||0)+1; }
+  const gEnd=groupEndpoint(doc.version);
+  const endIds=gEnd?[...nodeIds,...boundaryIds,...groupIds]:[...nodeIds,...boundaryIds];
   for(const e of doc.edges){
-    if(!nodeIds.has(e.a)&&!groupIds.has(e.a)&&!boundaryIds.has(e.a)) errs.push('Line '+e.line+': unknown endpoint "'+e.a+'"'+didYouMean(e.a,[...nodeIds,...boundaryIds]));
-    else if(groupIds.has(e.a)) errs.push('Line '+e.line+': edge endpoint "'+e.a+'" is a group — connect to a member node (group edges are not in v0.1)');
-    if(!nodeIds.has(e.b)&&!groupIds.has(e.b)&&!boundaryIds.has(e.b)) errs.push('Line '+e.line+': unknown endpoint "'+e.b+'"'+didYouMean(e.b,[...nodeIds,...boundaryIds]));
-    else if(groupIds.has(e.b)) errs.push('Line '+e.line+': edge endpoint "'+e.b+'" is a group — connect to a member node (group edges are not in v0.1)');
+    const ga=groupIds.has(e.a), gb=groupIds.has(e.b);
+    if(!nodeIds.has(e.a)&&!ga&&!boundaryIds.has(e.a)) errs.push('Line '+e.line+': unknown endpoint "'+e.a+'"'+didYouMean(e.a,endIds));
+    else if(ga&&!gEnd) errs.push('Line '+e.line+': '+GROUP_END_GATED(e.a,doc.version));
+    if(!nodeIds.has(e.b)&&!gb&&!boundaryIds.has(e.b)) errs.push('Line '+e.line+': unknown endpoint "'+e.b+'"'+didYouMean(e.b,endIds));
+    else if(gb&&!gEnd) errs.push('Line '+e.line+': '+GROUP_END_GATED(e.b,doc.version));
+    // A group endpoint (figdown 0.7) is the group AS A UNIT. Three shapes have
+    // no such reading and are refused by name rather than drawn as something.
+    if(gEnd&&(ga||gb)){
+      const empty=ga&&!grpSize[e.a]?e.a:(gb&&!grpSize[e.b]?e.b:null);
+      if(ga&&gb&&e.a===e.b) errs.push('Line '+e.line+': an edge from group "'+e.a+'" to itself states nothing — a group endpoint is the group as a unit; connect two of its members instead');
+      else if(empty) errs.push('Line '+e.line+': edge endpoint "'+empty+'" is a group with no members — there is no band to end on; put a node in it (in='+empty+') or connect to a node');
+      else if(ga&&!gb&&grpOfNode[e.b]===e.a) errs.push('Line '+e.line+': "'+e.b+'" is a member of group "'+e.a+'" — containment is not an edge; an edge to a group is a relation with the whole group, from outside it');
+      else if(gb&&!ga&&grpOfNode[e.a]===e.b) errs.push('Line '+e.line+': "'+e.a+'" is a member of group "'+e.b+'" — containment is not an edge; an edge to a group is a relation with the whole group, from outside it');
+    }
     if(e.plane && !planeIds.has(e.plane)) errs.push('Line '+e.line+': unknown plane "'+e.plane+'"');
   }
   // ── `SEQUENCE-GENRE-VOCABULARY`: the `sequence` genre's semantic checks ────────
@@ -3858,7 +3920,8 @@ function parseOne(text,lineBase=0){
     }
   }
   for(const r of doc.ranks) for(const id of r.ids)
-    if(!nodeIds.has(id)) errs.push('Line '+r.line+': unknown node "'+id+'" in rank'+didYouMean(id,nodeIds));
+    if(!nodeIds.has(id)&&groupIds.has(id)) errs.push('Line '+r.line+': "'+id+'" in rank is a group, and rank takes nodes — rank its member nodes');
+    else if(!nodeIds.has(id)) errs.push('Line '+r.line+': unknown node "'+id+'" in rank'+didYouMean(id,nodeIds));
   // `MARKER-TARGET-KINDS`: `in=` on `threshold`/`band` also resolves a REGION id —
   // a `bitfield`, `table` or `timing` block. This is a WIDENING of the value
   // domain, not a third sense of `in=` and not a new spelling: the relation is
@@ -3951,7 +4014,9 @@ function parseOne(text,lineBase=0){
         t.pairs.push([hit.a,hit.b]);
       } else {
         const a=m.a, b=m.b;
-        if((!nodeIds.has(a)&&!boundaryIds.has(a))||(!nodeIds.has(b)&&!boundaryIds.has(b))){ errs.push('Line '+t.line+': unknown endpoint in "'+a+'--'+b+'"'); continue; }
+        if((!nodeIds.has(a)&&!boundaryIds.has(a))||(!nodeIds.has(b)&&!boundaryIds.has(b))){
+          const gq=[a,b].find(x=>!nodeIds.has(x)&&!boundaryIds.has(x)&&groupIds.has(x));
+          errs.push('Line '+t.line+': '+(gq!==undefined?'"'+gq+'" in "'+a+'--'+b+'" is a group, and a bundle member is a link between two nodes — name the member link by its node ends or by its id=':'unknown endpoint in "'+a+'--'+b+'"')); continue; }
         const matches=doc.edges.filter(e=>(e.a===a&&e.b===b)||(e.a===b&&e.b===a));
         if(matches.length===0){
           errs.push('Line '+t.line+': no edge between "'+a+'" and "'+b+'" for bundle member'); continue; }
@@ -4051,6 +4116,9 @@ function parseOne(text,lineBase=0){
     //   fragment, operand             stroke, style         (frame/rule; a
     //                                 fragment's interior would hide its own
     //                                 members, so it has no `fill=` to set)
+    //   (0.7: `weight` joins every row whose outline or line is
+    //   drawn with a stroke width — the first eight; a field, cell or signal
+    //   is drawn on the block's own grid, so its rule weight is not its own)
     //   field, cell                   fill, stroke          (`style=` left both
     //                                 directives at `STYLE-KEY-SCOPE` and no `dashOf` reads
     //                                 `f.style`/`mk.style`)
@@ -4074,14 +4142,14 @@ function parseOne(text,lineBase=0){
     // edge's line from one meaning, and `class=hot,deprecated` splits one
     // meaning across two declarations (conformance case 308).
     const CLASS_CHANNELS={
-      node:     {has:['fill','stroke','style'], a:'a node'},
-      group:    {has:['fill','stroke','style'], a:'a group'},
-      lifeline: {has:['fill','stroke','style'], a:'a lifeline'},
-      state:    {has:['fill','stroke','style'], a:'a state'},
-      edge:     {has:['stroke','style'],        a:'an edge'},
-      message:  {has:['stroke','style'],        a:'a message'},
-      fragment: {has:['stroke','style'],        a:'a fragment'},
-      operand:  {has:['stroke','style'],        a:'an operand'},
+      node:     {has:['fill','stroke','style','weight'], a:'a node'},
+      group:    {has:['fill','stroke','style','weight'], a:'a group'},
+      lifeline: {has:['fill','stroke','style','weight'], a:'a lifeline'},
+      state:    {has:['fill','stroke','style','weight'], a:'a state'},
+      edge:     {has:['stroke','style','weight'],        a:'an edge'},
+      message:  {has:['stroke','style','weight'],        a:'a message'},
+      fragment: {has:['stroke','style','weight'],        a:'a fragment'},
+      operand:  {has:['stroke','style','weight'],        a:'an operand'},
       field:    {has:['fill','stroke'],         a:'a field'},
       cell:     {has:['fill','stroke'],         a:'a cell'},
       signal:   {has:['fill','stroke'],         a:'a signal'},
@@ -4092,7 +4160,7 @@ function parseOne(text,lineBase=0){
       for(const cid of (x.cls===undefined||x.cls===null?[]:(Array.isArray(x.cls)?x.cls:[x.cls]))){
         const c=doc.classes.find(y=>y.id===cid);
         if(!c) continue;                                   // unknown id: its own error
-        const decl=['fill','stroke','style'].filter(k=>c[k]!==undefined);
+        const decl=['fill','stroke','style','weight'].filter(k=>c[k]!==undefined);
         if(!decl.length) continue;                         // meaning only — legal (`CLASS-CHANNEL-REACH`)
         if(!K.has.includes('fill')&&c.fill!==undefined&&c.stroke===undefined){
           errs.push('Line '+x.line+': class "'+cid+'" sets fill= but no stroke=, and '+K.a+' has no interior — add stroke= to the class (it paints '+K.a.replace(/^an? /,'the ')+'; fill= keeps painting members that have an interior) (MIGRATIONS 0.1)');
@@ -4114,7 +4182,8 @@ function parseOne(text,lineBase=0){
         for(const k of K.has){
           if(c[k]===undefined) continue;
           if(claimed[k]!==undefined){
-            const other=K.has.filter(o=>o!==k).map(o=>o+'=').join('/');
+            // a channel the document's version lacks is no way out (weight=, figdown 0.7)
+            const other=K.has.filter(o=>o!==k&&!belowOptVersion(o,doc.version)).map(o=>o+'=').join('/');
             errs.push('Line '+x.line+': classes "'+claimed[k]+'" and "'+cid+'" both set '+k+'= on this element — one channel, one class: move one class\'s paint to a different channel ('+other+'), or carry only one of them');
           } else {
             claimed[k]=cid;
@@ -5029,13 +5098,13 @@ function render(doc,ropts){
       if(C[id] && C[id].plane!==undefined) x.plane=C[id].plane;
     }
   };
-  const rsAll=(x)=>{ rs(x,'fill'); rs(x,'stroke'); rs(x,'style'); rsl(x); };
+  const rsAll=(x)=>{ rs(x,'fill'); rs(x,'stroke'); rs(x,'style'); rs(x,'weight'); rsl(x); };
   for(const n of doc.nodes){ rsAll(n); if(n.style===undefined) n.style='solid'; }
   for(const g of doc.groups){ rsAll(g); }
   // 0.1 (§8.4): an edge has no interior, so it takes every class
   // channel EXCEPT `fill` — which the parser has already guaranteed is
   // accompanied by a `stroke` on any class an edge joins.
-  for(const e of doc.edges){ rs(e,'stroke'); rs(e,'style'); rsl(e); if(e.style===undefined) e.style='solid'; }
+  for(const e of doc.edges){ rs(e,'stroke'); rs(e,'style'); rs(e,'weight'); rsl(e); if(e.style===undefined) e.style='solid'; }
   for(const b of doc.blocks){
     rsAll(b);
     if(b.fields) for(const f of b.fields) rsAll(f);
@@ -5145,7 +5214,8 @@ function render(doc,ropts){
     // indistinguishable from `fill=white stroke=#555`, which it never wrote.
     // Retiring `color=` removes the first case; omitting the swatch removes
     // the second. Every channel a class can still declare (`fill`, `stroke`,
-    // `style`) is drawn, so "declared but not shown" is now unreachable.
+    // `style`, and `weight`) is drawn, so "declared but not
+    // shown" is now unreachable.
     // 0.5 (`LEGEND-SWATCH-SHAPE`): the swatch depicts THE CHANNEL THE CLASS ACTUALLY
     // PAINTS. `CLASS-PAINT-REQUIREMENT` ruled WHETHER a swatch is drawn and never WHAT SHAPE it
     // takes, so every painting class got a `<rect>` — and a class that
@@ -5183,7 +5253,7 @@ function render(doc,ropts){
         if(b.marks)  for(const mk of b.marks) use(mk,false);
         if(b.signals) for(const sg of b.signals) use(sg,true); } }
     for(const c of legendCls){
-      const paints=c.fill!==undefined||c.stroke!==undefined||c.style!==undefined;
+      const paints=c.fill!==undefined||c.stroke!==undefined||c.style!==undefined||c.weight!==undefined;
       // The samples this class earns, in the ruled order: LINE then BOX.
       //  · carried only by connectors → a line sample (`LEGEND-SWATCH-SHAPE` clause 1)
       //  · carried only by boxes      → the `<rect>` `CLASS-PAINT-REQUIREMENT` already drew (2)
@@ -5216,8 +5286,10 @@ function render(doc,ropts){
         // vertical centre (3 + 11/2) and at 1.6 — the stroke-width every
         // router in this engine gives a drawn connector — so the sample is
         // the same ink the figure lays down, at the same weight.
-        if(s==='line') es.push('<line x1="'+sx+'" y1="'+(ly+8.5)+'" x2="'+(sx+16)+'" y2="'+(ly+8.5)+'" stroke="'+(c.stroke||'#555')+'" stroke-width="1.6"'+dash+'/>');
-        else es.push('<rect x="'+sx+'" y="'+(ly+3)+'" width="16" height="11" fill="'+(c.fill||'#fff')+'" stroke="'+(c.stroke||'#555')+'"'+dash+'/>');
+        // A weighted class draws its sample at that weight:
+        // the legend shows every channel the class declares.
+        if(s==='line') es.push('<line x1="'+sx+'" y1="'+(ly+8.5)+'" x2="'+(sx+16)+'" y2="'+(ly+8.5)+'" stroke="'+(c.stroke||'#555')+'" stroke-width="'+weightW(c.weight,1.6)+'"'+dash+'/>');
+        else es.push('<rect x="'+sx+'" y="'+(ly+3)+'" width="16" height="11" fill="'+(c.fill||'#fff')+'" stroke="'+(c.stroke||'#555')+'"'+dash+weightAttr(c.weight)+'/>');
         sx+=21;
       }
       es.push('<text x="'+(lx+21*samples.length)+'" y="'+(ly+12.5)+'" font-size="11" fill="#1d1d1b">'+esc(c.label)+'</text>');
@@ -5365,9 +5437,31 @@ function renderScene(doc,y0,extra){
   }
   const adj=Object.create(null); nodes.forEach(n=>{ adj[find(n.id)]=adj[find(n.id)]||[]; });
   const isBack=new Set();                  // edges that close a cycle
+  // GROUP ENDPOINTS IN THE LAYERING (figdown 0.7). An edge that names a group
+  // is ONE relation and is drawn as one line, but the layering has no vertex
+  // for a band, so for RANKING ONLY it stands as "before every member": one
+  // ordering pair per member, each classified on its own (a pair that would
+  // close a cycle is dropped, the others still order). The pairs exist nowhere
+  // else: no chain, no bus, no lane is built from them, and nothing draws them.
+  const gMem=Object.create(null);
+  for(const n of nodes) if(n.group) (gMem[n.group]||(gMem[n.group]=[])).push(n.id);
+  const gEdges=doc.edges.filter(e=>(!byId[e.a]&&gMem[e.a])||(!byId[e.b]&&gMem[e.b]));
+  const gPairs=[];
+  for(const e of gEdges){
+    const as=byId[e.a]?[e.a]:(gMem[e.a]||[]), bs=byId[e.b]?[e.b]:(gMem[e.b]||[]);
+    for(const a of as) for(const b of bs) if(a!==b) gPairs.push({a,b,of:e});
+  }
+  let gi=0;
   for(const e of doc.edges){
     // undirected/bidirectional edges still order ranks by document direction
-    if(!byId[e.a]||!byId[e.b]) continue;
+    if(!byId[e.a]||!byId[e.b]){
+      // document order holds for the pairs too: they join where their edge is
+      for(;gi<gPairs.length&&gPairs[gi].of===e;gi++){
+        const q=gPairs[gi], u=find(q.a), v=find(q.b);
+        if(u!==v) adj[u].push({v,e:q});
+      }
+      continue;
+    }
     if(e.a===e.b){ isBack.add(e); continue; }        // self-loop
     const u=find(e.a), v=find(e.b);
     if(u!==v) adj[u].push({v,e});
@@ -5392,6 +5486,10 @@ function renderScene(doc,y0,extra){
   for(const e of doc.edges){
     if(!byId[e.a]||!byId[e.b]||isBack.has(e)) continue;
     const u=find(e.a), v=find(e.b); if(u!==v) radj[v].push(u);
+  }
+  for(const q of gPairs){
+    if(isBack.has(q)) continue;
+    const u=find(q.a), v=find(q.b); if(u!==v) radj[v].push(u);
   }
   const rk=Object.create(null);
   const rankOf=root=>{
@@ -5619,6 +5717,21 @@ function renderScene(doc,y0,extra){
     if(r0===r1) continue;
     const need=(lblPx(e.mid)+24)/(r1-r0);
     for(let i=r0;i<r1;i++) mainGap[i]=Math.max(mainGap[i],need);
+  }
+  // A line that ends on a band is SHORTER than the rank pitch by the band's
+  // padding, so two connected bands on adjacent ranks would be left an
+  // arrowhead apart. The pitch between the facing ranks grows by the padding
+  // of each band end, and (flow right/left) by the label as above.
+  for(const e of gEdges){
+    const ra=(byId[e.a]?[e.a]:gMem[e.a]).map(k=>byId[k].rank), rb=(byId[e.b]?[e.b]:gMem[e.b]).map(k=>byId[k].rank);
+    let lo=ra, hi=rb, loG=!byId[e.a], hiG=!byId[e.b];
+    if(Math.min(...ra)>Math.max(...rb)){ lo=rb; hi=ra; loG=!byId[e.b]; hiG=!byId[e.a]; }
+    const r0=Math.max(...lo), r1=Math.min(...hi); if(r1<=r0) continue;
+    const fwd=doc.flow==='right'||doc.flow==='down';
+    const pad=horiz?(loG?BAND.r:0)+(hiG?BAND.l:0)
+                   :(loG?(fwd?BAND.b:BAND.t):0)+(hiG?(fwd?BAND.t:BAND.b):0);
+    const need=((horiz?Math.max(GAPX,e.mid?lblPx(e.mid)+24:0):GAPY)+pad)/(r1-r0);
+    for(let i=r0;i<r1;i++) if(mainGap[i]!==undefined) mainGap[i]=Math.max(mainGap[i],need);
   }
   const center=n=>n.cross+cs(n)/2;
   // GROUP CONTIGUITY, ORDERING HALF. A group's band is the bounding box of its
@@ -7156,7 +7269,14 @@ function renderScene(doc,y0,extra){
       if(!r) return Infinity;
       const A=byId[e.a], B=byId[e.b];
       let cr=0, cf=0;
-      for(const q of peers){ if(q.e===e||!q.r) continue; cr+=crossN(r,q.r); cf+=conflictN(r,q.r); }
+      // Two edges of ONE node pair are never a conflict: the guessed routes
+      // are centre lines, and the pair's fan-out offset (applied at drawing)
+      // is what separates them. Counting them sent a straight anti-parallel
+      // pair between two aligned nodes to a margin corridor (hub report,
+      // 2026-12-14: `pair-in-line-3`), while a 2 px misalignment kept it
+      // straight.
+      for(const q of peers){ if(q.e===e||!q.r) continue; cr+=crossN(r,q.r);
+        if(!((q.e.a===e.a&&q.e.b===e.b)||(q.e.a===e.b&&q.e.b===e.a))) cf+=conflictN(r,q.r); }
       return 10000*(cr+pierceN(r,A,B))+1000*cf+40*Math.max(0,r.length-2)+inkOf(r);
     };
     const inBus=new Set();
@@ -7278,9 +7398,47 @@ function renderScene(doc,y0,extra){
     gBox[g.id]={x0,x1,yA,yB};
     const gdash=g.style==='dashed'?' stroke-dasharray="6 4"':(g.style==='dotted'?' stroke-dasharray="2 4"':'');
     gsvg.push('<g data-group="'+g.id+'" data-gx="'+o.x+'" data-gy="'+o.y+'" style="cursor:move">'
-      +'<rect x="'+x0+'" y="'+yA+'" width="'+(x1-x0)+'" height="'+(yB-yA)+'" rx="10" fill="'+(g.fill||'#f6f5ef')+'" stroke="'+(g.stroke||'#d6d4cc')+'"'+gdash+'/>'
+      +'<rect x="'+x0+'" y="'+yA+'" width="'+(x1-x0)+'" height="'+(yB-yA)+'" rx="10" fill="'+(g.fill||'#f6f5ef')+'" stroke="'+(g.stroke||'#d6d4cc')+'"'+gdash+weightAttr(g.weight)+'/>'
       +'<text x="'+(x0+10)+'" y="'+(yA+16)+'" font-size="11.5" fill="'+labelInk(g.fill||'#f6f5ef','#6f6e69')+'">'+esc(g.label)+'</text></g>');
     W=Math.max(W,x1); Hh=Math.max(Hh,yB-y0-20);
+  }
+  // A group that is an edge's endpoint (figdown 0.7) is drawn to as its BAND.
+  // The proxy is a rectangle for the edge loop only; it is in no node list, so
+  // no pass that walks nodes ever sees it.
+  const gProx=Object.create(null);
+  for(const e of gEdges) for(const k of [e.a,e.b]){
+    const b=gBox[k]; if(!b||byId[k]||gProx[k]) continue;
+    gProx[k]={id:k,band:true,x:b.x0,y:b.yA,w:b.x1-b.x0,h:b.yB-b.yA};
+  }
+  // Where a line meets a band: the point of the band's border NEAREST the
+  // other end, so the line never enters the band it ends on — which is also
+  // what keeps it off the group's name, drawn inside the top edge. Kept off
+  // the rounded corners.
+  const BAND_CR=12;
+  const bandPoint=(n,tx,ty)=>{
+    const x0=n.x,x1=n.x+n.w,yA=n.y,yB=n.y+n.h;
+    const cl=(v,lo,hi)=>lo>hi?(lo+hi)/2:Math.max(lo,Math.min(hi,v));
+    const dx=tx<x0?x0-tx:(tx>x1?tx-x1:0), dy=ty<yA?yA-ty:(ty>yB?ty-yB:0);
+    let side;
+    if(dx===0&&dy===0){                      // target inside: nearest edge
+      const d=[ty-yA,yB-ty,tx-x0,x1-tx], m=Math.min(...d);
+      side=['t','b','l','r'][d.indexOf(m)];
+    } else side=dy>=dx?(ty<yA?'t':'b'):(tx<x0?'l':'r');
+    if(side==='l'||side==='r') return [side==='l'?x0:x1, cl(ty,yA+BAND_CR,yB-BAND_CR)];
+    return [cl(tx,x0+BAND_CR,x1-BAND_CR), side==='t'?yA:yB];
+  };
+  const endOf=id=>byId[id]||gProx[id];
+  const anchor=(n,tx,ty)=>n.band?bandPoint(n,tx,ty):borderPoint(n,tx,ty);
+  // Two or more group edges on one pair fan out, as node pairs do.
+  for(const e of gEdges){
+    const pk=x=>x.a<x.b?x.a+'\t'+x.b:x.b+'\t'+x.a, k=pk(e);
+    const same=gEdges.filter(x=>pk(x)===k&&endOf(x.a)&&endOf(x.b)); if(same.length<2) continue;
+    const P=endOf(e.a<e.b?e.a:e.b), Q=endOf(e.a<e.b?e.b:e.a); if(!P||!Q) continue;
+    const dx=(Q.x+Q.w/2)-(P.x+P.w/2), dy=(Q.y+Q.h/2)-(P.y+P.h/2);
+    // along the pair's dominant axis the fan is across it, so the lines stay
+    // parallel and each still ends square on a band edge
+    const off=(same.indexOf(e)-(same.length-1)/2)*10;
+    apOff.set(e,Math.abs(dx)>=Math.abs(dy)?[0,off]:[off,0]);
   }
   // zone bands on groups: above the group background, below the nodes.
   // dir picks the measuring axis and its 0% edge: up=bottom, down=top,
@@ -7794,9 +7952,10 @@ function renderScene(doc,y0,extra){
       g.cand.forEach((c,i)=>busRoute.set(c.e,{pts:c.pts,bus:g.T.id,lead:c===g.lead,
         dots:i===g.cand.length-1?g.dots:null, arrow:i===g.cand.length-1}));
   }
+  const sqEnds=new Map();   // square ends already drawn: edge -> {node id: point}
   for(const e of edges){
     arrowOwner=e;
-    const A=byId[e.a], B=byId[e.b]; if(!A||!B) continue;
+    const A=endOf(e.a), B=endOf(e.b); if(!A||!B) continue;
     // an edge is pure stroke: `stroke=` and `fill=` name the same channel
     // (stroke= wins), `text=` colours the [tail]/[mid]/[head] labels.
     // 0.1 (§8.4): `fill=` on an edge is a line error, so the silent
@@ -7871,7 +8030,7 @@ function renderScene(doc,y0,extra){
       // pattern to a period boundary at the path's end.
       const per=e.style==='dashed'?10:(e.style==='dotted'?6:0);
       const doff=per?' stroke-dashoffset="'+(((per-(runLen(pts)%per))%per).toFixed(2))+'"':'';
-      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(pts)+'" fill="none" stroke="'+col+'" stroke-width="1.6"'+dash+doff+' data-bus="'+esc(bus.bus)+'"/>');
+      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(pts)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,1.6)+'"'+dash+doff+' data-bus="'+esc(bus.bus)+'"/>');
       noteSegs(e,pts);
       for(const p of pts){ W=Math.max(W,p[0]+4); Hh=Math.max(Hh,p[1]+4-y0-20); }
       if(bus.dots) for(const d of bus.dots)
@@ -7980,7 +8139,7 @@ function renderScene(doc,y0,extra){
         for(const sd of ['r','l','b','t']){ const pp=mkLoop(sd); if(!loopHit(pp)){ sp=pp; break; } }
         if(!sp) sp=mkLoop('r');
         for(const p of sp){ W=Math.max(W,p[0]+4); Hh=Math.max(Hh,p[1]+16-y0-20); }
-        esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(sp)+'" fill="none" stroke="'+col+'" stroke-width="1.6"'+dash+'/>');
+        esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(sp)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,1.6)+'"'+dash+'/>');
         noteSegs(e,sp);
         // A self-loop's outer run is 16 px long, so sliding the label ALONG it
         // buys ~15 px and no escape at all from a line crossing it — and a
@@ -8120,7 +8279,7 @@ function renderScene(doc,y0,extra){
       // it is what lets a reader (and `layout-lint`'s coincident term) tell a
       // deliberate shared trunk from two lines hidden under each other. Written
       // LAST, after stroke-width, so no existing reader breaks.
-      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(pts)+'" fill="none" stroke="'+col+'" stroke-width="1.6"'+dash
+      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(pts)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,1.6)+'"'+dash
         +(P.bus?' data-bus="'+esc(P.bus)+'"':'')+'/>');
       noteSegs(e,pts);
       if(P.busTail){
@@ -8159,7 +8318,7 @@ function renderScene(doc,y0,extra){
     const lrPts=longRoute(e);
     if(lrPts){
       for(const p of lrPts){ W=Math.max(W,p[0]+4); Hh=Math.max(Hh,p[1]+16-y0-20); }
-      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(lrPts)+'" fill="none" stroke="'+col+'" stroke-width="1.6"'+dash+'/>');
+      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(lrPts)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,1.6)+'"'+dash+'/>');
       noteSegs(e,lrPts);
       if(e.mid){
         // WHICH LEG CARRIES THE LABEL, and it is the OPPOSITE of the channel
@@ -8288,7 +8447,7 @@ function renderScene(doc,y0,extra){
         }
         }
       }
-      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(pts)+'" fill="none" stroke="'+col+'" stroke-width="1.6"'+dash+'/>');
+      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(pts)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,1.6)+'"'+dash+'/>');
       noteSegs(e,pts);
       if(midSeg) reqLabel({p:midSeg[0],q:midSeg[1],text:e.mid,fs:11,col:lcol,halo,e,A,B,kind:'mid',first:false});
       if(e.tail) seg(p0,pts[1],e.tail,10,p1,runLen(pts));
@@ -8300,7 +8459,99 @@ function renderScene(doc,y0,extra){
     const ax=A.x+A.w/2, ay=A.y+A.h/2, bx=B.x+B.w/2, by=B.y+B.h/2;
     let [x1,yy1]=borderPoint(A,bx,by), [x2,yy2]=borderPoint(B,ax,ay);
     const ap=apOff.get(e);   // anti-parallel fan-out (labels ride along)
-    if(ap){ x1+=ap[0]; yy1+=ap[1]; x2+=ap[0]; yy2+=ap[1]; }
+    const banded=A.band||B.band;
+    let sqAx=null;           // 'v' or 'h' once the line runs square
+    // ── A LINE BETWEEN TWO PINNED NODES RUNS SQUARE ACROSS THE GAP ─────────
+    // Two rectangles separated along one axis whose extents overlap on the
+    // other: when one node's centre, projected across the gap, falls inside
+    // the other's facing border, the line runs perpendicular to both borders
+    // through that point, in place of centre to centre. A narrow node over a
+    // wide bar then drops straight onto it, as layered drawings do; centre to
+    // centre made every node but the one in line lean toward the bar's middle
+    // (hub report, 2026-12-14: `wide-bar-slant`). The narrower node's centre
+    // wins, so the line leaves the node it belongs to from its middle; the
+    // point must clear the far border's corners by SQ_IN so the line never
+    // lands on a rounded corner. Curved shapes keep centre to centre: a
+    // perpendicular there would not meet the outline square.
+    // ONLY BETWEEN TWO PINNED NODES: there the author has said that position
+    // is the message (core §0 item 7), and no automatically laid-out figure
+    // moves. And only when the square line is CLEAN, else centre to centre
+    // stays: it must cross no node, group band or group name it would not
+    // cross anyway (a first attempt, 2026-12-18, drew square lines through
+    // group names), and its ends must keep SQ_GAP from every other line's end
+    // on the same node, so two arrowheads never land on one point.
+    const sqPin=id=>doc.pins&&doc.pins[id]!==undefined&&doc.pins[id].fx!==null;
+    if(!banded&&A!==B&&sqPin(e.a)&&sqPin(e.b)&&shapeAxes(A).p===Infinity&&shapeAxes(B).p===Infinity){
+      const SQ_IN=8, SQ_GAP=14;
+      const sq=(lo1,hi1,lo2,hi2,c1,c2)=>{
+        const w1=hi1-lo1, w2=hi2-lo2;
+        const first=w1<=w2?[c1,lo2,hi2]:[c2,lo1,hi1], second=w1<=w2?[c2,lo1,hi1]:[c1,lo2,hi2];
+        for(const [c,lo,hi] of [first,second]) if(c>=lo+SQ_IN&&c<=hi-SQ_IN) return c;
+        return null;
+      };
+      let cand=null;
+      if(A.y+A.h<B.y||B.y+B.h<A.y){
+        const x=sq(A.x,A.x+A.w,B.x,B.x+B.w,ax,bx);
+        if(x!==null){ const down=A.y<B.y; cand=[[x,down?A.y+A.h:A.y],[x,down?B.y:B.y+B.h],'v']; }
+      } else if(A.x+A.w<B.x||B.x+B.w<A.x){
+        const y=sq(A.y,A.y+A.h,B.y,B.y+B.h,ay,by);
+        if(y!==null){ const right=A.x<B.x; cand=[[right?A.x+A.w:A.x,y],[right?B.x:B.x+B.w,y],'h']; }
+      }
+      if(cand&&(Math.abs(cand[0][0]-x1)>0.5||Math.abs(cand[0][1]-yy1)>0.5||Math.abs(cand[1][0]-x2)>0.5||Math.abs(cand[1][1]-yy2)>0.5)){
+        const [p,q]=cand;
+        // obstacles: every non-incident node, every group band neither end is
+        // inside, and EVERY group name (padded), its own group's included
+        const sob=nodes.filter(n=>n!==A&&n!==B&&!n.boundary).map(n=>({x:n.x,y:n.y,w:n.w,h:n.h}));
+        for(const k in gBox){ const b=gBox[k];
+          const inG=(px,py)=>px>b.x0&&px<b.x1&&py>b.yA&&py<b.yB;
+          if(!inG(p[0],p[1])&&!inG(q[0],q[1])) sob.push({x:b.x0,y:b.yA,w:b.x1-b.x0,h:b.yB-b.yA}); }
+        for(const o of nameObs) sob.push(padded(o));
+        for(const o of extObs) if(o.id!==e.a&&o.id!==e.b) sob.push(padded(o));
+        let clean=!segHitsObs(p,q,sob);
+        // ends: every other straight line on A or B, at its centre-to-centre end
+        // a line of the SAME node pair is not a neighbour to keep clear of:
+        // both run square and the fan below spreads them across themselves
+        if(clean) for(const f of edges){
+          if(f===e||!clean) continue;
+          if((f.a===e.a&&f.b===e.b)||(f.a===e.b&&f.b===e.a)) continue;
+          for(const [nd,pt] of [[A,p],[B,q]]){
+            const oid=f.a===nd.id?f.b:(f.b===nd.id?f.a:null);
+            if(oid===null) continue;
+            const O=endOf(oid); if(!O) continue;
+            const fe=(sqEnds.get(f)||{})[nd.id]||borderPoint(nd,O.x+O.w/2,O.y+O.h/2);
+            if(Math.hypot(fe[0]-pt[0],fe[1]-pt[1])<SQ_GAP){ clean=false; break; }
+          }
+        }
+        if(clean){ [x1,yy1]=p; [x2,yy2]=q; sqAx=cand[2]; sqEnds.set(e,{[e.a]:p,[e.b]:q}); }
+      }
+    }
+    if(banded){
+      // a band end is the border point nearest the other end; the other end
+      // then faces that point. A fan offset moves the aim, not the anchor, so
+      // both ends stay on their borders.
+      const o=ap||[0,0];
+      if(A.band&&B.band){
+        // two bands aim at the point midway between them, which is the same
+        // point whichever way the edge is written, so a pair written in
+        // opposite directions fans to opposite sides
+        const mx=(ax+bx)/2+o[0], my=(ay+by)/2+o[1];
+        [x1,yy1]=bandPoint(A,mx,my); [x2,yy2]=bandPoint(B,x1,yy1); [x1,yy1]=bandPoint(A,x2,yy2);
+      }
+      // the NODE end moves by the same offset, so a fanned pair stays two
+      // parallel lines instead of meeting at the node (release review,
+      // 2026-12-18); unfanned lines are unchanged
+      else if(A.band){ [x1,yy1]=bandPoint(A,bx+o[0],by+o[1]);
+        [x2,yy2]=borderPoint(o[0]||o[1]?Object.assign({},B,{x:B.x+o[0],y:B.y+o[1]}):B,x1,yy1); }
+      else { [x2,yy2]=bandPoint(B,ax+o[0],ay+o[1]);
+        [x1,yy1]=borderPoint(o[0]||o[1]?Object.assign({},A,{x:A.x+o[0],y:A.y+o[1]}):A,x2,yy2); }
+    }
+    else if(ap&&sqAx){
+      // the fan was computed across the centre-to-centre line; a square line
+      // fans across ITSELF, so both ends stay on their borders
+      const m=Math.hypot(ap[0],ap[1]), sg=(sqAx==='v'?(ap[0]||ap[1]):(ap[1]||ap[0]))<0?-1:1;
+      if(sqAx==='v'){ x1+=sg*m; x2+=sg*m; } else { yy1+=sg*m; yy2+=sg*m; }
+    }
+    else if(ap){ x1+=ap[0]; yy1+=ap[1]; x2+=ap[0]; yy2+=ap[1]; }
     // group boxes and non-incident nodes are routing obstacles: a straight
     // run that pierces a node it does not touch, or a group box it neither
     // starts nor ends inside, detours around the obstacle boundary instead
@@ -8311,18 +8562,21 @@ function renderScene(doc,y0,extra){
         .concat(lblObs(e));
       for(const k in gBox){
         const b=gBox[k];
+        // the band an edge ends ON is not in its way: the anchor is the
+        // nearest border point, so the line arrives from outside
+        if(banded&&(k===e.a||k===e.b)) continue;
         const inG=(px,py)=>px>b.x0&&px<b.x1&&py>b.yA&&py<b.yB;
         if(!inG(x1,yy1)&&!inG(x2,yy2))
           obs.push({x:b.x0,y:b.yA,w:b.x1-b.x0,h:b.yB-b.yA});
       }
       route=routeAround([x1,yy1],[x2,yy2],obs);
       if(route){           // leave the node facing the first/last bend
-        route[0]=borderPoint(A,route[1][0],route[1][1]);
-        route[route.length-1]=borderPoint(B,route[route.length-2][0],route[route.length-2][1]);
+        route[0]=anchor(A,route[1][0],route[1][1]);
+        route[route.length-1]=anchor(B,route[route.length-2][0],route[route.length-2][1]);
       }
     }
     if(route){
-      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(route)+'" fill="none" stroke="'+col+'" stroke-width="1.6"'+dash+'/>');
+      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(route)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,1.6)+'"'+dash+'/>');
       noteSegs(e,route);
       if(e.mid){             // the longest segment carries the mid label
         let bi=0,bl=-1;
@@ -8339,7 +8593,7 @@ function renderScene(doc,y0,extra){
       for(const pP of route){ W=Math.max(W,pP[0]+4); Hh=Math.max(Hh,pP[1]+4-y0-20); }
       continue;
     }
-    esvg.push('<line data-edge="'+edgeRef(e)+'" x1="'+x1+'" y1="'+yy1+'" x2="'+x2+'" y2="'+yy2+'" stroke="'+col+'" stroke-width="1.6"'+dash+'/>');
+    esvg.push('<line data-edge="'+edgeRef(e)+'" x1="'+x1+'" y1="'+yy1+'" x2="'+x2+'" y2="'+yy2+'" stroke="'+col+'" stroke-width="'+weightW(e.weight,1.6)+'"'+dash+'/>');
     noteSegs(e,[[x1,yy1],[x2,yy2]]);
     if(e.mid)
       reqLabel({p:[x1,yy1],q:[x2,yy2],text:e.mid,fs:11,col:lcol,halo,e,A,B,kind:'mid',first:true});
@@ -9776,20 +10030,21 @@ function renderScene(doc,y0,extra){
     if(n.desc!==undefined) nsvg.push('<title>'+esc(n.desc)+'</title>');
     const fill=n.fill||'#fff', stroke=n.stroke||'#8a8880', txt=labelInk(fill,'#1d1d1b');
     const ndash=n.style==='dashed'?' stroke-dasharray="6 4"':(n.style==='dotted'?' stroke-dasharray="2 4"':'');
+    const nsw=weightAttr(n.weight);
     if(n.shape==='diamond'){
       const cx=n.x+n.w/2, cy=n.y+n.h/2;
-      nsvg.push('<polygon points="'+cx+','+n.y+' '+(n.x+n.w)+','+cy+' '+cx+','+(n.y+n.h)+' '+n.x+','+cy+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+'/>');
+      nsvg.push('<polygon points="'+cx+','+n.y+' '+(n.x+n.w)+','+cy+' '+cx+','+(n.y+n.h)+' '+n.x+','+cy+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+nsw+'/>');
     } else if(n.shape==='rounded'){
-      nsvg.push('<rect x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" rx="'+Math.min(14,n.h/2)+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+' stroke-width="1.8"/>');
+      nsvg.push('<rect x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" rx="'+Math.min(14,n.h/2)+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+' stroke-width="'+weightW(n.weight,1.8)+'"/>');
     } else if(n.shape==='ellipse'||n.shape==='circle'){
-      nsvg.push('<ellipse cx="'+(n.x+n.w/2)+'" cy="'+(n.y+n.h/2)+'" rx="'+(n.w/2)+'" ry="'+(n.shape==='circle'?n.w/2:n.h/2)+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+'/>');
+      nsvg.push('<ellipse cx="'+(n.x+n.w/2)+'" cy="'+(n.y+n.h/2)+'" rx="'+(n.w/2)+'" ry="'+(n.shape==='circle'?n.w/2:n.h/2)+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+nsw+'/>');
     } else if(n.shape==='cylinder'){
-      nsvg.push('<rect x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" rx="3" fill="'+fill+'" stroke="'+stroke+'"'+ndash+'/>'
-        +'<line x1="'+n.x+'" y1="'+(n.y+7)+'" x2="'+(n.x+n.w)+'" y2="'+(n.y+7)+'" stroke="'+stroke+'"/>');
+      nsvg.push('<rect x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" rx="3" fill="'+fill+'" stroke="'+stroke+'"'+ndash+nsw+'/>'
+        +'<line x1="'+n.x+'" y1="'+(n.y+7)+'" x2="'+(n.x+n.w)+'" y2="'+(n.y+7)+'" stroke="'+stroke+'"'+nsw+'/>');
     } else {
       // box = right-angle rectangle (the mainstream default: Mermaid/
       // Graphviz rects, hardware block diagrams); use shape=rounded for corners
-      nsvg.push('<rect x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+'/>');
+      nsvg.push('<rect x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+nsw+'/>');
     }
     // zone bands on this node (dir: up=bottom-based, down, left, right)
     for(const f of zsort(doc.bands)){
@@ -10497,7 +10752,7 @@ function renderSequence(doc,y0){
     bg.push('<g data-node="'+esc(l.id)+'" data-x="'+r2(hx)+'" data-y="'+r2(yTop+8)+'">'
       +titleEl(l.desc)
       +'<rect x="'+r2(hx)+'" y="'+r2(yTop+8)+'" width="'+r2(w)+'" height="'+HEAD_H
-      +'" rx="4" fill="'+f+'" stroke="'+st+'"'+dashOf(chan(l,'style'),'')+'/>'
+      +'" rx="4" fill="'+f+'" stroke="'+st+'"'+dashOf(chan(l,'style'),'')+weightAttr(chan(l,'weight'))+'/>'
       +textEl(x[i], yTop+8+HEAD_H/2+4.5, 13, 'middle', labelInk(f,'#1d1d1b'), lab, '')
       +'</g>');
     // the leader lands on the lifeline just under its head: the band above
@@ -10517,7 +10772,7 @@ function renderSequence(doc,y0){
     if(c.kind==='fragment'){
       mid.push(withTitle(c.el.desc,
         '<rect x="'+r2(B.x0)+'" y="'+r2(B.y0)+'" width="'+r2(B.x1-B.x0)+'" height="'+r2(B.y1-B.y0)
-        +'" fill="none" stroke="'+st+'" stroke-width="1"'+dashOf(chan(c.el,'style'),'')+'/>'));
+        +'" fill="none" stroke="'+st+'" stroke-width="'+weightW(chan(c.el,'weight'),1)+'"'+dashOf(chan(c.el,'style'),'')+'/>'));
       // the operator tab — UML's pentagon in the top-left corner (§17.12.3;
       // the operator vocabulary itself is §17.12.15.3's InteractionOperatorKind)
       const tw0=cwMax(c.el.type)*6.6+16, th=15;
@@ -10533,7 +10788,7 @@ function renderSequence(doc,y0){
       const first=sibs.length&&sibs[0].id===id;
       const rule=first?''
         :'<line x1="'+r2(B.x0)+'" y1="'+r2(B.y0+4)+'" x2="'+r2(B.x1)+'" y2="'+r2(B.y0+4)
-         +'" stroke="'+st+'" stroke-width="1" stroke-dasharray="5 4"/>';
+         +'" stroke="'+st+'" stroke-width="'+weightW(chan(c.el,'weight'),1)+'" stroke-dasharray="5 4"/>';
       const guard=(c.el.label!==null&&c.el.label!==undefined)
         ? textEl(B.x0+8, B.y0+13+nExtra(c.el.label)*CAP_LH/2, 10.5, 'start', '#475569', '['+c.el.label+']', HALO) : '';
       // An operand has no box of its own, so its <title> names the group
@@ -10552,7 +10807,7 @@ function renderSequence(doc,y0){
       const w=statePillW(r.el);
       mid.push(withTitle(r.el.desc,
         '<rect x="'+r2(x[ci]-w/2)+'" y="'+r2(r.yMid-stateH(r.el)/2)+'" width="'+r2(w)+'" height="'+r2(stateH(r.el))
-        +'" rx="9" fill="'+f+'" stroke="'+st+'" stroke-width="1"'+dashOf(chan(r.el,'style'),'')+'/>'));
+        +'" rx="9" fill="'+f+'" stroke="'+st+'" stroke-width="'+weightW(chan(r.el,'weight'),1)+'"'+dashOf(chan(r.el,'style'),'')+'/>'));
       ink.push(textEl(x[ci], r.yMid+4, LBL_FS, 'middle', labelInk(f,'#7c2d12'), r.el.name, ''));
       inkExtent.push(x[ci]+w/2);
       noteOn(r.el,'state',r.el.line,x[ci]+w/2,r.yMid);
@@ -10562,7 +10817,7 @@ function renderSequence(doc,y0){
     const e=r.el, ci=col[e.a], cj=col[e.b];
     if(ci===undefined||cj===undefined) continue;
     const st=chan(e,'stroke')||'#334155';
-    const dash=dashOf(chan(e,'style'),'');
+    const dash=dashOf(chan(e,'style'),''), msw=weightW(chan(e,'weight'),1.6);
     // Every message shaft carries `data-edge` (core §7, §13.7.5), as edge,
     // flowline and transition do; until 0.5 none did, so no tool
     // and no editor click could name a message.
@@ -10575,7 +10830,7 @@ function renderSequence(doc,y0){
       const sx=x[ci], top=r.yMid-11, bot=r.yMid+11, ex=sx+SELF_W, bi=e.op==='<->';
       mid.push(withTitle(e.desc,
         '<path data-edge="'+edgeRef(e)+'" d="M'+r2(bi?sx+11:sx)+' '+r2(top)+' L'+r2(ex)+' '+r2(top)+' L'+r2(ex)+' '+r2(bot)
-        +' L'+r2(sx+11)+' '+r2(bot)+'" fill="none" stroke="'+st+'" stroke-width="1.6"'+dash+'/>'));
+        +' L'+r2(sx+11)+' '+r2(bot)+'" fill="none" stroke="'+st+'" stroke-width="'+msw+'"'+dash+'/>'));
       arrowTri([sx+2,bot],[sx+12,bot],st);
       if(bi) arrowTri([sx+2,top],[sx+12,top],st);
       // the leader lands on the loop's top corner, clear of the label beside it
@@ -10596,7 +10851,7 @@ function renderSequence(doc,y0){
     const ex=tx0-dir*1.5;
     mid.push(withTitle(e.desc,
       '<line data-edge="'+edgeRef(e)+'" x1="'+r2(sx)+'" y1="'+r2(r.yMid)+'" x2="'+r2(ex)+'" y2="'+r2(r.yMid)
-      +'" stroke="'+st+'" stroke-width="1.6"'+dash+'/>'));
+      +'" stroke="'+st+'" stroke-width="'+msw+'"'+dash+'/>'));
     arrowTri([ex,r.yMid],[ex-dir*10,r.yMid],st);
     // `<->` is ONE shaft with TWO heads: the model says one occurrence, so
     // the drawing must not show two lines and invite a reader to count two.
@@ -10972,8 +11227,26 @@ function renderBitfield(b,y0){
       // boundary or across columns that belong to the next field — so the
       // caption goes in the box's WIDEST segment, its largest contiguous area,
       // ties keeping the topmost.
-      const cap=bi===0?String(f.name)+suffix:CONT;
       let lead=bx[0]; for(const s of bx) if(s.w>lead.w) lead=s;
+      // A later box names its field: `NAME (cont.)`. With two or three
+      // continuation boxes in one figure a bare `(cont.)` left readers
+      // counting bits to pair each box with its field (hub report,
+      // 2026-12-18). The mark stays, so the box still reads as the SAME
+      // field continued — not the WaveDrom drawing rejected above, which
+      // repeats the bare name and reads as a second field. Longest form that
+      // fits at 9px or more wins: the whole name, then the name cut to a
+      // `…` prefix of at least 3 characters, then the bare mark.
+      let cap;
+      if(bi===0) cap=String(f.name)+suffix;
+      else {
+        const nm=Array.from(String(f.name)), room=(lead.w-6)/(9*6.2/11);
+        cap=CONT;
+        if(cw(nm.join('')+' '+CONT)<=room) cap=nm.join('')+' '+CONT;
+        else for(let k=nm.length-1;k>=3;k--){
+          const t=nm.slice(0,k).join('').trimEnd()+'\u2026 '+CONT;
+          if(cw(t)<=room){ cap=t; break; }
+        }
+      }
       const ly=flat ? bx[0].y+bx.length*rh/2 : lead.y+rh/2;
       let fs=11; const need=cw(cap)*6.2;
       // The font shrinks to fit the segment that carries it, floor 7px — the

@@ -1,0 +1,10 @@
+# 0.7: three ways `weight=` is refused under figdown 0.7 — an
+# unknown value, a quoted value (RULE 2.4), and the key on an element rather
+# than on a class (the message names the class form, so the weight always
+# has a meaning in the legend).
+figdown 0.7 block
+class a "Bad value" weight=heavy
+class b "Quoted" weight="thick"
+node h "Header" weight=thick
+node c "Chip"
+edge h -> c weight=thin

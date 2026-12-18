@@ -186,10 +186,15 @@ consequences:
   name that contains spaces: "Long Name":16)` (fixture
   `417-bitfield-compact-unquoted-space`). A name containing a COMMA cannot be
   written in the compact form at all — use the classic form.
+- **A name containing `=` must be quoted**: `field "C=0":1,b:7`. A bare `=`
+  is the option separator, so the bare item `C=0:1` is read as an option
+  named `C` and is the line error `unknown option "C="`. Quoted, the `=` is text
+  (0.6; before that the quoted form gave the same error; fixture
+  `480-bitfield-compact-quoted-equals`).
 
 **A field wider than the remaining row space spans the following rows
 automatically — it is still ONE field, drawn as one shape with its name
-written once, and marked `(cont.)` where the geometry forces a second box
+written once, and marked `NAME (cont.)` where the geometry forces a second box
 (see "Semantic model" below). Authors MUST NOT split it into
 per-row pieces.**
 
@@ -926,13 +931,18 @@ fields **MSB-first**: the first-declared field is the leftmost, and under
     column `c` and ends at column `r−1` of the next row with `r ≤ c` occupies
     two pieces that meet at a corner and share no column — there is no edge
     to leave unstroked. It draws as two boxes; the **first in reading order**
-    carries the name and the second carries the continuation mark
-    `(cont.)`, in italic, which is the renderer's word and not the author's.
-    A caption too wide for the box that carries it shrinks to a 7px floor and
-    then overflows the box rather than being dropped. This is the only case
+    carries the name and the second carries the field's name followed by the
+    continuation mark, `NAME (cont.)`, in italic: the mark is the renderer's
+    word and not the author's (0.7; before, the second box carried
+    the bare mark, and a figure with two or three such boxes left readers
+    counting bits to pair each box with its field). When `NAME (cont.)` does
+    not fit the box at 9px, the name is cut to a prefix of at least three
+    characters followed by `…`; when that does not fit either, the box carries
+    the bare `(cont.)`. A caption too wide for the box that carries it shrinks
+    to a 7px floor and then overflows the box rather than being dropped. This is the only case
     with two boxes: every middle row of a spanning field is a full row and so
     overlaps both its neighbours.
-  - Two boxes are still ONE field, and so are `(cont.)` and the name above it
+  - Two boxes are still ONE field, and so are `NAME (cont.)` and the name above it
     (`MEANING-RECOVERY-SOURCE` — do not read the drawing). A reader that needs the count reads the
     `field` lines.
 - A reading agent MUST derive all three quantities from this model and

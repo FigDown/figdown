@@ -485,7 +485,7 @@ row marks together with its merges and raises the header.
 **An explicit column width wraps its text (owner decision 2026-11-24, option B).**
 A column the author gave a number or a percentage (`width 90,25%`) WRAPS the text of
 its cells to that width; an `auto` column still grows to fit its text and never
-wraps. Before this release a cell wider than its explicit column ran out of the
+wraps. Before 0.6 a cell wider than its explicit column ran out of the
 cell as one long line (reported by a downstream user in about 45 sessions, who
 pre-wrapped with `<br>` by hand). Breaks fall at a space; a word wider than the
 column, and a run of wide (CJK) characters, break at the character. The room is

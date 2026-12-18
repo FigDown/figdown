@@ -89,6 +89,15 @@ nobody needs to name does not need an id, and its absence asserts nothing.
 
 ![Three-link aggregation](link-bundle-lag.svg)
 
+### Planes of a router — an edge that ends on a group  — [source](group-endpoint.fd)
+From `figdown 0.7` an `edge` may name a group. The management station
+configures the control plane as a whole and the control plane programs the
+data plane as a whole, so both edges end on a group's band: each is one
+relation with the group as a unit, not one edge per member. Where the figure
+does know which part talks to which, it still names the node.
+
+![Planes of a router](group-endpoint.svg)
+
 ### Private VLAN — figure plus rule table  — [source](pvlan-flows.fd)
 A worked example of the figure-plus-prose mode
 (`COMPLETENESS-DEFINITION` mode 3): one `.fd`, two

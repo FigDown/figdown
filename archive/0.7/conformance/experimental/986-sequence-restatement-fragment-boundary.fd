@@ -1,0 +1,22 @@
+# 0.6 (owner decision 2026-11-13, option A): a fragment boundary resets
+# the restatement check. Which branch of an `alt` ran is exactly what the figure
+# does not say, so what the lifeline is in AFTER the fragment, and what it was on
+# ENTERING it, is not compared with the last state written on the other side.
+# Marked [ok] / [refused] on each `state` line below:
+#   - the first `IDLE` after the fragment follows an operand that wrote `WAIT`: ok
+#   - the operand `b` writes `IDLE` after an outer `IDLE`: ok, not compared
+#     across the boundary (it used to be refused)
+#   - a second `WAIT` inside one operand: refused, consecutive on its branch
+#   - two `IDLE` in one container with nothing between them: refused
+figdown 0.6 sequence
+title "A boundary resets the restatement check"
+lifeline c "Client"
+state c "IDLE"
+fragment f "branch" type=alt
+operand a "one" in=f
+state c "WAIT" in=a
+state c "WAIT" in=a
+operand b "two" in=f
+state c "IDLE" in=b
+state c "IDLE"
+state c "IDLE"

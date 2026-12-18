@@ -1,0 +1,89 @@
+{
+  "header": {
+    "version": "0.7",
+    "genre": "topology"
+  },
+  "flow": "right",
+  "classes": [],
+  "planes": [
+    {
+      "id": "base",
+      "z": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "s1",
+      "label": "sw1",
+      "shape": "box",
+      "group": "site",
+      "plane": "base",
+      "line": 5
+    },
+    {
+      "id": "s2",
+      "label": "sw2",
+      "shape": "box",
+      "group": "site",
+      "plane": "base",
+      "line": 6
+    },
+    {
+      "id": "p1",
+      "label": "P1",
+      "shape": "box",
+      "group": "core",
+      "plane": "base",
+      "line": 8
+    },
+    {
+      "id": "nms",
+      "label": "NMS",
+      "shape": "box",
+      "plane": "base",
+      "line": 9
+    }
+  ],
+  "groups": [
+    {
+      "id": "site",
+      "label": "Site A",
+      "line": 4
+    },
+    {
+      "id": "core",
+      "label": "Core",
+      "line": 7
+    }
+  ],
+  "edges": [
+    {
+      "a": "s1",
+      "op": "--",
+      "b": "s2",
+      "plane": "base",
+      "line": 10
+    },
+    {
+      "a": "site",
+      "op": "--",
+      "b": "core",
+      "plane": "base",
+      "line": 11
+    },
+    {
+      "a": "nms",
+      "op": "->",
+      "b": "site",
+      "mid": "snmp",
+      "plane": "base",
+      "line": 12
+    }
+  ],
+  "ranks": [],
+  "pins": [],
+  "thresholds": [],
+  "bands": [],
+  "bundles": [],
+  "regions": []
+}

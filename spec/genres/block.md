@@ -149,7 +149,7 @@ that carry it outside the conformance surface.
 | `group` | `group <id> ["label"]` | B | NORMATIVE | `fill` `stroke` `style` `class` `gap` `note` (requires `figdown 0.3`) | **one nesting level** — `block`'s own default, not a language-wide one (see the declaration below) |
 | `external` | `external <id> ["label"]` | B | NORMATIVE | **none** | never drawn (`EXTERNAL-EDGE-ENDPOINTS`); since 0.1 it took no paint key — `color=` was its only one and it is retired (`COLOUR-KEY-STATUS`) — and since 0.3 (`PAINT-ORDER-CONSTRUCT`) it takes **no option key at all**: `plane=` was the last one it accepted and it went with the `plane` keyword. No `note=` either — it is not drawn, so there is nothing for a note to sit beside |
 | `edge` | `edge <a> [tail] <op> [head] <b>` | B | NORMATIVE | `stroke` `style` `class` `note` (requires `figdown 0.3`) `id` (requires `figdown 0.5`) | op is written form; `[mid]` splits the operator; all three labels take the line's colour (`LABEL-COLOUR-SOURCE`) |
-| `class` | `class <id> "<meaning>"` | H | NORMATIVE | `fill` `stroke` `style` | the meaning FIELD is REQUIRED, its VALUE may be `""` (= no meaning claimed, no legend entry — `CLASS-EMPTY-MEANING`); a class an `edge` joins must not declare `fill=` without `stroke=` — an edge has no interior, so the two name ONE channel (`INTERIOR-LESS-ELEMENT-PAINT`). Declaring NO paint is legal: the class claims a meaning and the edge keeps its default line (`CLASS-PAINT-REQUIREMENT`'s second half RETIRED at 0.4, `CLASS-CHANNEL-REACH`) |
+| `class` | `class <id> "<meaning>"` | H | NORMATIVE | `fill` `stroke` `style` `weight` (from `figdown 0.7`) | the meaning FIELD is REQUIRED, its VALUE may be `""` (= no meaning claimed, no legend entry — `CLASS-EMPTY-MEANING`); a class an `edge` joins must not declare `fill=` without `stroke=` — an edge has no interior, so the two name ONE channel (`INTERIOR-LESS-ELEMENT-PAINT`). Declaring NO paint is legal: the class claims a meaning and the edge keeps its default line (`CLASS-PAINT-REQUIREMENT`'s second half RETIRED at 0.4, `CLASS-CHANNEL-REACH`) |
 | `threshold` | `threshold "<label>" in=<id> offset=<0..100>%` | B | **EXPERIMENTAL** | `stroke` `style` `offset` `in` | dashed; the quoted label is REQUIRED; no `value=` and no `ref=` (`THRESHOLD-VALUE-SCOPE`). Spelled `guide` in an earlier release (`THRESHOLD-KEYWORD-SPELLING`). Withdrawn from the other three scene genres at 0.3 (`SCENE-KEYWORD-MEMBERSHIP`) and deliberately NOT renamed here (`GENRE-EARNING-THRESHOLD` interim — see the declaration below) |
 | `band` | `band "<label>" <pct>%\|<a>..<b>% in=<id>` | B | **EXPERIMENTAL** | `fill` `stroke` `style` `in` `extend` | `extend=up`, `fill=#e5e7eb`; the quoted label is REQUIRED and written FIRST (`BAND-LABEL-STATUS`). Withdrawn from the other three scene genres at 0.3 (`SCENE-KEYWORD-MEMBERSHIP`), and NOT renamed here for the same `GENRE-EARNING-THRESHOLD` reason |
 | `flow` | `flow right\|down\|left\|up` | H | NORMATIVE | — | **`right`** |
@@ -777,11 +777,45 @@ Bracket content rules:
   quote-inside-shape convention).
 - An empty `[]` is a line error. `label=`/`taillabel=`/`headlabel=`
   are retired (migration 0.1).
-- Edge endpoints are **nodes or declared `external` endpoints** (§2.8):
-  an endpoint naming a group is a line error (connect to a member node;
-  group-level edges are out of scope for v0.1 — silently dropping them
-  would violate the no-silent-failure rule), and a truly unknown id is
-  a dangling-endpoint line error.
+- Edge endpoints are **nodes or declared `external` endpoints** (§2.8)
+  and, from `figdown 0.7`, **groups** (below). A truly unknown id is a
+  dangling-endpoint line error.
+
+#### A group as an endpoint (`figdown 0.7`)
+
+    edge <node|external|group> <op> <node|external|group>
+
+From `figdown 0.7` an `edge` may name a group. **The edge states one
+relation with the group as a unit**: `edge mgmt -> cp` says management
+relates to the control plane as a whole. It is one edge in the model, with
+the group's id as written in `a` or `b`, and it is drawn as one line that
+ends on the group's band. It is **never** shorthand for one edge per
+member, and a reader MUST NOT conclude anything about an individual member
+from it. Both ends may be groups; all four operators, the three labels and
+every edge option work as on any other edge.
+
+Three shapes have no such reading and are **line errors**:
+
+- an edge between a group and **one of its own members** — containment is
+  already stated by `in=`, and it is not an edge;
+- an edge from a group **to itself**;
+- an edge to a group with **no members** — there is no band to end on.
+
+Under `figdown 0.6` and earlier an endpoint naming a group is the line
+error it always was (`edge endpoint "<id>" is a group — connect to a
+member node …`); silently dropping it would violate the no-silent-failure
+rule. `bundle`, `rank`, `pin` and `in=` are unchanged: none of them takes a
+group in a new place.
+
+**Known limit (desk #206):** a group edge that skips a rank is routed round
+obstacles rather than through the corridor router, so its arrowhead can be
+crossed by another long edge. Until that is fixed, `rank` or `pin` the other
+end next to the group.
+
+**Rejected** (owner decision 2026-12-08): reading a group endpoint as one
+edge per member, because the source would no longer say how many relations
+there are; and allowing a group↔own-member edge, which reopens on a
+measured figure that draws one.
 
 Edge lines carry **pure semantics** — endpoints, direction, labels.
 *How* a connection is drawn across the canvas is a rendering

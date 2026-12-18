@@ -1,0 +1,1 @@
+Line 7: class "c" declares only weight=, and a field has no such channel — add fill= or stroke= to the class (they paint the field; the key it declares keeps painting members that have that channel) (MIGRATIONS 0.4)

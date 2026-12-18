@@ -65,6 +65,101 @@ Statuses referred to above are defined in [`spec/README.md`](spec/README.md).
 
 Nothing yet.
 
+## v0.7.0 — 2026-12-18
+
+**Release `v0.7.0`, language version `figdown 0.7`** — the sixth `Y`. The
+language gains two things, each gated at `figdown 0.7`, and takes nothing away:
+an `edge` may end on a group, and a `class` may set line weight. **Three
+changes act on documents that do not raise their header**; they are listed
+first under *Upgrading*. `read/0.7/` is the live reading contract; `read/0.6/`
+is frozen at the bytes `v0.6.0` shipped; `archive/0.7/` freezes this release's
+conformance suite and normative text.
+
+### Added — language (`figdown 0.7`)
+
+- **An `edge` may end on a group** (`block`, `topology`). `edge mgmt -> cp`,
+  where `cp` is a group, is one relation with the group as a unit, drawn
+  ending on the group's band; it is not one edge per member. A group and its
+  own member, a group and itself, and a group with no members are line
+  errors. Under an older header the line is an error that names
+  `figdown 0.7`.
+- **Line weight is a class channel.** `class main "Primary link" weight=thick`
+  — `thin`, `normal` or `thick` — sets half, the same or twice the default
+  line on every member, and the legend sample shows it. `weight=` on an
+  element is a line error naming the class form. A `field`, `cell` or
+  `signal` takes no weight.
+
+### Changed — language behaviour, every header
+
+- **A quoted `=` is text:** the compact field `"C=0":1` is the field `C=0`.
+- **An option key carries no quotes:** `"fill"=red` is no longer the option
+  `fill=`; it is the error `unexpected argument`. Write `fill=red`.
+
+### Changed — layout and drawing
+
+- **A straight line between two pinned nodes runs square across the gap**
+  when one node faces the other's border and the square line crosses nothing
+  and keeps 14 px from other line ends. Both lines of a pinned pair run
+  square and fan out.
+- **The two edges of one node pair are not a corridor conflict,** so an
+  anti-parallel pair between aligned nodes stays straight instead of going to
+  a margin.
+- **A `bitfield` continuation box names its field:** `NAME (cont.)`.
+- Seven shipped figures change their drawing: `examples/quic`,
+  `examples/hash-chaining`, `examples/patterns/erd-a`, `examples/pvlan-flows`,
+  `examples/showcase/tcp-state-machine`, `examples/srl-evpn-irb` and
+  `examples/statechart/dhcp-client`. One figure is new:
+  `examples/active-backup-uplinks` (line weight).
+
+### Changed — diagnostics
+
+- Under a header older than `0.7`, an edge to a group and a `weight=` name
+  `figdown 0.7` and the fix; one fault reports one error; "did you mean"
+  never suggests a key the header lacks.
+- A group named in `rank` or in a `bundle` member is reported as a group, not
+  as an unknown id.
+
+### Added — the editor
+
+- From `figdown 0.7` the edge Source and Target lists offer groups that have
+  members, and ungroup refuses a group an edge ends on.
+- The class inspector has a Weight control.
+
+### Documentation
+
+- Core §0 item 7: **the layout is the author's in the end** — automatic
+  layout is the default, not the ceiling; what the author writes in the
+  layout zone takes precedence. The known gap (edge routes) is recorded.
+- The skill and `read/0.7` explain the engine's automatic tint on crowded,
+  unclassed edges (no meaning, no legend entry), and how to check a 32-bit
+  header with `--report-pt`.
+
+### Known limit
+
+- An edge to a group that skips a rank can have its arrowhead crossed by
+  another long edge. Keep the other end in the next rank (`rank`, `pin`).
+
+### Changed — gates
+
+- Gates: 43, unchanged. Conformance grows by ten cases (`129`, `258`, `259`,
+  `265`, `312`–`315`, `480`, experimental `242`); 336 in all.
+
+### Upgrading
+
+**Three changes act on documents that do not raise their header.**
+
+1. **Quoted option keys are not options.** Write the key bare. The 662
+   tracked sources were unaffected.
+2. **Lines between pinned nodes may run square.** A figure may re-render;
+   move a pin to keep the old slant.
+3. **Continuation boxes name their field.** Nothing to do.
+
+A `figdown 0.7` header is needed only for group endpoints and `weight=`. The
+rest of the endpoint model (edges to tables, rows, cells, fields and edges) is
+planned for `figdown 0.8`.
+
+Full details: [`spec/migrations.md`](spec/migrations.md).
+
 ## v0.6.0 — 2026-12-02
 
 **Release `v0.6.0`, language version `figdown 0.6`** — the fifth `Y`. The

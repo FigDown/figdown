@@ -1,0 +1,2 @@
+Line 10: classes "a" and "b" both set stroke= on this element — one channel, one class: move one class's paint to a different channel (fill=), or carry only one of them
+Line 9: unknown class "nope"

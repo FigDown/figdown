@@ -1,0 +1,93 @@
+{
+  "header": {
+    "version": "0.6",
+    "genre": "table"
+  },
+  "flow": "right",
+  "classes": [],
+  "planes": [
+    {
+      "id": "base",
+      "z": 0
+    }
+  ],
+  "nodes": [],
+  "groups": [],
+  "edges": [],
+  "ranks": [],
+  "pins": [],
+  "thresholds": [],
+  "bands": [],
+  "bundles": [],
+  "regions": [
+    {
+      "genre": "table",
+      "id": "t",
+      "label": "Row mark",
+      "heads": [
+        [
+          {
+            "v": "Queue"
+          },
+          {
+            "v": "Depth"
+          }
+        ]
+      ],
+      "aligns": [
+        "none",
+        "none"
+      ],
+      "rows": [
+        {
+          "cells": [
+            {
+              "v": "q0"
+            },
+            {
+              "v": "40"
+            }
+          ],
+          "line": 9
+        },
+        {
+          "cells": [
+            {
+              "v": "q1"
+            },
+            {
+              "v": "80"
+            }
+          ],
+          "line": 10
+        },
+        {
+          "cells": [
+            {
+              "v": "q2"
+            },
+            {
+              "v": "90"
+            }
+          ],
+          "line": 11
+        }
+      ],
+      "marks": [
+        {
+          "row": 3,
+          "col": 2,
+          "fill": "#fde68a",
+          "line": 13
+        }
+      ],
+      "highlights": [
+        {
+          "row": 2,
+          "line": 12
+        }
+      ],
+      "line": 6
+    }
+  ]
+}

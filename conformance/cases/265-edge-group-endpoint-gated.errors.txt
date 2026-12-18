@@ -1,0 +1,2 @@
+Line 10: edge endpoint "g" is a group — a group endpoint requires figdown 0.7 (this document declares 0.6): raise the header to figdown 0.7, or connect to a member node
+Line 11: edge endpoint "g" is a group — a group endpoint requires figdown 0.7 (this document declares 0.6): raise the header to figdown 0.7, or connect to a member node

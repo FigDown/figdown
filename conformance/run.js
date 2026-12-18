@@ -277,6 +277,112 @@ function assertGroupCrossingEdge(engine) {
   }
 }
 
+// 0.7 — an edge that names a group is drawn TO THE BAND.
+//
+// WHAT THIS PINS. From `figdown 0.7` an `edge` may name a group, and the edge
+// is one relation with the group as a unit. GROUP-BOUNDARY-OBSTACLE above is the other half of
+// the same statement: a line that stops at the container says "connected to
+// the container", so that is what a member edge must never do and what a
+// group edge must always do.
+//
+// WHY IT IS HERE AND NOT IN cases/: GROUP-BOUNDARY-OBSTACLE's reason. The figures render clean
+// and a route is not in the model.
+//
+// THE PROPERTY, under each of the four flow directions. Every end that names
+// a group lies ON that group's band border and off its rounded corners; the
+// line never runs inside a band it ends on; the drawn run is longer than an
+// arrowhead (20 px); two edges on one pair of ends do not coincide; and the
+// group is ranked as a unit — every member lies on the far side of the node
+// that points at the group.
+function assertGroupEndpointEdge(engine) {
+  const bad = [];
+  for (const flow of ['right', 'down', 'left', 'up']) {
+    const SRC = [
+      'figdown 0.7 block',
+      'flow ' + flow,
+      'group g "A group"',
+      'node g1 "G1" in=g',
+      'node g2 "G2" in=g',
+      'group h "Another"',
+      'node h1 "H1" in=h',
+      'node x "X"',
+      'edge g1 -> g2',
+      'edge x -> g',           // 10: node to band
+      'edge g -[one]-> h',     // 11: band to band
+      'edge h -> g',           // 12: the same pair, written the other way
+      'edge g -- h',           // 13: and a third
+    ].join('\n');
+    const { doc, errs: errors } = engine.parse(SRC);
+    if (errors && errors.length) { bad.push(flow + ': the property figure no longer parses: ' + errors.join('; ')); continue; }
+    const out = engine.render(doc, {});
+    if (out.errs && out.errs.length) { bad.push(flow + ': refused: ' + out.errs[0]); continue; }
+    const svg = out.svg || '';
+    const band = id => {
+      const m = svg.match(new RegExp('<g data-group="' + id + '"[^>]*><rect x="([-\\d.]+)" y="([-\\d.]+)" width="([-\\d.]+)" height="([-\\d.]+)"'));
+      return m ? { x0: +m[1], y0: +m[2], x1: +m[1] + +m[3], y1: +m[2] + +m[4] } : null;
+    };
+    const node = id => {
+      const m = svg.match(new RegExp('<g data-node="' + id + '"[^>]*>\\s*<rect x="([-\\d.]+)" y="([-\\d.]+)" width="([-\\d.]+)" height="([-\\d.]+)"'));
+      return m ? { x0: +m[1], y0: +m[2], x1: +m[1] + +m[3], y1: +m[2] + +m[4] } : null;
+    };
+    const pts = line => {
+      let m = svg.match(new RegExp('<line data-edge="' + line + '" x1="([-\\d.]+)" y1="([-\\d.]+)" x2="([-\\d.]+)" y2="([-\\d.]+)"'));
+      if (m) return [[+m[1], +m[2]], [+m[3], +m[4]]];
+      m = svg.match(new RegExp('<path data-edge="' + line + '" d="([^"]+)"'));
+      if (!m) return null;
+      const n = m[1].match(/-?\d+(\.\d+)?/g).map(Number), r = [];
+      for (let i = 0; i + 1 < n.length; i += 2) r.push([n[i], n[i + 1]]);
+      return r;
+    };
+    const G = band('g'), H = band('h');
+    if (!G || !H) { bad.push(flow + ': a band is not drawn'); continue; }
+    const EPS = 0.01, CR = 10;
+    const onBorder = (p, B) => {
+      const onV = (Math.abs(p[0] - B.x0) < EPS || Math.abs(p[0] - B.x1) < EPS) && p[1] >= B.y0 + CR && p[1] <= B.y1 - CR;
+      const onH = (Math.abs(p[1] - B.y0) < EPS || Math.abs(p[1] - B.y1) < EPS) && p[0] >= B.x0 + CR && p[0] <= B.x1 - CR;
+      return onV || onH;
+    };
+    const inside = (p, B) => p[0] > B.x0 + EPS && p[0] < B.x1 - EPS && p[1] > B.y0 + EPS && p[1] < B.y1 - EPS;
+    const ends = { 10: [null, G], 11: [G, H], 12: [H, G], 13: [G, H] };
+    const runs = {};
+    for (const ln of Object.keys(ends)) {
+      const P = pts(ln);
+      if (!P) { bad.push(flow + ': the edge on line ' + ln + ' is not drawn'); continue; }
+      runs[ln] = P;
+      const [A, B] = ends[ln];
+      if (A && !onBorder(P[0], A)) bad.push(flow + ': line ' + ln + ' does not start on its band border (' + P[0] + ')');
+      if (B && !onBorder(P[P.length - 1], B)) bad.push(flow + ': line ' + ln + ' does not end on its band border (' + P[P.length - 1] + ')');
+      for (const Bd of [A, B]) if (Bd) for (let i = 0; i + 1 < P.length; i++) {
+        const mid = [(P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2];
+        if (inside(mid, Bd)) bad.push(flow + ': line ' + ln + ' runs inside a band it ends on');
+      }
+      let len = 0;
+      for (let i = 0; i + 1 < P.length; i++) len += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]);
+      if (len < 20) bad.push(flow + ': line ' + ln + ' is ' + len.toFixed(1) + ' px long, shorter than an arrowhead');
+    }
+    const key = P => { const a = P[0].join(','), b = P[P.length - 1].join(','); return a < b ? a + ' ' + b : b + ' ' + a; };
+    const seen = new Set();
+    for (const ln of [11, 12, 13]) if (runs[ln]) {
+      const k = key(runs[ln]);
+      if (seen.has(k)) bad.push(flow + ': two edges between the same two bands are drawn on one line');
+      seen.add(k);
+    }
+    const X = node('x'), horiz = flow === 'right' || flow === 'left', fwd = flow === 'right' || flow === 'down';
+    if (!X) bad.push(flow + ': node x is not drawn');
+    else {
+      const xFar = horiz ? (fwd ? X.x1 : X.x0) : (fwd ? X.y1 : X.y0);
+      const gNear = horiz ? (fwd ? G.x0 : G.x1) : (fwd ? G.y0 : G.y1);
+      if (fwd ? gNear <= xFar : gNear >= xFar) bad.push(flow + ': the group is not ranked after the node that points at it');
+    }
+  }
+  if (bad.length) {
+    console.error('GROUP-ENDPOINT EDGE PROPERTY FAILED: an edge that');
+    console.error('names a group is drawn to the band — ' + bad.length + ' violation(s):');
+    for (const b of bad) console.error('  ' + b);
+    process.exit(1);
+  }
+}
+
 // 0.5 — a labelled edge between two same-rank nodes is drawn
 // across the gap between them, and the gap holds its label.
 //
@@ -1059,6 +1165,7 @@ if (engine) {
   assertLaneKeyNamespace(engine);
   assertCommentScanner(engine);
   assertGroupCrossingEdge(engine);
+  assertGroupEndpointEdge(engine);
   assertGroupPushStaysOnCanvas(engine);
   assertInputSizedArrays(engine);
   assertSameRankLabelClear(engine);

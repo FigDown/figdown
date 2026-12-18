@@ -80,8 +80,9 @@ spaces. Values from a fixed list are bare (`shape=box`, `style=dashed`,
 (the default for a `state`), `shape=box`, `shape=circle`, `shape=ellipse`,
 `shape=diamond`,
 `shape=cylinder`. `style=` takes `style=solid`, `style=dashed` or
-`style=dotted`. A class a transition joins MUST NOT declare `fill=` with no
-`stroke=` — that is an error naming `stroke=`; a class that declares **no
+`style=dotted`. A class may also set `weight=thin`, `weight=normal` or `weight=thick` (from `figdown 0.7`): half, equal to or twice the default line, on the class only — `weight=` on an element is an error. A class a transition joins MUST NOT declare `fill=` with no
+`stroke=` — that is an error naming `stroke=`, and a `style=` or `weight=`
+beside the `fill=` does not answer for it; a class that declares **no
 paint at all** is legal and claims only a meaning, which the derived legend
 draws with no swatch. `fill=` on a transition is an error, because a line has
 no interior. Under `figdown 0.3` a line may carry `note=`, a drawn aside in

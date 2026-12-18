@@ -1,0 +1,13 @@
+# `COLSPAN-EMPTY-CELL-SPELLING`: under `figdown 0.6` a zero-length pipe-row segment is
+# not a merge and not an empty cell: it is a line error naming the token. The
+# row is dropped, as every refused pipe row is (core §8.3.1). A segment that
+# holds a space is still an ordinary empty cell, and `<<` in the first column
+# is the error `||` was.
+figdown 0.6 table
+table t "Empty segment"
+| A || C |
+| A | B | C |
+|---|---|---|
+| 1 | 2 | 3 |
+| 4 |  | 6 |
+| << | 8 | 9 |

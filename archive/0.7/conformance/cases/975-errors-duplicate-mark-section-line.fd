@@ -1,0 +1,16 @@
+# A duplicate-mark error quotes the line of the FIRST mark in FULL-FILE
+# numbering, the same numbering as its own "Line N:" prefix (core §8). In a
+# second section the first mark is on a file line larger than its section line.
+figdown 0.5 table
+table a "A"
+| h | h |
+|---|---|
+| 1 | 2 |
+
+figdown 0.5 table
+table b "B"
+| h | h |
+|---|---|
+| 1 | 2 |
+cell (1,1) fill=red
+cell (1,1) fill=blue

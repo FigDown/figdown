@@ -118,7 +118,10 @@ language, so reading any of the three out of a figure is invention.
   to discard them; if a distinction exists only there, the document has lost
   it — **say so** rather than reconstructing it. When the colours genuinely
   *are* the subject, read the colour names in the labels and the order from
-  the table or bitfield, not the hex values.
+  the table or bitfield, not the hex values. One colour is never the
+  author's at all: an unclassed edge whose label crowds another may be drawn
+  in one of four muted tones (slate blue, warm brown, olive, steel) only so
+  the label can be matched to its line. Read nothing into it.
 - **A keyword's meaning is relative to its genre.** Line 1 names the
   namespace. Never carry a reading from one genre into another, and read a
   nested region under **its** genre, not its host's. Multi-section files give

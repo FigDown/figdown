@@ -1,0 +1,1 @@
+Line 4: weight= requires figdown 0.7 (this document declares 0.6): line weight is not a channel under figdown 0.6. Raise the header to figdown 0.7, or keep it and tell the members apart with style=dashed|dotted

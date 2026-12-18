@@ -96,7 +96,7 @@
 //   (`thresholds` was spelled `guides` until 0.1, THRESHOLD-KEYWORD-SPELLING/NORMATIVE-SEMANTIC-MODEL)
 //
 // Element key orders:
-//   class : id, meaning, fill, stroke, style, plane, line
+//   class : id, meaning, fill, stroke, style, weight, plane, line   (weight: figdown 0.7)
 //   plane : id, label, z                     (no source line: the engine
 //                                             does not record one)
 //   node  : id, label, role, shape, group, plane, fill, stroke, style,
@@ -350,7 +350,7 @@ function normalize(doc) {
   model.flow = doc.flow;
   model.classes = (doc.classes || []).map(c => o([
     ['id', c.id], ['meaning', c.label], ['fill', c.fill],
-    ['stroke', c.stroke], ['style', c.style],
+    ['stroke', c.stroke], ['style', c.style], ['weight', c.weight],
     ['plane', c.plane], ['line', c.line]]));
   model.planes = (doc.planes || []).map(l => o([
     ['id', l.id], ['label', l.label], ['z', l.z]]));

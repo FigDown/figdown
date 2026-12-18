@@ -23,7 +23,7 @@ figdown 0.1 topology
 title "Leaf-spine fabric"
 
 flow right                       # reading direction; ONE per document,
-                                 # before the nodes
+                                 # anywhere (before the nodes reads best)
 
 node s1 "Spine 1"
 node s2 "Spine 2"
@@ -70,11 +70,12 @@ and always take quotes.
 `shape=cylinder`, and nothing else. There is no router symbol, no switch
 symbol and no cloud: a cloud in a source drawing is an ellipse or a group,
 with what it *is* — "the internet", "the transit provider" — written in the
-label. `style=` takes `style=solid`, `style=dashed` or `style=dotted`.
+label. `style=` takes `style=solid`, `style=dashed` or `style=dotted`. A class may also set `weight=thin`, `weight=normal` or `weight=thick` (from `figdown 0.7`): half, equal to or twice the default line, on the class only — `weight=` on an element is an error.
 
 `class` declares what a colour **means** and is the only way to make colour
 carry meaning; a class an edge joins MUST NOT declare `fill=` with no
-`stroke=` — that is an error naming `stroke=`. A class that declares **no
+`stroke=` — that is an error naming `stroke=`, and a `style=` or `weight=`
+beside the `fill=` does not answer for it. A class that declares **no
 paint at all** is legal: it claims a meaning, draws it in the derived legend
 with no swatch, and leaves the edge its default line. `fill=` and `stroke=`
 are legal on any element, but an `edge` has no interior, so `fill=` on one is
@@ -104,6 +105,14 @@ route reflection (RFC 4456), `domain` to inter-domain traffic engineering
 hard one is a bad trade — and this collision **is** soft, because the drawing
 contradicts the wrong reading: a multicast group is never drawn as a box
 round its members.
+
+**A link may end on a group (`figdown 0.7`).** `edge wan -- pod`, where
+`pod` is a group, is **one link to the group as a unit** — an uplink into a
+site whose attachment point the figure does not show. It is drawn as one
+line ending on the band, and it is not a link to each member: do not
+conclude which device it lands on. A group and one of its own members, a
+group and itself, and a group with no members are line errors. Before
+`figdown 0.7` an edge naming a group is a line error.
 
 ## `external` is not an external route
 
@@ -147,11 +156,11 @@ whole and an umbrella spelling is the honest one.
 
 - The member list is ONE comma-delimited token, no spaces.
 - Each member must name an edge that **already exists** and is unambiguous.
-  There is no way to address one of two parallel edges between the same
-  pair, so a bundle over parallel links cannot be spelled — declare the
-  members as distinct edges to distinct peers, as above.
+  A member written as `a--b` is ambiguous when two links join that pair; give
+  each parallel link an `id=` and list the ids instead (see "Naming a
+  connector" below). A member must be a link between two nodes: a group id
+  in it is an error.
 - `bundle` takes `stroke=` and `style=`; the dashed ring is drawn for you.
-  for you.
 
 ## Two mistakes this genre invites
 

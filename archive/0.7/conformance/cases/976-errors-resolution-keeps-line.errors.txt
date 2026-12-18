@@ -1,0 +1,9 @@
+Line 10: unknown group "zz"
+Line 11: duplicate id "a"
+Line 13: unknown endpoint "nope"
+Line 14: duplicate id "e1"
+Line 20: pin of unknown id "zz"
+Line 21: duplicate pin for "zz"
+Line 30: row 9 out of range
+Line 31: cell 9,9 out of range
+Line 33: cell 1,9 out of range

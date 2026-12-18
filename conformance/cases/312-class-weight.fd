@@ -1,0 +1,10 @@
+# 0.7 (owner decision 2026-12-18): `weight=` is a class channel,
+# thin|normal|thick. The model records the DECLARED weight on the class and
+# only the reference on each member (§12.6), as for every other channel.
+figdown 0.7 block
+class hdr "Packet header" fill=#e0f2fe stroke=#0369a1 weight=thick
+class slow "Low-speed link" weight=thin
+class std "Standard part" weight=normal
+node h "Header" class=hdr
+node c "Chip" class=std
+edge h -> c class=slow

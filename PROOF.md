@@ -94,16 +94,16 @@ node conformance/run.js                  # the normative surface
 node conformance/run.js --experimental   # the corpus outside it
 ```
 
-- **227 normative fixtures**, 227 passing, 0 failing. This is the number that may
+- **236 normative fixtures**, 236 passing, 0 failing. This is the number that may
   be quoted as "the conformance suite" — `conformance/cases/`.
-- **99 experimental fixtures**, 99 passing, 0 failing (84 by genre, 48 by demoted construct, 33 both). They pin
+- **100 experimental fixtures**, 100 passing, 0 failing (85 by genre, 48 by demoted construct, 33 both). They pin
   reference-engine behaviour and are required to pass, but their subject is
   outside the v0.1 surface, so a second implementation may skip the whole
   directory and still conform. The reason for each is recorded in
   `conformance/STATUS.txt`.
-- **326 fixtures run in total**, 326 passing, 0 failing.
+- **336 fixtures run in total**, 336 passing, 0 failing.
 
-The corpus on disk is **227** `.fd` files under `conformance/cases/` and **99**
+The corpus on disk is **236** `.fd` files under `conformance/cases/` and **100**
 under `conformance/experimental/` — the same counts the runner reports, so no fixture is present and unrun.
 
 Every audited engine-vs-spec deviation is written down in
@@ -122,7 +122,7 @@ matching a row, the bytes are wrong, not the row.
 node tools/archive-check.js --strict     # gate:archive
 ```
 
-The manifest carries **1348 rows** across **6 released versions**: `0.1`, `0.2`, `0.3`, `0.4`, `0.5`, `0.6`.
+The manifest carries **2057 rows** across **7 released versions**: `0.1`, `0.2`, `0.3`, `0.4`, `0.5`, `0.6`, `0.7`.
 
 | surface | on disk | in the manifest |
 |---|---|---|
@@ -132,12 +132,14 @@ The manifest carries **1348 rows** across **6 released versions**: `0.1`, `0.2`,
 | `archive/0.4/` | 1 engine page | yes, 1 row |
 | `archive/0.5/` | 1 engine page | yes, 596 rows |
 | `archive/0.6/` | 1 engine page | yes, 676 rows |
+| `archive/0.7/` | 1 engine page | yes, 696 rows |
 | `read/0.1/` | 10 `.md` | yes, 10 rows |
 | `read/0.2/` | 11 `.md` | yes, 11 rows |
 | `read/0.3/` | 12 `.md` | yes, 12 rows |
 | `read/0.4/` | 13 `.md` | yes, 13 rows |
 | `read/0.5/` | 13 `.md` | yes, 13 rows |
 | `read/0.6/` | 13 `.md` | yes, 13 rows |
+| `read/0.7/` | 13 `.md` | yes, 13 rows |
 
 The gate asserts five things, and they are different failures: **modification**
 (re-hash every listed path), **deletion** (a listed path that no longer exists —
@@ -161,7 +163,7 @@ node tools/artifact-check.js --strict    # gate:artifact
 node tools/fence-check.js --strict       # gate:fence — every figdown fence in the docs
 ```
 
-- `examples/` — **59** `.fd`, **58** `.svg`. 1 `.fd` has no committed `.svg`: `examples/layout-compare/srl-evpn-irb-auto.fd`.
+- `examples/` — **61** `.fd`, **60** `.svg`. 1 `.fd` has no committed `.svg`: `examples/layout-compare/srl-evpn-irb-auto.fd`.
 - `figures/` — **2** `.fd`, **2** `.svg` (the figures the documentation itself uses).
 
 ### The engine
@@ -170,8 +172,8 @@ The engine is one hand-edited file, `editor/figdown.html`; the other copies are
 generated from it and byte-gated against it. It stamps its own version into every
 artifact it builds, because the reproducibility promise is per-renderer-version.
 
-- `FIGDOWN_VERSION` — **`0.6.0`** (read from `editor/figdown.html`).
-- package version — **`0.6.0`**.
+- `FIGDOWN_VERSION` — **`0.7.0`** (read from `editor/figdown.html`).
+- package version — **`0.7.0`**.
 - engine copies present, each gated against that source copy — **4**: `editor/figdown.html`, `skill/figdown/figdown.html`, `dist/figdown.js`, `dist/figdown.mjs`.
 
 ## 4. What was measured rather than asserted

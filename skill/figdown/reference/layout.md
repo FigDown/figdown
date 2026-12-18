@@ -22,7 +22,6 @@ Try the lowest rung that makes the figure readable, and stop there.
 Iteration loop: build → look at the SVG → add **one** rung → repeat → stop
 when it is legible. (In the source repository, `node tools/layout-lint.js`
 also scores the drawing.)
-add **one** rung → repeat → stop when it is legible.
 
 **There is no rung above 3.** Edge geometry is not authorable: the engine
 routes edges, and your levers are `rank`, declaration order, `flow` and

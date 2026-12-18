@@ -1,0 +1,76 @@
+{
+  "header": {
+    "version": "0.7",
+    "genre": "block"
+  },
+  "flow": "right",
+  "classes": [
+    {
+      "id": "hdr",
+      "meaning": "Packet header",
+      "fill": "#e0f2fe",
+      "stroke": "#0369a1",
+      "weight": "thick",
+      "line": 5
+    },
+    {
+      "id": "slow",
+      "meaning": "Low-speed link",
+      "weight": "thin",
+      "line": 6
+    },
+    {
+      "id": "std",
+      "meaning": "Standard part",
+      "weight": "normal",
+      "line": 7
+    }
+  ],
+  "planes": [
+    {
+      "id": "base",
+      "z": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "h",
+      "label": "Header",
+      "shape": "box",
+      "plane": "base",
+      "class": [
+        "hdr"
+      ],
+      "line": 8
+    },
+    {
+      "id": "c",
+      "label": "Chip",
+      "shape": "box",
+      "plane": "base",
+      "class": [
+        "std"
+      ],
+      "line": 9
+    }
+  ],
+  "groups": [],
+  "edges": [
+    {
+      "a": "h",
+      "op": "->",
+      "b": "c",
+      "plane": "base",
+      "class": [
+        "slow"
+      ],
+      "line": 10
+    }
+  ],
+  "ranks": [],
+  "pins": [],
+  "thresholds": [],
+  "bands": [],
+  "bundles": [],
+  "regions": []
+}

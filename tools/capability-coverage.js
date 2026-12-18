@@ -216,6 +216,17 @@ const STRUCTURAL = [
       if (!m) return false;
       return m[1].split(',').some(x => x && !x.includes('--'));
     }) },
+  // E1: the endpoint position of `edge` takes a group's id. No
+  // keyword and no key carries it, so no derived family can see it.
+  { id: 'an `edge` that ends on a group (figdown 0.7)',
+    anchor: ['spec/genres/block.md', 'A group as an endpoint'],
+    detect: t => {
+      const groups = new Set((t.match(/^\s*group\s+([A-Za-z_][\w-]*)/mg) || []).map(l => l.trim().split(/\s+/)[1]));
+      return (t.match(/^\s*edge\s+.*$/mg) || []).some(l => {
+        const w = l.replace(/"[^"]*"|\[[^\]]*\]/g, ' ').replace(/#.*$/, '').trim().split(/\s+/);
+        return groups.has(w[1]) || w.slice(2).some(x => !x.includes('=') && groups.has(x));
+      });
+    } },
   { id: 'verbatim `#` inside a bracketed edge label (VERBATIM-REGION-SCOPE)',
     anchor: ['spec/core.md', 'VERBATIM-REGION-SCOPE'],
     detect: t => /^\s*edge\b.*\[[^\]\n]*#[^\]\n]*\]/m.test(t) },

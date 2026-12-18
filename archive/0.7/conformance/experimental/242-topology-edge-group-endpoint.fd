@@ -1,0 +1,12 @@
+# E1: `topology` spells its connector `edge` too, and from
+# `figdown 0.7` it may name a group: a link to a site as a whole.
+figdown 0.7 topology
+group site "Site A"
+node s1 "sw1" in=site
+node s2 "sw2" in=site
+group core "Core"
+node p1 "P1" in=core
+node nms "NMS"
+edge s1 -- s2
+edge site -- core
+edge nms -[snmp]-> site

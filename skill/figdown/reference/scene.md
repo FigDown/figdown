@@ -37,8 +37,8 @@ here.
 figdown 0.1 block
 title "Order intake"
 
-flow right                  # reading direction; ONE per document, before
-                            # the nodes
+flow right                  # reading direction; ONE per document, anywhere
+                            # in the content zone (before the nodes reads best)
 
 node audit "Audit log" shape=cylinder fill=#eef2ff stroke=#4338ca
 node retry "Retry buffer" shape=rounded
@@ -115,8 +115,20 @@ declarations are separate.
 ## Field-tested pitfalls
 
 **Containment is not an edge.** An edge from a node to its own container
-carries no meaning. Use `group` plus `in=` on each member, and `gap=0` when
-the source drawing shows the parts flush.
+carries no meaning and is a line error. Use `group` plus `in=` on each
+member, and `gap=0` when the source drawing shows the parts flush.
+
+**An edge may end on a group (`figdown 0.7`).** `edge mgmt -> cp`, where
+`cp` is a group, is **one relation with the group as a unit**: it is drawn
+as one line ending on the group's band. It is not shorthand for an edge to
+each member, so conclude nothing about any single member from it — when the
+source drawing connects a line to a box around several parts, this is the
+spelling; when it connects to one part, name that node. Both ends may be
+groups. Three shapes are line errors: a group and one of its own members,
+a group and itself, and a group with no members. Before `figdown 0.7` an
+edge naming a group is a line error. Known limit: when the line skips a layer
+between its ends, another long line may cross its arrowhead; keeping the
+other end in the next layer (`rank`, `pin`) avoids it.
 
 **Presentation attributes work on most elements; which element takes which is
 listed in core §5.** Beyond that, the two-channel rule: an `edge` has no
@@ -138,12 +150,19 @@ edge check -> reject class=no
 
 A class an edge joins MUST NOT declare `fill=` with no `stroke=`: an edge has
 no interior, so that class reaches nothing on it — write `stroke=`, and a
-`style=` beside the `fill=` does not answer for it. A class that declares
+`style=` or `weight=` beside the `fill=` does not answer for it. A class that declares
 **no paint at all** is legal on every member: it draws its meaning in the
 derived legend with no swatch, and the edge keeps its default line. Read a
 paint-less class as a claim about MEANING, never as a missing colour. One
 class may carry both keys and serve nodes and edges at once — do not split
 it.
+
+**Thickness that means something is a `class` with `weight=`** (from
+`figdown 0.7`): `class main "Primary link" weight=thick`, then
+`edge a -- b class=main`. The values are `thin`, `normal` and `thick` — half,
+equal to and twice the member's default line. The key goes on the class
+only; `weight=` on a node or an edge is a line error. Read a weighted class
+the way you read a dashed one: the legend says what the weight means.
 
 **Never invent a label.** If the shape genuinely carries no text — a
 junction, a bare glyph — write an explicitly empty label: `node j ""`. It

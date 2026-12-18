@@ -1,0 +1,5 @@
+# 0.7, the other direction (core §13.7.2a): under figdown 0.6 the key
+# is not in the language, and the message names the version and the way out.
+figdown 0.6 block
+class hdr "Packet header" weight=thick
+node h "Header"

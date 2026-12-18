@@ -1,0 +1,36 @@
+# core §13.0: `plane` left the language at `figdown 0.3` (`PAINT-ORDER-CONSTRUCT`),
+# and under an older header it is still the language. A `plane` is a named
+# paint layer; `z-index=` orders the layers (a later z paints later); `plane=`
+# on an element — or on its class — puts it on one. Each section below parses
+# with NO error. The same lines under `figdown 0.3` or later are the named
+# refusals pinned by 918, 919 and 334; a `plane` under a genre that never had
+# one (`bitfield`, `table`, `timing`, `sequence`) is refused at every header.
+figdown 0.2 topology
+plane over "Over" z-index=5
+node a
+node b
+node c
+edge a -> b plane=over
+edge b -> c
+edge a -> c style=dashed
+
+figdown 0.1 block
+plane o "Overlay" z-index=2
+class c "Control" plane=o stroke=#dc2626
+node a
+node b
+external x "Out" plane=o
+edge a -> b class=c
+edge b -> x
+
+figdown 0.2 flowchart
+plane p "P" z-index=3
+process a "A" plane=p
+process b "B"
+flowline a -> b plane=p
+
+figdown 0.2 statechart
+plane p "P"
+state a "A" plane=p
+state b "B"
+transition a -> b plane=p

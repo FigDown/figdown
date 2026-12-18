@@ -1,0 +1,20 @@
+# E1: from `figdown 0.7` an `edge` may name a GROUP as an
+# endpoint. The edge states ONE relation with the group as a unit: the model
+# keeps the id as written (`a`/`b` are "the endpoint as written", core §12.2)
+# and holds one edge, never one per member. Either end, both ends, any of the
+# four operators, labels and options as on any edge.
+figdown 0.7 block
+group cp "Control plane"
+node rib "RIB" in=cp
+node fibm "FIB manager" in=cp
+group dp "Data plane"
+node parse "Parser" in=dp
+node lkp "Lookup" in=dp
+node mgmt "Management"
+edge rib -> fibm
+edge parse -> lkp
+edge mgmt -> cp
+edge cp -[programs]-> dp
+edge dp -[punt]-> cp style=dashed
+edge mgmt -- dp
+edge dp <-> mgmt id=oam

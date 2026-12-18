@@ -213,7 +213,7 @@ state c "RENEWING" in=t1
 
 Presentation is the same everywhere: `fill=` the interior, `stroke=` the
 outline and the whole of a line, `class=` one or more declared class ids
-comma-separated, and `style=solid|dashed|dotted` for the dash pattern.
+comma-separated, and `style=solid|dashed|dotted` for the dash pattern. A class may also set `weight=thin`, `weight=normal` or `weight=thick` (from `figdown 0.7`): half, equal to or twice the default line, on the class only — `weight=` on an element is an error.
 `fill=` is an error on a `message`, on a `fragment` and on an `operand` — a
 line has no interior, and a frame drawn over messages must not hide them.
 `shape=` is accepted by nothing here: every shape in the ladder is the

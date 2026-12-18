@@ -1,0 +1,6 @@
+Line 13: "a" is a member of group "g" — containment is not an edge; an edge to a group is a relation with the whole group, from outside it
+Line 14: "b" is a member of group "g" — containment is not an edge; an edge to a group is a relation with the whole group, from outside it
+Line 15: an edge from group "g" to itself states nothing — a group endpoint is the group as a unit; connect two of its members instead
+Line 16: edge endpoint "z" is a group with no members — there is no band to end on; put a node in it (in=z) or connect to a node
+Line 17: edge endpoint "z" is a group with no members — there is no band to end on; put a node in it (in=z) or connect to a node
+Line 18: unknown endpoint "gg"

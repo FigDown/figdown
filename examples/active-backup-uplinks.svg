@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 548 204" width="548" height="204" font-family="system-ui,sans-serif"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#bbb" stroke-width="2"/></pattern></defs><g transform="translate(18,6)"><line data-edge="24" x1="128.8" y1="65.51937984496124" x2="184.8" y2="54.666666666666664" stroke="#555" stroke-width="3.2"/><line data-edge="25" x1="128.8" y1="90.48062015503876" x2="184.8" y2="101.33333333333334" stroke="#555" stroke-width="0.8" stroke-dasharray="6 4"/><line data-edge="26" x1="356.8" y1="55.58691206543967" x2="412.80000000000007" y2="67.03885480572598" stroke="#555" stroke-width="1.6"/><line data-edge="27" x1="356.8" y1="100.41308793456034" x2="412.80000000000007" y2="88.96114519427402" stroke="#555" stroke-width="1.6"/><g data-node="srv" data-x="0" data-y="60" style="cursor:move"><rect x="0" y="60" width="128.8" height="36" fill="#fff" stroke="#8a8880"/><text x="64.4" y="82.55" font-size="13" text-anchor="middle" fill="#1d1d1b">Server (bond0)</text></g><g data-node="tor1" data-x="184.8" data-y="20" style="cursor:move"><rect x="184.8" y="20" width="172" height="36" fill="#fff" stroke="#8a8880"/><text x="270.8" y="42.55" font-size="13" text-anchor="middle" fill="#1d1d1b">Top-of-rack switch A</text></g><g data-node="tor2" data-x="184.8" data-y="100" style="cursor:move"><rect x="184.8" y="100" width="172" height="36" fill="#fff" stroke="#8a8880"/><text x="270.8" y="122.55" font-size="13" text-anchor="middle" fill="#1d1d1b">Top-of-rack switch B</text></g><g data-node="core" data-x="412.8" data-y="60" style="cursor:move"><rect x="412.8" y="60" width="107.2" height="36" fill="#fff" stroke="#8a8880"/><text x="466.40000000000003" y="82.55" font-size="13" text-anchor="middle" fill="#1d1d1b">Aggregation</text></g><rect x="125.30" y="62.02" width="7" height="7" fill="#fff" stroke="#8a8880" data-port-sq="128.80,65.52"/><rect x="125.30" y="86.98" width="7" height="7" fill="#fff" stroke="#8a8880" data-port-sq="128.80,90.48"/><text x="142.61818181818182" y="56.519379844961236" font-size="10" text-anchor="middle" fill="#fff" data-port-sq="128.80,65.52" stroke="#fff" stroke-width="3" stroke-linejoin="round">eth0</text><text x="142.61818181818182" y="56.519379844961236" font-size="10" text-anchor="middle" fill="#555" data-port-sq="128.80,65.52">eth0</text><text x="142.61818181818182" y="105.48062015503876" font-size="10" text-anchor="middle" fill="#fff" data-port-sq="128.80,90.48" stroke="#fff" stroke-width="3" stroke-linejoin="round">eth1</text><text x="142.61818181818182" y="105.48062015503876" font-size="10" text-anchor="middle" fill="#555" data-port-sq="128.80,90.48">eth1</text><line x1="0" y1="162.5" x2="16" y2="162.5" stroke="#555" stroke-width="3.2"/><text x="21" y="166.5" font-size="11" fill="#1d1d1b">Active link — carries all traffic</text><line x1="0" y1="182.5" x2="16" y2="182.5" stroke="#555" stroke-width="0.8" stroke-dasharray="6 4"/><text x="21" y="186.5" font-size="11" fill="#1d1d1b">Backup link — idle until the active link fails</text></g><metadata id="figdown-source" data-sha256="cf16a32a96ef6aafee785c191a695f361333bf5f000aba67cac01ed59afad12f" data-engine-version="0.7.0"><![CDATA[
+# FigDown — figures as text. Spec: https://github.com/FigDown/figdown
+
+figdown 0.7 topology
+title "Active-backup uplinks of a dual-homed server"
+
+# A server bonds two network ports in active-backup mode: one port carries
+# all traffic and the other waits, idle, until the active one fails. The
+# figure has to say WHICH link is which, and colour alone is lost in a
+# grey-scale print. Line weight is the channel that survives it: the class
+# states the meaning once, the legend repeats it, and each link joins a class.
+#
+# `weight=` is a class channel (figdown 0.7): thin, normal or thick — half,
+# equal to and twice a member's default line. The dash on the backup link is
+# a second, independent cue, so the two links differ in two ways at once.
+
+class active "Active link — carries all traffic" weight=thick
+class backup "Backup link — idle until the active link fails" weight=thin style=dashed
+
+node srv "Server (bond0)"
+node tor1 "Top-of-rack switch A"
+node tor2 "Top-of-rack switch B"
+node core "Aggregation"
+
+edge srv [eth0] -- tor1 class=active
+edge srv [eth1] -- tor2 class=backup
+edge tor1 -- core
+edge tor2 -- core
+
+]]></metadata></svg>

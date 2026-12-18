@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1072 88" width="1072" height="88" font-family="system-ui,sans-serif"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#bbb" stroke-width="2"/></pattern></defs><g transform="translate(18,6)"><g data-group="cp" data-gx="254.1" data-gy="20" style="cursor:move"><rect x="240.1" y="-6" width="356" height="74" rx="10" fill="#f6f5ef" stroke="#d6d4cc"/><text x="250.1" y="10" font-size="11.5" fill="#6f6e69">Control plane</text></g><g data-group="dp" data-gx="679.6" data-gy="20" style="cursor:move"><rect x="665.6" y="-6" width="377.6" height="74" rx="10" fill="#f6f5ef" stroke="#d6d4cc"/><text x="675.6" y="10" font-size="11.5" fill="#6f6e69">Data plane</text></g><line data-edge="26" x1="157.6" y1="38" x2="240.1" y2="38" stroke="#555" stroke-width="1.6"/><line data-edge="27" x1="596.1" y1="31" x2="665.6" y2="31" stroke="#555" stroke-width="1.6"/><line data-edge="28" x1="404.5" y1="38" x2="460.49999999999994" y2="38" stroke="#555" stroke-width="1.6"/><line data-edge="29" x1="822.8000000000001" y1="38" x2="878.8" y2="38" stroke="#555" stroke-width="1.6"/><g data-node="nms" data-x="0" data-y="20" style="cursor:move"><rect x="0" y="20" width="157.6" height="36" fill="#fff" stroke="#8a8880"/><text x="78.8" y="42.55" font-size="13" text-anchor="middle" fill="#1d1d1b">Management station</text></g><g data-node="proto" data-x="254.1" data-y="20" style="cursor:move"><rect x="254.1" y="20" width="150.4" height="36" fill="#fff" stroke="#8a8880"/><text x="329.3" y="42.55" font-size="13" text-anchor="middle" fill="#1d1d1b">Routing protocols</text></g><g data-node="rib" data-x="460.5" data-y="20" style="cursor:move"><rect x="460.5" y="20" width="121.60000000000001" height="36" fill="#fff" stroke="#8a8880"/><text x="521.3" y="42.55" font-size="13" text-anchor="middle" fill="#1d1d1b">Routing table</text></g><g data-node="fib" data-x="679.6" data-y="20" style="cursor:move"><rect x="679.6" y="20" width="143.2" height="36" fill="#fff" stroke="#8a8880"/><text x="751.2" y="42.55" font-size="13" text-anchor="middle" fill="#1d1d1b">Forwarding table</text></g><g data-node="fwd" data-x="878.8" data-y="20" style="cursor:move"><rect x="878.8" y="20" width="150.4" height="36" fill="#fff" stroke="#8a8880"/><text x="954" y="42.55" font-size="13" text-anchor="middle" fill="#1d1d1b">Packet forwarding</text></g><text x="198.85" y="32.25" font-size="11" text-anchor="middle" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round">configure</text><text x="198.85" y="32.25" font-size="11" text-anchor="middle" fill="#555">configure</text><path d="M240.1 38 L230.01999999999998 43.6 L230.01999999999998 32.4 z" fill="#555" stroke="none"/><text x="630.85" y="25.25" font-size="11" text-anchor="middle" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round">program</text><text x="630.85" y="25.25" font-size="11" text-anchor="middle" fill="#555">program</text><path d="M665.6 31 L655.52 36.6 L655.52 25.4 z" fill="#555" stroke="none"/><path d="M460.49999999999994 38 L450.41999999999996 43.6 L450.41999999999996 32.4 z" fill="#555" stroke="none"/><path d="M878.8 38 L868.7199999999999 43.6 L868.7199999999999 32.4 z" fill="#555" stroke="none"/></g><metadata id="figdown-source" data-sha256="0df060b329a144237b0acd779251d47ea7d924545dfb05e682e77660c90aea4b" data-engine-version="0.7.0"><![CDATA[
+# FigDown — figures as text. Spec: https://github.com/FigDown/figdown
+
+figdown 0.7 block
+title "Management, control and data planes of a router"
+
+# An edge that ends on a GROUP (`figdown 0.7`). The management station
+# configures the `cp` group as a whole, and `cp` programs `dp` as a whole:
+# neither relation belongs to one box inside the group, so neither is written
+# to a member. Each is ONE edge, drawn ending on the group's band, and it is
+# not shorthand for an edge to every member.
+#
+# The two edges between members are ordinary: where the figure does know
+# which part talks to which, it names the node.
+flow right
+
+node nms "Management station"
+
+group cp "Control plane"
+node proto "Routing protocols" in=cp
+node rib "Routing table" in=cp
+
+group dp "Data plane"
+node fib "Forwarding table" in=dp
+node fwd "Packet forwarding" in=dp
+
+edge nms -[configure]-> cp
+edge cp -[program]-> dp
+edge proto -> rib
+edge fib -> fwd
+
+]]></metadata></svg>

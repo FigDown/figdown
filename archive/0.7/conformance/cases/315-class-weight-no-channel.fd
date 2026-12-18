@@ -1,0 +1,7 @@
+# 0.7: a field is drawn on its block's grid and has no line weight of
+# its own, so a class whose ONLY channel is `weight=` cannot reach it — the
+# `CLASS-CHANNEL-REACH` line error, one key over from `style=`-only on a field.
+figdown 0.7 bitfield
+class c "Weight only" weight=thick
+bitfield f "Header" word=8 numbering=msb0
+field "A" 8 class=c

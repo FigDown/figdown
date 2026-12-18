@@ -1,0 +1,29 @@
+# FigDown — figures as text. Spec: https://github.com/FigDown/figdown
+
+figdown 0.7 block
+title "Management, control and data planes of a router"
+
+# An edge that ends on a GROUP (`figdown 0.7`). The management station
+# configures the `cp` group as a whole, and `cp` programs `dp` as a whole:
+# neither relation belongs to one box inside the group, so neither is written
+# to a member. Each is ONE edge, drawn ending on the group's band, and it is
+# not shorthand for an edge to every member.
+#
+# The two edges between members are ordinary: where the figure does know
+# which part talks to which, it names the node.
+flow right
+
+node nms "Management station"
+
+group cp "Control plane"
+node proto "Routing protocols" in=cp
+node rib "Routing table" in=cp
+
+group dp "Data plane"
+node fib "Forwarding table" in=dp
+node fwd "Packet forwarding" in=dp
+
+edge nms -[configure]-> cp
+edge cp -[program]-> dp
+edge proto -> rib
+edge fib -> fwd

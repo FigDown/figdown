@@ -1,0 +1,4 @@
+Line 10: edge does not take weight= — line weight is a class channel: declare class <id> "<meaning>" weight=thin|normal|thick and write class=<id> on the edge, so the legend says what the weight means
+Line 6: weight must be thin|normal|thick
+Line 7: this position takes a BARE value: write weight=thick — quoting a value drawn from a closed set suggests the position accepts arbitrary text, when it accepts only the listed spellings (SYNTAX-STYLE RULE 2.4)
+Line 8: node does not take weight= — line weight is a class channel: declare class <id> "<meaning>" weight=thin|normal|thick and write class=<id> on the node, so the legend says what the weight means

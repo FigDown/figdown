@@ -1,0 +1,4 @@
+Line 15: unexpected argument "x" — edge puts its label inside the connector: edge a -[x]-> b
+Line 19: signal takes a name and a lane, not an id and a label: the name IS the label — write signal "CS#" 10........1
+Line 20: lane may contain only 0 1 p n x = .
+Line 21: number too large: "999999999999…" (400 characters) is not a finite number (core §12.5.1)

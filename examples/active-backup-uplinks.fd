@@ -1,0 +1,27 @@
+# FigDown — figures as text. Spec: https://github.com/FigDown/figdown
+
+figdown 0.7 topology
+title "Active-backup uplinks of a dual-homed server"
+
+# A server bonds two network ports in active-backup mode: one port carries
+# all traffic and the other waits, idle, until the active one fails. The
+# figure has to say WHICH link is which, and colour alone is lost in a
+# grey-scale print. Line weight is the channel that survives it: the class
+# states the meaning once, the legend repeats it, and each link joins a class.
+#
+# `weight=` is a class channel (figdown 0.7): thin, normal or thick — half,
+# equal to and twice a member's default line. The dash on the backup link is
+# a second, independent cue, so the two links differ in two ways at once.
+
+class active "Active link — carries all traffic" weight=thick
+class backup "Backup link — idle until the active link fails" weight=thin style=dashed
+
+node srv "Server (bond0)"
+node tor1 "Top-of-rack switch A"
+node tor2 "Top-of-rack switch B"
+node core "Aggregation"
+
+edge srv [eth0] -- tor1 class=active
+edge srv [eth1] -- tor2 class=backup
+edge tor1 -- core
+edge tor2 -- core

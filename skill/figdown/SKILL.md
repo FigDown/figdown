@@ -38,7 +38,11 @@ the figure do prose's job.
    `--report-pt[=WxH]` (default 660x340 pt, a 16:9 slide) writes nothing and
    prints the body text size in points once each figure is scaled to that box;
    FAIL under 14 pt (exit 1), WARN under 18. A figure that is too small is
-   fixed by splitting it, not by a font option.
+   fixed by splitting it, not by a font option. A `bitfield` is the
+   exception: one 32-bit word cannot be split, and at the default slide box
+   its text falls under 14 pt. Check a header against the box it will really
+   fill (for a full page width, `--report-pt=1000x340`); do not cut a word
+   into pieces the protocol does not have.
    `build-svg.js --model <file.fd|file.svg>` prints the figure's parsed meaning
    (nodes, edges, classes) as JSON; for an `.svg` it reads the embedded source.
    A long diagnostic that repeats on later lines is printed once; the later
@@ -237,14 +241,14 @@ figdown 0.1 block           # REQUIRED first significant line; comments and
                             # A later `figdown 0.1 <genre>` starts a new
                             # section with its own genre; one file still
                             # renders to one SVG.
-                            # The VERSION is `0.1` to `0.6`. Write the
+                            # The VERSION is `0.1` to `0.7`. Write the
                             # LOWEST one that carries what the figure needs.
                             # `0.1` carries every other genre. `0.2` is the
                             # floor for `statechart` and `0.4` the floor for
                             # `sequence`: neither exists at `0.1`, and a
                             # version below a genre's floor is a line error
                             # (`figdown 0.3 sequence` does not parse). A genre file names the
-                            # features that need `0.6`.
+                            # features that need `0.6` or `0.7`.
                             # Sections may differ; each declares its own.
 title "Some Title"          # optional; the quotes are REQUIRED
 # comments start with '#'; inside quotes the only escapes are \n \" \\
@@ -280,6 +284,12 @@ A line — an edge, a marker, a ring — has no interior, so `fill=` on one is a
 error naming `stroke=`. There is **no label-colour key**: a label's colour is
 derived from the background it sits on, so light text lands on dark fills by
 itself.
+
+**The engine may tint an unclassed edge.** When edge labels crowd each other,
+an edge with no class of its own takes one of four muted tones (slate blue,
+warm brown, olive, steel) so each label can be matched to its line. The tones
+carry no meaning and get no legend entry; a colour that means something is a
+`class`.
 
 **`layout` and `pin`** are the layout zone. Everything from a `layout` line
 down is geometry that exists only to stabilise the `.svg`: it carries no

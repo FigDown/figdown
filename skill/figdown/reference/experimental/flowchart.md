@@ -150,7 +150,7 @@ Values from a fixed list are written **bare**, never quoted: `shape=box`,
 
 `shape=` is pure geometry — `shape=box` (the default), `shape=rounded`,
 `shape=circle`, `shape=ellipse`, `shape=diamond`, `shape=cylinder`, and
-nothing else. `style=` takes `style=solid`, `style=dashed` or `style=dotted`.
+nothing else. `style=` takes `style=solid`, `style=dashed` or `style=dotted`. A class may also set `weight=thin`, `weight=normal` or `weight=thick` (from `figdown 0.7`): half, equal to or twice the default line, on the class only — `weight=` on an element is an error.
 
 `class` declares what a colour **means**, and colour that means something
 must be a `class`:

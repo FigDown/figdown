@@ -1,0 +1,6 @@
+figdown 0.6 block
+node a "A" "fill"=red      # a quoted key is not an option
+node b "B" fi"l"l=red      # nor a partly quoted one
+node c "C" fill""=red      # nor one with an empty quoted region
+node d "D" fill="red"      # quotes in the value are fine
+node e "E" description=""

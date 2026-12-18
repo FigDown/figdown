@@ -1,0 +1,18 @@
+# `POSITIONAL-FLAG-SPELLING`: the refusals of the key form, one per line. The bare
+# word is a named error under `figdown 0.6` (the older header still has it),
+# `mark=` takes a bare value drawn from the list, only a data row takes it, it
+# takes no paint, and a cell address is not a row.
+figdown 0.6 table
+table t "Row mark errors"
+| A | B |
+|---|---|
+| 1 | 2 |
+| 3 | 4 |
+cell 1 highlight
+cell 1 mark=bold
+cell 1 mark="highlight"
+cell 1 mark=highlight,highlight
+cell (1,1) mark=highlight
+cell h1 mark=highlight
+cell 2 mark=highlight fill=#fee
+cell 2

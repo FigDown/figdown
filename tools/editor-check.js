@@ -531,6 +531,14 @@ const groupDependent=['figdown 0.1 block','group g "G"','node a "A" in=g','thres
 const dependentUngroup=editorCore.ungroupDeclaration(groupDependent.slice(),0,'g');
 check('ungroup refuses a group still referenced by threshold/band with a concrete reason',
   dependentUngroup&&dependentUngroup.ok===false&&/threshold\/band/.test(dependentUngroup.error),JSON.stringify(dependentUngroup));
+// E1: from `figdown 0.7` an edge may END on a group, so a group
+// can be depended on by an edge as well, and a reconnect may name one.
+const groupEnded=['figdown 0.7 block','group g "G"','node a "A" in=g','node x "X"','edge x -> g'];
+const endedUngroup=editorCore.ungroupDeclaration(groupEnded.slice(),0,'g');
+check('0.7: ungroup refuses a group that an edge ends on, with a concrete reason',
+  endedUngroup&&endedUngroup.ok===false&&/endpoint of 1 edge/.test(endedUngroup.error),JSON.stringify(endedUngroup));
+const groupRecon=['figdown 0.7 block','group g "G"','node a "A" in=g','node x "X"','node y "Y"','edge x -> y'];
+passBuilt('0.7: an edge endpoint reconnects to a group',groupRecon,editorCore.rewriteConnectorEndpoint(groupRecon.slice(),0,6,'b','g'),(d,ls)=>d.edges.length===1&&d.edges[0].a==='x'&&d.edges[0].b==='g');
 // A member's pin is group-local; ungrouping must translate it to canvas px so
 // no node moves (the group origin plus the local offset), and refuse when the
 // origin is unknown rather than shift the node.

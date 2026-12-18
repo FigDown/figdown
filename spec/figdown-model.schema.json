@@ -84,7 +84,7 @@
         "version": {
           "type": "string",
           "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
-          "$comment": "The wire-grammar version AS THE DOCUMENT DECLARED IT (§13.7) — `0.1` … `0.6` today. A pattern rather than an enum by the policy above: the set gains exactly one token per language release, which is bookkeeping, and the authoritative acceptance test is the engine's own version gate, not this file. NOT the dev increment (0.5), which never appears in a model."
+          "$comment": "The wire-grammar version AS THE DOCUMENT DECLARED IT (§13.7) — `0.1` … `0.7` today. A pattern rather than an enum by the policy above: the set gains exactly one token per language release, which is bookkeeping, and the authoritative acceptance test is the engine's own version gate, not this file. NOT the dev increment (0.5), which never appears in a model."
         },
         "genre": {
           "type": "string",
@@ -108,6 +108,7 @@
         "fill": { "$ref": "#/$defs/color" },
         "stroke": { "$ref": "#/$defs/color" },
         "style": { "$ref": "#/$defs/style" },
+        "weight": { "type": "string", "enum": ["thin", "normal", "thick"], "$comment": "§5 line weight, a class channel only; figdown 0.7. Present only when the class wrote one." },
         "plane": { "$ref": "#/$defs/id", "$comment": "Only under a header that still declares `plane` (core §13.7.2b), and only when the class wrote one." },
         "line": { "$ref": "#/$defs/line" }
       }

@@ -1,0 +1,10 @@
+# 0.6: `class=` on a signal is checked like every other class use — an
+# unknown id is a line error, and two classes that bind the same paint channel
+# on one signal are refused (`CLASS-CHANNEL-COLLISION`), as on a `field`.
+figdown 0.6 timing
+class a "A" stroke=#dc2626
+class b "B" stroke=#2563eb
+timing t "Read"
+signal ok  0011 class=a
+signal bad 0011 class=nope
+signal two 0011 class=a,b

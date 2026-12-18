@@ -1,0 +1,253 @@
+{
+  "sections": [
+    {
+      "header": {
+        "version": "0.2",
+        "genre": "topology"
+      },
+      "flow": "right",
+      "classes": [],
+      "planes": [
+        {
+          "id": "base",
+          "z": 0
+        },
+        {
+          "id": "over",
+          "label": "Over",
+          "z": 5
+        }
+      ],
+      "nodes": [
+        {
+          "id": "a",
+          "shape": "box",
+          "plane": "base",
+          "line": 10
+        },
+        {
+          "id": "b",
+          "shape": "box",
+          "plane": "base",
+          "line": 11
+        },
+        {
+          "id": "c",
+          "shape": "box",
+          "plane": "base",
+          "line": 12
+        }
+      ],
+      "groups": [],
+      "edges": [
+        {
+          "a": "a",
+          "op": "->",
+          "b": "b",
+          "plane": "over",
+          "line": 13
+        },
+        {
+          "a": "b",
+          "op": "->",
+          "b": "c",
+          "plane": "base",
+          "line": 14
+        },
+        {
+          "a": "a",
+          "op": "->",
+          "b": "c",
+          "plane": "base",
+          "style": "dashed",
+          "line": 15
+        }
+      ],
+      "ranks": [],
+      "pins": [],
+      "thresholds": [],
+      "bands": [],
+      "bundles": [],
+      "regions": []
+    },
+    {
+      "header": {
+        "version": "0.1",
+        "genre": "block"
+      },
+      "flow": "right",
+      "classes": [
+        {
+          "id": "c",
+          "meaning": "Control",
+          "stroke": "#dc2626",
+          "plane": "o",
+          "line": 3
+        }
+      ],
+      "planes": [
+        {
+          "id": "base",
+          "z": 0
+        },
+        {
+          "id": "o",
+          "label": "Overlay",
+          "z": 2
+        }
+      ],
+      "nodes": [
+        {
+          "id": "a",
+          "shape": "box",
+          "plane": "base",
+          "line": 4
+        },
+        {
+          "id": "b",
+          "shape": "box",
+          "plane": "base",
+          "line": 5
+        }
+      ],
+      "groups": [],
+      "externals": [
+        {
+          "id": "x",
+          "label": "Out",
+          "plane": "o",
+          "line": 6
+        }
+      ],
+      "edges": [
+        {
+          "a": "a",
+          "op": "->",
+          "b": "b",
+          "plane": "base",
+          "class": [
+            "c"
+          ],
+          "line": 7
+        },
+        {
+          "a": "b",
+          "op": "->",
+          "b": "x",
+          "plane": "base",
+          "line": 8
+        }
+      ],
+      "ranks": [],
+      "pins": [],
+      "thresholds": [],
+      "bands": [],
+      "bundles": [],
+      "regions": []
+    },
+    {
+      "header": {
+        "version": "0.2",
+        "genre": "flowchart"
+      },
+      "flow": "down",
+      "classes": [],
+      "planes": [
+        {
+          "id": "base",
+          "z": 0
+        },
+        {
+          "id": "p",
+          "label": "P",
+          "z": 3
+        }
+      ],
+      "nodes": [
+        {
+          "id": "a",
+          "label": "A",
+          "role": "process",
+          "shape": "box",
+          "plane": "p",
+          "line": 3
+        },
+        {
+          "id": "b",
+          "label": "B",
+          "role": "process",
+          "shape": "box",
+          "plane": "base",
+          "line": 4
+        }
+      ],
+      "groups": [],
+      "edges": [
+        {
+          "a": "a",
+          "op": "->",
+          "b": "b",
+          "plane": "p",
+          "line": 5
+        }
+      ],
+      "ranks": [],
+      "pins": [],
+      "thresholds": [],
+      "bands": [],
+      "bundles": [],
+      "regions": []
+    },
+    {
+      "header": {
+        "version": "0.2",
+        "genre": "statechart"
+      },
+      "flow": "right",
+      "classes": [],
+      "planes": [
+        {
+          "id": "base",
+          "z": 0
+        },
+        {
+          "id": "p",
+          "label": "P",
+          "z": 1
+        }
+      ],
+      "nodes": [
+        {
+          "id": "a",
+          "label": "A",
+          "shape": "rounded",
+          "plane": "p",
+          "line": 3
+        },
+        {
+          "id": "b",
+          "label": "B",
+          "shape": "rounded",
+          "plane": "base",
+          "line": 4
+        }
+      ],
+      "groups": [],
+      "edges": [
+        {
+          "a": "a",
+          "op": "->",
+          "b": "b",
+          "plane": "p",
+          "line": 5
+        }
+      ],
+      "ranks": [],
+      "pins": [],
+      "thresholds": [],
+      "bands": [],
+      "bundles": [],
+      "regions": []
+    }
+  ]
+}

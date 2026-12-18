@@ -1,0 +1,55 @@
+{
+  "header": {
+    "version": "0.6",
+    "genre": "bitfield"
+  },
+  "flow": "right",
+  "classes": [],
+  "planes": [
+    {
+      "id": "base",
+      "z": 0
+    }
+  ],
+  "nodes": [],
+  "groups": [],
+  "edges": [],
+  "ranks": [],
+  "pins": [],
+  "thresholds": [],
+  "bands": [],
+  "bundles": [],
+  "regions": [
+    {
+      "genre": "bitfield",
+      "id": "h",
+      "label": "Header",
+      "word": 8,
+      "numbering": "msb0",
+      "fields": [
+        {
+          "name": "C=0",
+          "width": 1,
+          "line": 3
+        },
+        {
+          "name": "Rsvd=0",
+          "width": 3,
+          "line": 3
+        },
+        {
+          "name": "len",
+          "width": 4,
+          "line": 3
+        },
+        {
+          "name": "a=b",
+          "width": 8,
+          "fill": "#eee",
+          "line": 4
+        }
+      ],
+      "line": 2
+    }
+  ]
+}

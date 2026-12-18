@@ -1,0 +1,7 @@
+# 0.6: the header decides the language. `class=` on a signal is a new
+# spelling at figdown 0.6, so under an older header it stays refused, and the
+# message names the version and the two ways out.
+figdown 0.5 timing
+class a "A" stroke=#dc2626
+timing t "Read"
+signal rdy 0011 class=a

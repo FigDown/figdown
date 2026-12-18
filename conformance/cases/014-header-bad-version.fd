@@ -17,5 +17,7 @@
 # so `0.5` joined LANG_VERSIONS and this fixture moves on to `0.6`.
 # `COLSPAN-EMPTY-CELL-SPELLING`: and a fifth time. A table merge is spelled by a token
 # from `figdown 0.6`, so `0.6` joined LANG_VERSIONS and this fixture moves on to `0.7`.
-figdown 0.7 block
+# E1: and a sixth. An edge may name a group from `figdown 0.7`,
+# so `0.7` joined LANG_VERSIONS and this fixture moves on to `0.8`.
+figdown 0.8 block
 node a "A"

@@ -1,0 +1,125 @@
+{
+  "header": {
+    "version": "0.6",
+    "genre": "table"
+  },
+  "flow": "right",
+  "classes": [],
+  "planes": [
+    {
+      "id": "base",
+      "z": 0
+    }
+  ],
+  "nodes": [],
+  "groups": [],
+  "edges": [],
+  "ranks": [],
+  "pins": [],
+  "thresholds": [],
+  "bands": [],
+  "bundles": [],
+  "regions": [
+    {
+      "genre": "table",
+      "id": "t",
+      "label": "Colspan token",
+      "heads": [
+        [
+          {
+            "v": "Route"
+          },
+          {
+            "v": "",
+            "merge": "left"
+          },
+          {
+            "v": "Forwarding"
+          },
+          {
+            "v": "",
+            "merge": "left"
+          }
+        ],
+        [
+          {
+            "v": "Prefix"
+          },
+          {
+            "v": "Next Hop"
+          },
+          {
+            "v": "Port"
+          },
+          {
+            "v": "VRF"
+          }
+        ]
+      ],
+      "aligns": [
+        "none",
+        "none",
+        "none",
+        "none"
+      ],
+      "rows": [
+        {
+          "cells": [
+            {
+              "v": "10.0.0.0/8"
+            },
+            {
+              "v": "R2"
+            },
+            {
+              "v": "p1"
+            },
+            {
+              "v": ""
+            }
+          ],
+          "line": 11
+        },
+        {
+          "cells": [
+            {
+              "v": "<<"
+            },
+            {
+              "v": "",
+              "merge": "left"
+            },
+            {
+              "v": "p2"
+            },
+            {
+              "v": "",
+              "merge": "up"
+            }
+          ],
+          "line": 12
+        },
+        {
+          "cells": [
+            {
+              "v": "10.2.0.0/16"
+            },
+            {
+              "v": "R5"
+            },
+            {
+              "v": "",
+              "merge": "left"
+            },
+            {
+              "v": "",
+              "merge": "left"
+            }
+          ],
+          "line": 13
+        }
+      ],
+      "line": 7
+    }
+  ]
+}
