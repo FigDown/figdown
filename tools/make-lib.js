@@ -59,7 +59,7 @@ const BODY = `var VERSION = ${JSON.stringify(VERSION)};
 var __engine = (function () {
 ${engine.trimEnd()}
 return { parse: parse, render: render, stackSectionSvgs: stackSectionSvgs,
-         a11yApply: a11yApply, renderOptionsAttr: renderOptionsAttr };
+         a11yApply: a11yApply, renderOptionsAttr: renderOptionsAttr, tokens: TK };
 })();
 
 // ---- minimal synchronous SHA-256 (FIPS 180-4), hex output ----
@@ -208,7 +208,8 @@ const HEADER = (file) => `// ${file} — FigDown embeddable library (${VERSION})
 const esm = HEADER('figdown.mjs') + `'use strict';
 ${BODY}
 var version = VERSION;
-export { parse, render, renderDoc, renderDocs, artifact, version };
+var tokens = __engine.tokens;
+export { parse, render, renderDoc, renderDocs, artifact, version, tokens };
 `;
 
 // ---- UMD build ----
@@ -222,7 +223,7 @@ const umd = HEADER('figdown.js') + `(function (root, factory) {
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 ${BODY}
-  return { parse: parse, render: render, renderDoc: renderDoc, renderDocs: renderDocs, artifact: artifact, version: VERSION };
+  return { parse: parse, render: render, renderDoc: renderDoc, renderDocs: renderDocs, artifact: artifact, version: VERSION, tokens: __engine.tokens };
 }));
 `;
 

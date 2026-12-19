@@ -639,6 +639,139 @@ branch working as specified. Each change above is entered in full, with its
 measurements, in the development entries below. This paragraph is the summary
 that ships.
 
+**`v0.7.1` — a `Z` release under this language version (2026-12-19).** The
+language does not move: `figdown` stays `0.7`, no `.fd` gains or loses a meaning,
+and nothing makes a document raise its header. **Fifteen changes alter how a figure
+is drawn, how a library is used, or what a tool reports**; each is entered in full,
+with its measurements, in the development entries below. Sixty-three of the sixty-three
+shipped figures change their bytes (canvas, margins and number format), and the
+list names every one whose drawing changes beyond that.
+
+1. **Numbers in the drawing are written with at most two decimals**: `height="41.800000000000004"` is now `height="41.8"`. No
+   mark moves by more than 0.005 px; 50 of the 63 shipped figures change
+   bytes only in this way. Nothing in a document changes.
+2. **Every figure's canvas and margins change**. The canvas is
+   the ink plus 16 px on all four sides (it was 18, 8, 6 and 4), so every
+   figure is drawn at a slightly different size and offset; the nine group
+   outlines that touched the top edge are inside it. Parts of one figure and
+   sections of one document sit a fixed distance apart, ink to ink. The
+   unused `<pattern id="hatch">` is no longer written (61 of 63 shipped
+   artifacts drop it), and a table's column widths and a timing diagram's
+   name column are whole pixels. No node, edge or label moves relative to
+   its neighbours and no pin changes; nothing in a document changes.
+3. **A fillet no longer runs into an arrowhead**. A corner next
+   to a line's last leg is rounded less when the rounding would leave less
+   straight run behind the arrowhead than the head is long. Five lines in two
+   shipped figures change their drawing: four in `examples/patterns/state-b`
+   (the `reset` lines into `IDLE`) and one in `examples/statechart/dhcp-client`;
+   the head now sits on a straight run. Nothing in a document changes.
+4. **A line's end lands on the drawn outline**. A `rounded` node's
+   corner is an arc, and a line that leaves or meets the node through that
+   corner now ends on the arc, not on the bounding box a few pixels outside it;
+   the two lines of a same-pair fan, a straight line shifted into a corner and
+   the legs of a merge bus or a side channel end where the *shifted* line
+   meets the node's real outline, on a box side, a rounded corner, an ellipse,
+   a circle or a diamond alike. Eighteen shipped figures change their drawing,
+   by up to about 5 px at an end (the list is in the entry below); a port
+   square on a rounded corner is centred on the line's end. No node moves, no
+   pin changes, and nothing in a document changes.
+5. **A label keeps clear of a bundle ring, a group name, a threshold or band
+   caption and another node's text, and is nudged off a group border**. The label pass used to see node boxes, arrowheads, port
+   squares and the labels already placed; it now also prices a bundle's ring
+   outline, a group's name, the fixed-position threshold labels and band
+   captions, the text of other nodes and (lightly) a group's border line, so a
+   label that sat on one of them may take another place beside its own line.
+   One shipped figure changes its drawing, by one port name
+   (`examples/reference/experimental/topology`); no node, line or pin moves,
+   and nothing in a document changes.
+6. **The gap beside a lane reads the labels of both neighbours**.
+   The spacing between two adjacent members of a lane made room for the
+   beside-label of the earlier one only; it now does so for the later one too,
+   against its own size. Two shipped figures change their drawing
+   (`examples/statechart/bfd-session`, `examples/patterns/flowchart-b`): a long
+   back-edge's corridor runs 39 px and 5.5 px further out; no drawn node and no
+   pin moves, and nothing in a document changes.
+7. **A `flow left` or `flow up` figure has no leading margin the forward figure
+    lacks**. The mirror of the main axis counted the last rank's
+    trailing gap, so a mirrored figure began one gap in from the edge where the
+    same figure under `flow right` or `flow down` begins at the edge. A figure with
+    a node or group placed by `pin` keeps the old extent, because the
+    shift would move its auto-placed nodes against the pinned ones and could add or
+    remove a pin-geometry diagnostic. One shipped figure changes its drawing
+    (`examples/telemetry-export`). No pin moves, and nothing in a document changes.
+8. **A table's text has one ink**. Table titles and single-line cells
+    were drawn in pure black and multi-line cells in `#1d1d1b`; every table cell
+    and the title now use `#1d1d1b` (white on a dark cell fill). Sixteen shipped
+    figures change, and each changes only the `fill` attribute of its table text:
+    no position, size or canvas moves, and nothing in a document changes.
+9. **A timing waveform is joined at its corners**. A signal's wave
+    was drawn as separate one-cycle strokes, so each corner was two butt ends with a
+    small notch missing on the outside; each unbroken run of `0`, `1`, `p` and `n`
+    cells is now one connected stroke. Four shipped figures change their drawing
+    (`examples/patterns/timing-a`, `examples/patterns/timing-b`,
+    `examples/reference/experimental/timing`, and the timing block inside
+    `examples/reference/experimental/block-experimental`): the notch at each corner
+    is filled, the same colour and width as before. No position, size or canvas
+    moves, and nothing in a document changes.
+10. **A band inside a rounded group follows the group's corner**. A
+    `band` aimed at a group and meeting the group's edge was drawn as a plain
+    rectangle, so its square corners showed outside the group's rounded corner.
+    The corners on the edge it meets are now rounded with radius
+    `min(10, band thickness)`; a band that touches no edge of the group is still a
+    rectangle. One shipped figure changes its drawing (`examples/partition-map`):
+    the two square corners at the foot of the group are gone. No position, size or
+    canvas moves, and nothing in a document changes.
+11. **A sequence guard sits clear of the separator above it**. The
+    dashed rule that opens an operand and the guard under it were 9 px apart,
+    which left about 1.5 px between the rule and the capitals of the guard. The
+    guard now sits 6 px lower in every operand, the first included, and each
+    operand's header is 6 px taller so the first message keeps its distance.
+    Three shipped figures change their drawing (`examples/sequence/dhcp-lease`,
+    `examples/sequence/fragment-operators`,
+    `examples/reference/experimental/sequence`): every guard moves down, and the
+    rows below an operand move down 6 px per operand above them, so those
+    canvases grow in height (`dhcp-lease` by 30 px, `fragment-operators` by 54,
+    `reference/experimental/sequence` by 12). No width changes, and nothing
+    in a document changes.
+12. **Three arrows into one box are one trunk when the boxes are pinned, too**. The merge bus (three or more arrows with one label and one
+    style arriving at one box, drawn as one trunk with one arrowhead) used to
+    refuse any arrow with a pinned end, and one fan-in that could not be merged
+    kept every other fan-in of the figure from merging. A pin now places a box
+    and nothing else, and a fan-in that cannot be merged is drawn as it was
+    while the others merge. No shipped figure changes. A figure of yours with
+    a fan-in of three or more between pinned boxes may be drawn with a trunk
+    when it is rebuilt; `build-svg.js --check` names each one. Nothing in a
+    document changes.
+13. **Two long lines that end on one side of a box no longer share a point**. A line routed round the figure in a margin corridor took the
+    middle of the side it ended on, so two of them left a box as one line, or
+    arrived in one arrowhead. They now end side by side, 14 px apart. No shipped
+    figure changes. A figure of yours with two such lines on one side may be
+    drawn with the ends apart when it is rebuilt; `build-svg.js --check` names
+    each one. Nothing in a document changes.
+14. **A long edge no longer grazes the node beside it**. An edge
+    that spans two ranks is first drawn through a waypoint on every rank and then
+    pruned to a straight line when that line clears every node. When only the two
+    ends were left, each end moved to the border point facing the other and was
+    checked against the other's old place, so the pair could move together until the
+    line sank 2 px into a neighbouring node's corner. The two-point line is now
+    judged against boxes grown by 4 px and keeps its earlier ends when it fails. No
+    shipped figure changes; 12 of 865 private figures do, with fewer ends close
+    together. Nothing in a document changes.
+15. **The library exports its style tokens**. `dist/figdown.js` and
+    `dist/figdown.mjs` export `tokens`, the engine's frozen table of default inks,
+    sizes, stroke widths and radii, as read-only data for tools that check a
+    drawing. It is not an option and changes no output.
+
+**Known limits of the canvas change (item 2).** A figure whose nodes are placed by
+`pin`, and some `statechart` and shape layouts, keep an empty band of about 20 px
+above the ink on top of the 16 px margin, so the top margin is larger than the
+other three there (22 of 253 figures measured). The merge bus of item 12 leaves the
+lane width of the lanes it replaces as empty canvas on one prototype. In a
+`flow left` or `flow up` figure a pair of nodes with several labelled links and
+no node beyond them can draw two labels over each other, because the label pass
+keeps a label off the left edge of the canvas; `flow right` already did so.
+None of these is a change in meaning; all are recorded for a later release.
+
 ## Entry format
 
 ```

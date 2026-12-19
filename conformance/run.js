@@ -102,6 +102,10 @@ const ENGINE_CANDIDATES = () => [
   path.join(__dirname, '..', 'editor', 'figdown.html'),
 ].filter(Boolean);
 
+// A style-token value as regex source (render assertions read the engine's
+// own tokens, never a restated literal).
+const reNum = v => String(v).replace(/\./g, '\\.');
+
 function loadEngine() {
   const ENGINE = ENGINE_CANDIDATES().find(p => fs.existsSync(p));
   if (!ENGINE) throw new Error('figdown.html not found (set FIGDOWN_HTML or keep it next to this script)');
@@ -110,7 +114,7 @@ function loadEngine() {
   const end = h.indexOf('// 3. UI');
   if (start < 0 || end < 0) throw new Error('cannot locate engine in ' + ENGINE);
   const factory = new Function(h.slice(start, end) +
-    '\nreturn {parse, render, stackSectionSvgs, tokenize, findComment, OPT_KEYS, LANE_RE:/^[01pnx=.]+$/};');
+    '\nreturn {parse, render, stackSectionSvgs, normaliseNumbers, tokenize, findComment, OPT_KEYS, LANE_RE:/^[01pnx=.]+$/, TK};');
   return factory();
 }
 
@@ -416,9 +420,9 @@ function assertSameRankLabelClear(engine) {
     if (errs && errs.length) return { err: errs.join('; ') };
     const out = engine.render(doc, {});
     const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
-    const r = [...svg.matchAll(/<rect x="([-\d.]+)" y="[-\d.]+" width="([\d.]+)" height="[\d.]+"[^>]*stroke="#8a8880"/g)]
+    const r = [...svg.matchAll(new RegExp('<rect x="([-\\d.]+)" y="[-\\d.]+" width="([\\d.]+)" height="[\\d.]+"[^>]*stroke="' + engine.TK.nodeStroke + '"', 'g'))]
       .map(m => [+m[1], +m[1] + +m[2]]).sort((p, q) => p[0] - q[0]);
-    const t = svg.match(new RegExp('<text x="([-\\d.]+)"[^>]*fill="#555">' + LBL));
+    const t = svg.match(new RegExp('<text x="([-\\d.]+)"[^>]*fill="' + engine.TK.edge + '">' + LBL));
     return { lo: r[0] && r[0][1], hi: r[1] && r[1][0], lx: t ? +t[1] : null };
   };
   const bad = [];
@@ -473,6 +477,76 @@ function assertHeaderRequired(engine) {
   }
 }
 
+function assertNormaliseNumbers(engine) {
+  // Two decimals in listed geometric attributes, three in
+  // position attributes, inside tags only; idempotent; text and short numbers untouched.
+  const n = engine.normaliseNumbers, bad = [];
+  const eq = (name, got, want) => { if (got !== want) bad.push(name + ': ' + JSON.stringify(got) + ' != ' + JSON.stringify(want)); };
+  eq('geometry', n('<rect x="277.20000000000005" height="41.800000000000004"/>'), '<rect x="277.2" height="41.8"/>');
+  eq('path', n('<path d="M1.23456 2.5 L3.00001,4.987654"/>'), '<path d="M1.23 2.5 L3,4.99"/>');
+  eq('position keeps 3', n('<g data-x="12.34567" data-gy="1.00049"/>'), '<g data-x="12.346" data-gy="1"/>');
+  eq('short untouched', n('<line stroke-width="1.6" font-size="11" x1="0.35"/>'), '<line stroke-width="1.6" font-size="11" x1="0.35"/>');
+  eq('text untouched', n('<text x="1.23456">1.23456 x="1.23456"</text>'), '<text x="1.23">1.23456 x="1.23456"</text>');
+  eq('unlisted untouched', n('<g data-edge="1.23456" fill="#ff0000"/>'), '<g data-edge="1.23456" fill="#ff0000"/>');
+  eq('negative zero', n('<rect x="-0.0004"/>'), '<rect x="0"/>');
+  const once = n('<rect x="1.23456" y="2.3456"/>');
+  eq('idempotent', n(once), once);
+  if (bad.length) {
+    console.error('NORMALISE-NUMBERS VIOLATION:\n  ' + bad.join('\n  '));
+    process.exit(1);
+  }
+}
+
+function assertCanvas(engine) {
+  // The canvas is the union of
+  // the ink plus PAD on every side; the root translate is whole + 0.5 and is what `pad`
+  // returns; the hatch pattern is written only when a mark refers to it; two sections are
+  // PART_GAP apart, ink to ink; a typed block with no title reserves no title line.
+  const bad = [];
+  const draw = src => { const p = engine.parse(src); if (p.errs && p.errs.length) { bad.push('does not parse: ' + p.errs[0]); return []; }
+    return (p.docs && p.docs.length ? p.docs : [p.doc]).map(d => engine.render(d, {})); };
+  const margins = r => { const e = r.occ.extent();
+    return [e.x0 + r.pad.x, e.y0 + r.pad.y, r.w - (e.x1 + r.pad.x), r.h - (e.y1 + r.pad.y)]; };
+  const fig = { block: 'figdown 0.7 block\nnode a "A"\nnode b "B"\nedge a -> b\n',
+    timing: 'figdown 0.7 timing\ntiming t "T"\nsignal s 01\n', hatched: 'figdown 0.7 timing\ntiming t "T"\nsignal s 0x1\n',
+    bare: 'figdown 0.7 timing\ntiming t ""\nsignal s 01\n' };
+  for (const k of ['block', 'timing', 'hatched', 'bare']) {
+    const [r] = draw(fig[k]); if (!r) continue;
+    const m = margins(r);
+    if (!(m.every(v => v >= 15.5 && v <= 17.5))) bad.push(k + ': margins ' + m.map(v => v.toFixed(2)).join('/') + ' are not PAD (16) within a pixel');
+    if (!/<g transform="translate\(-?\d+\.5,-?\d+\.5\)">/.test(r.svg)) bad.push(k + ': the root translate is not whole + 0.5');
+    if (r.svg.indexOf('translate(' + r.pad.x + ',' + r.pad.y + ')') < 0) bad.push(k + ': pad is not the translate');
+    const hasPat = r.svg.includes('<pattern id="hatch"'), uses = r.svg.includes('url(#hatch)');
+    if (hasPat !== uses) bad.push(k + ': hatch pattern ' + hasPat + ' but used ' + uses);
+  }
+  { const [t] = draw(fig.timing), [b] = draw(fig.bare);
+    // the title line (18 px) is not reserved when the title is empty
+    if (t && b && !(b.h <= t.h - 18 + 1)) bad.push('an untitled timing block is ' + b.h + ' tall against ' + t.h + ' with a title'); }
+  { // two sections: ink to ink PART_GAP .. PART_GAP + 2 (the two half-open fractional parts)
+    const rs = draw('figdown 0.7 block\nnode a "A"\nfigdown 0.7 timing\ntiming t "T"\nsignal s 01\n');
+    if (rs.length === 2) {
+      const gap = margins(rs[0])[3] + margins(rs[1])[1] + (28 - 2 * 16);
+      if (!(gap >= 27.99 && gap < 30)) bad.push('two sections are ' + gap.toFixed(2) + ' px apart, ink to ink');
+      const st = engine.stackSectionSvgs(rs);
+      const vb = /viewBox="0 0 (\d+) (\d+)"/.exec(st);
+      if (!vb || +vb[2] !== rs[0].h + rs[1].h + (28 - 32)) bad.push('stacked height is ' + (vb && vb[2]) + ', not the sum minus 4');
+    } else bad.push('two-section document drew ' + rs.length + ' sections');
+  }
+  { // the legend and the figure note sit LEGEND_GAP / NOTE_GAP under the last part
+    const [r] = draw('figdown 0.7 block\nclass k fill=#fee "meaning"\nnode a "A" class=k\ntitle "T" note="a note"\n');
+    if (r) { const its = r.occ.boxes(), last = k => its.filter(i => i.kind === k)[0];
+      const sc = Math.max(...its.filter(i => !['legend', 'noteBlock', 'title'].includes(i.kind)).map(i => i.y + i.h));
+      const lg = last('legend'), nt = last('noteBlock');
+      if (!lg || lg.y - sc < 16 - 1e-6 || lg.y - sc > 17 + 1e-6) bad.push('legend is ' + (lg && (lg.y - sc).toFixed(2)) + ' under the drawing, not 16');
+      if (!nt || nt.y - (lg.y + lg.h) < 12 - 1e-6 || nt.y - (lg.y + lg.h) > 13.5) bad.push('note is ' + (nt && (nt.y - (lg.y + lg.h)).toFixed(2)) + ' under the legend, not 12');
+      const m = margins(r); if (!m.every(v => v >= 15.5 && v <= 17.5)) bad.push('legend+note: margins ' + m.join('/')); }
+  }
+  if (bad.length) {
+    console.error('CANVAS VIOLATION:\n  ' + bad.join('\n  '));
+    process.exit(1);
+  }
+}
+
 function assertBareCr(engine) {
   // core §1 / §15.4: a CR not followed by LF is an illegal
   // character — it ends no line, and XML would turn it into LF inside the
@@ -519,7 +593,7 @@ function assertSequenceNotes(engine) {
       else if (!(parseFloat(m[2]) <= W)) bad.push(kind + ' note runs off the canvas (' + m[2] + ' > ' + W + ')');
     }
   }
-  const heads = s => ((engine.render(engine.parse(s).doc, {}).svg || '').match(/ z" fill="#334155" stroke="none"/g) || []).length;
+  const heads = s => ((engine.render(engine.parse(s).doc, {}).svg || '').match(new RegExp(' z" fill="' + engine.TK.seq.msg + '" stroke="none"', 'g')) || []).length;
   const base = 'figdown 0.5 sequence\nlifeline c\n';
   if (heads(base + 'message c <-> c "x"') !== 2) bad.push('self-message <-> does not draw two heads');
   if (heads(base + 'message c -> c "x"') !== 1) bad.push('self-message -> does not draw one head');
@@ -611,25 +685,25 @@ function assertLabelsInside(engine) {
   const seq = svgOf('figdown 0.5 sequence\nlifeline a "Client\\nhost A\\nport 1234"\nlifeline b "Server"\n' +
     'message a -> b "SYN"\nmessage a <- b "SYN+ACK\\nseq=y\\nack=x+1\\nwin=65535"\nstate b "LISTEN\\nwaiting"\n' +
     'fragment f "attempt\\nretry" type=loop\noperand o "n<3" in=f\nmessage a -> b "ACK" in=o');
-  const headH = num(/<rect x="[\d.]+" y="8" width="[\d.]+" height="([\d.]+)" rx="4"/, seq);
+  const headH = num(new RegExp('<rect x="[\\d.]+" y="8" width="[\\d.]+" height="([\\d.]+)" rx="' + engine.TK.seq.rHead + '"'), seq);
   if (!(headH >= 3 * 13 * 1.3)) bad.push('three-line lifeline head is ' + headH + ' px tall');
   const arrows = [...seq.matchAll(/<line data-edge="\d+" x1="[\d.]+" y1="([\d.]+)"/g)].map(m => parseFloat(m[1]));
-  const labels = [...seq.matchAll(/<text x="[\d.]+" y="([\d.]+)" font-size="11" text-anchor="middle" fill="#1d1d1b"/g)].map(m => parseFloat(m[1]));
-  if (!(labels[1] - 11 * 0.8 > arrows[0] + 2)) bad.push('four-line message label (top ' + labels[1] + ') reaches the arrow above (' + arrows[0] + ')');
-  const pillH = num(/<rect [^>]*height="([\d.]+)" rx="9"/, seq);
-  if (!(pillH >= 2 * 11 * 1.3)) bad.push('two-line state pill is ' + pillH + ' px tall');
-  const frameY = num(/<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="[\d.]+" fill="none" stroke="#64748b"/, seq);
-  const capY = num(/<text x="[\d.]+" y="([\d.]+)" font-size="10.5" text-anchor="start" fill="#475569"/, seq);
-  if (!(capY - 10.5 * 0.8 >= frameY)) bad.push('two-line fragment caption (top ' + capY + ') rises above its frame (' + frameY + ')');
+  const labels = [...seq.matchAll(new RegExp('<text x="[\\d.]+" y="([\\d.]+)" font-size="' + reNum(engine.TK.fsLabel) + '" text-anchor="middle" fill="' + engine.TK.text + '"', 'g'))].map(m => parseFloat(m[1]));
+  if (!(labels[1] - engine.TK.fsLabel * 0.8 > arrows[0] + 2)) bad.push('four-line message label (top ' + labels[1] + ') reaches the arrow above (' + arrows[0] + ')');
+  const pillH = num(new RegExp('<rect [^>]*height="([\\d.]+)" rx="' + engine.TK.seq.rPill + '"'), seq);
+  if (!(pillH >= 2 * engine.TK.fsLabel * 1.3)) bad.push('two-line state pill is ' + pillH + ' px tall');
+  const frameY = num(new RegExp('<rect x="[\\d.]+" y="([\\d.]+)" width="[\\d.]+" height="[\\d.]+" fill="none" stroke="' + engine.TK.seq.frame + '"'), seq);
+  const capY = num(new RegExp('<text x="[\\d.]+" y="([\\d.]+)" font-size="' + reNum(engine.TK.fsGuard) + '" text-anchor="start" fill="' + engine.TK.seq.guard + '"'), seq);
+  if (!(capY - engine.TK.fsGuard * 0.8 >= frameY)) bad.push('two-line fragment caption (top ' + capY + ') rises above its frame (' + frameY + ')');
   const ext = svgOf('figdown 0.5 topology\nflow down\nnode a "A"\nexternal net "The public Internet via upstream transit"\nedge a -- net');
   const ex = num(/<text x="([\d.]+)"[^>]*text-anchor="middle"[^>]*>The public/, ext);
   if (!(W(ext) >= ex + 40 * 10 * 0.55 / 2)) bad.push('centred external label runs past the canvas (' + W(ext) + ')');
   for (const v of ['9.6', '0.72 |\n| STATIC-DYNAMIC-PRIORITY | 6.74 |\n| DYNAMIC-FIGURE-PURPOSE | 9.24 |\n| TEXT-VERSUS-FIGURE-AUTHORITY | 8.10 |\n| RENDER-AUTOMATION | 7.41 |\n| PRESENTATION-CONTROL-TIERS | 0.64']) {
     const ch = svgOf('figdown 0.5 block\ntable t "T"\n| Name | C0 |\n|---|---:|\n| IMAGE-LOCKED-KNOWLEDGE | ' + v + ' |\nchart t type=bar3d');
-    const ticks = [...ch.matchAll(/<text x="([\d.]+)"[^>]*font-size="9.5"[^>]*>([^<]*)/g)];
+    const ticks = [...ch.matchAll(new RegExp('<text x="([\\d.]+)"[^>]*font-size="' + reNum(engine.TK.fsPort) + '"[^>]*>([^<]*)', 'g'))];
     const zmax = Math.max(...v.split(/[|\n R]+/).map(parseFloat).filter(x => !isNaN(x) && x < 100));
     for (const t of ticks) {
-      if (parseFloat(t[1]) + t[2].length * 9.5 * 0.6 > W(ch)) bad.push('bar3d tick "' + t[2] + '" past the canvas (' + W(ch) + ')');
+      if (parseFloat(t[1]) + t[2].length * engine.TK.fsPort * 0.6 > W(ch)) bad.push('bar3d tick "' + t[2] + '" past the canvas (' + W(ch) + ')');
       if (parseFloat(t[2]) > zmax) bad.push('bar3d tick "' + t[2] + '" above the data maximum ' + zmax);
     }
   }
@@ -685,6 +759,43 @@ function assertGroupPushNoCover(engine) {
   }
 }
 
+function assertOccRegistry(engine) {
+  // occupancy registry: render() returns `occ`,
+  // filled where each mark is emitted. Every drawn node outline is a `node` item
+  // whose ungrown box (`raw`) is the box in the SVG, its extent contains every node,
+  // and a typed block registers one `block` item. The registry records only.
+  const bad = [];
+  const src = 'figdown 0.7 block\nnode a "A"\nnode b "B"\nedge a -> b';
+  const { doc, errs } = engine.parse(src);
+  if (errs && errs.length) { console.error('OCC: does not parse: ' + errs.join('; ')); process.exit(1); }
+  const out = engine.render(doc, {});
+  if (!out.occ || typeof out.occ.extent !== 'function') bad.push('render() returns no occ');
+  else {
+    const nodes = out.occ.boxes(['node']);
+    const B = [...out.svg.matchAll(/<g data-node="(\w+)"[^>]*>\s*<rect x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map(m => [m[1], +m[2], +m[3], +m[4], +m[5]]);
+    if (nodes.length !== 2 || B.length !== 2) bad.push('want 2 node items and 2 drawn nodes, got ' + nodes.length + ' and ' + B.length);
+    else B.forEach((b, i) => {
+      const r = nodes[i].raw;
+      if (nodes[i].owner !== b[0] || r.x !== b[1] || r.y !== b[2] || r.w !== b[3] || r.h !== b[4]) bad.push('node ' + b[0] + ': item ' + JSON.stringify(r) + ' is not the drawn box');
+      if (!(nodes[i].x < r.x && nodes[i].w > r.w)) bad.push('node ' + b[0] + ': the stroked box is not grown by half the stroke');
+    });
+    const e = out.occ.extent();
+    if (!e || B.some(b => b[1] < e.x0 || b[2] < e.y0 || b[1] + b[3] > e.x1 || b[2] + b[4] > e.y1)) bad.push('extent ' + JSON.stringify(e) + ' does not contain the drawn nodes');
+    if (out.occ.boxes(['edge']).length !== 1 || out.occ.boxes(['head']).length !== 1) bad.push('want 1 edge and 1 head item');
+  }
+  const t = engine.parse('figdown 0.7 table\ntable t "T"\n| A | B |\n|---|---|\n| 1 | 2 |');
+  if (t.errs && t.errs.length) bad.push('table does not parse');
+  else {
+    const o2 = engine.render(t.doc, {});
+    const bl = o2.occ ? o2.occ.boxes(['block']) : [];
+    if (bl.length !== 1 || !(bl[0].w > 0 && bl[0].h > 0)) bad.push('a table registers one block item with an ink box, got ' + JSON.stringify(bl));
+  }
+  if (bad.length) {
+    console.error('OCC VIOLATION:\n  ' + bad.join('\n  '));
+    process.exit(1);
+  }
+}
+
 function assertLabelsOnCanvas(engine) {
   // scene renderer: the label pass runs last and the canvas
   // used to grow right and down only, so a tall edge label went off the top.
@@ -731,13 +842,18 @@ function assertTimingEdges(engine) {
   for (const [lane, n] of Object.entries(want)) {
     const out = engine.render(engine.parse('figdown 0.5 timing\ntiming t "T"\nsignal a ' + lane).doc, {});
     const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
-    const d = (/<path d="([^"]*)" fill="none" stroke="[^"]*" stroke-width="1\.6"/.exec(svg) || [])[1];
+    const d = (new RegExp('<path d="([^"]*)" fill="none" stroke="[^"]*" stroke-width="' + reNum(engine.TK.timing.swWave) + '"').exec(svg) || [])[1];
     if (d === undefined) { bad.push(lane + ': no waveform path'); continue; }
-    const xs = [...d.matchAll(/M([\d.]+),([\d.]+) L([\d.]+),([\d.]+)/g)]
-      .filter(m => m[1] === m[3] && m[2] !== m[4]).map(m => +m[1]);
+    // A signal is one sub-path per unbroken run, so a vertical edge is
+    // a vertical `L` step inside a polyline (same x, different y), not an `M..L` pair.
+    const xs = [];
+    for (const run of d.split('M').filter(Boolean)) {
+      const pts = [...run.matchAll(/([\d.]+),([\d.]+)/g)].map(m => [m[1], m[2]]);
+      for (let k = 1; k < pts.length; k++) if (pts[k - 1][0] === pts[k][0] && pts[k - 1][1] !== pts[k][1]) xs.push(+pts[k][0]);
+    }
     // The lane starts at the name gutter's right edge: the name is drawn
     // end-anchored 10 units left of it.
-    const name = /<text x="([\d.]+)" y="[^"]*" font-size="11\.5" text-anchor="end"/.exec(svg);
+    const name = new RegExp('<text x="([\\d.]+)" y="[^"]*" font-size="' + reNum(engine.TK.fsCaption) + '" text-anchor="end"').exec(svg);
     if (!name) { bad.push(lane + ': no signal name'); continue; }
     const edge = +name[1] + 10 + 26;
     const at = xs.filter(x => Math.abs(x - edge) < 0.01).length;
@@ -745,6 +861,39 @@ function assertTimingEdges(engine) {
   }
   if (bad.length) {
     console.error('TIMING-EDGE VIOLATION (timing genre):\n  ' + bad.join('\n  '));
+    process.exit(1);
+  }
+}
+
+function assertGroupBandCorners(engine) {
+  // block genre: a band that meets its group's
+  // edge must not show square corners outside the group's rounded corner. The
+  // Safe SVG profile has no clipping, so the corners on that edge are rounded
+  // with r = min(10, band thickness) in a <path>; a band that touches no edge
+  // of the group stays a plain <rect>.
+  const bad = [];
+  const cases = [
+    ['up 0..15 -> two arcs, r 10', 'band "B" 15% in=pool extend=up', 2, 10],
+    ['down 0..15 -> two arcs at the top', 'band "B" 15% in=pool extend=down', 2, 10],
+    ['right 0..2 -> two arcs, r = thickness', 'band "B" 0..2% in=pool extend=right', 2, null],
+    ['left 85..100 -> two arcs', 'band "B" 85..100% in=pool extend=left', 2, 10],
+    ['up 0..100 -> four arcs', 'band "B" 0..100% in=pool extend=up', 4, 10],
+    ['up 30..60 -> a plain rect', 'band "B" 30..60% in=pool extend=up', 0, null],
+  ];
+  for (const [name, line, arcs, r] of cases) {
+    const src = 'figdown 0.7 block\ngroup pool "Pool" gap=0\nnode a "A" in=pool\nnode b "B" in=pool\nflow down\nrank a,b\npin a width=120 height=190\npin b width=120 height=190\n' + line;
+    const parsed = engine.parse(src);
+    if (!parsed.doc || (parsed.errs && parsed.errs.length)) { bad.push(name + ': does not parse: ' + JSON.stringify(parsed.errs)); continue; }
+    const out = engine.render(parsed.doc, {});
+    const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
+    const m = /<(path|rect) (?:d="([^"]*)"|x="[^"]*" y="[^"]*" width="[^"]*" height="[^"]*") fill="#e5e7eb" opacity="[^"]*"\/>/.exec(svg);
+    if (!m) { bad.push(name + ': band element not found'); continue; }
+    const got = m[1] === 'path' ? (m[2].match(/a[\d.]+ [\d.]+ 0 0 1/g) || []).length : 0;
+    if (got !== arcs) bad.push(name + ': ' + got + ' rounded corner(s), want ' + arcs);
+    if (r !== null && m[1] === 'path' && !(m[2].match(/a([\d.]+) /g) || []).every(x => +x.slice(1) === r)) bad.push(name + ': radius is not ' + r + ' in ' + m[2]);
+  }
+  if (bad.length) {
+    console.error('GROUP-BAND-CORNER VIOLATION (block genre):\n  ' + bad.join('\n  '));
     process.exit(1);
   }
 }
@@ -772,6 +921,129 @@ function assertBareNoQuote(engine) {
   }
 }
 
+// 0.7 (mirror margin): `flow left` / `flow up` mirror the main
+// axis after placement. The mirror used the full extent INCLUDING the last
+// rank's trailing gap, so the mirrored figure began one gap in from the edge
+// where the forward figure begins at the edge. A mirrored figure must be the
+// forward one reflected: same canvas, and the leftmost / topmost box at the
+// same offset from the edge as the forward figure's.
+function assertMirrorMarginEqual(engine) {
+  const bad = [];
+  const box = (flow, ax) => {
+    const src = ['figdown 0.5 block', 'flow ' + flow, 'node a "Alpha"', 'node b "Beta"', 'node c "Gamma"', 'edge a -> b', 'edge b -> c'].join('\n');
+    const { doc, errs } = engine.parse(src);
+    if (errs && errs.length) { bad.push(flow + ': no longer parses: ' + errs.join('; ')); return null; }
+    const out = engine.render(doc, {});
+    const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
+    const v = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+    const R = [...svg.matchAll(new RegExp('<rect x="([-\\d.]+)" y="([-\\d.]+)" width="([\\d.]+)" height="([\\d.]+)"[^>]*stroke="' + engine.TK.nodeStroke + '"', 'g'))]
+      .map(m => ({ x0: +m[1], y0: +m[2], x1: +m[1] + +m[3], y1: +m[2] + +m[4] }));
+    if (!v || R.length !== 3) { bad.push(flow + ': found ' + R.length + ' boxes'); return null; }
+    return { W: +v[1], H: +v[2], x0: Math.min(...R.map(r => r.x0)), y0: Math.min(...R.map(r => r.y0)),
+             x1: Math.max(...R.map(r => r.x1)), y1: Math.max(...R.map(r => r.y1)) };
+  };
+  const pairs = [['right', 'left', 'x'], ['down', 'up', 'y']];
+  for (const [fwd, rev, ax] of pairs) {
+    const f = box(fwd), m = box(rev);
+    if (!f || !m) continue;
+    if (f.W !== m.W || f.H !== m.H) bad.push('flow ' + rev + ': canvas ' + m.W + 'x' + m.H + ' differs from flow ' + fwd + ' ' + f.W + 'x' + f.H);
+    if (Math.abs(f[ax + '0'] - m[ax + '0']) > 0.01) bad.push('flow ' + rev + ': leading margin ' + m[ax + '0'] + ' differs from flow ' + fwd + ' ' + f[ax + '0']);
+  }
+  if (bad.length) {
+    console.error('MIRROR MARGIN PROPERTY FAILED: a mirrored figure has a margin the forward one lacks:\n  ' + bad.join('\n  '));
+    process.exit(1);
+  }
+}
+
+// 0.7 (the merge bus). Two properties of the forward merge bus:
+//   1. A PIN IS NOT A VETO. Three arrows into one target are one trunk whether
+//      or not the boxes were placed by `pin`. Before, one pinned end refused
+//      the edge, so a fully pinned fan-in was always three separate lines.
+//   2. A GROUP THAT FAILS DECLINES ALONE. A second fan-in in the same figure
+//      with no room for a rail (one source level with its target) is drawn as
+//      separate lines, and the first keeps its trunk. Before, one failing
+//      group refused every bus of the figure.
+// And two things the change must NOT take away (both drew a trunk before):
+//   3. three unpinned arrows keep their trunk when a fourth, pinned, arrow
+//      joins the group and the group of four cannot be built;
+//   4. `a -> t` written twice and `b -> t` keep their trunk (two edges from
+//      one source share a leg by definition).
+function assertBusPinAndDecline(engine) {
+  const bad = [];
+  const buses = (name, lines) => {
+    const { doc, errs } = engine.parse(lines.join('\n'));
+    if (errs && errs.length) { bad.push(name + ': the property figure no longer parses: ' + errs.join('; ')); return null; }
+    const out = engine.render(doc, {});
+    const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
+    const m = {};
+    for (const x of svg.matchAll(/data-bus="([^"]*)"/g)) m[x[1]] = (m[x[1]] || 0) + 1;
+    m['#edges'] = (svg.match(/data-edge="/g) || []).length;
+    return m;
+  };
+  const one = ['figdown 0.5 block', 'flow down', 'node a "Alpha"', 'node b "Beta"', 'node c "Gamma"', 'node t "Target"',
+    'edge a -> t', 'edge b -> t', 'edge c -> t',
+    'pin a at=(0,0)', 'pin b at=(160,0)', 'pin c at=(320,0)', 'pin t at=(160,200)'];
+  const two = one.concat(['node d "Delta"', 'node e "Epsilon"', 'node f "Zeta"', 'node u "Other"',
+    'edge d -> u', 'edge e -> u', 'edge f -> u',
+    'pin d at=(560,0)', 'pin e at=(720,0)', 'pin f at=(800,150)', 'pin u at=(640,200)']);
+  const A = buses('pinned fan-in', one);
+  if (A && A.t !== 3) bad.push('pinned fan-in: expected 3 paths with data-bus="t", found ' + JSON.stringify(A));
+  const B = buses('two fan-ins', two);
+  if (B && (B.t !== 3 || B.u !== undefined || B['#edges'] !== 6)) bad.push('two fan-ins: expected the trunk into t (3 paths), none into u, and all six edges drawn, found ' + JSON.stringify(B));
+  const head = ['figdown 0.5 block', 'flow down'];
+  const C = buses('three free and one pinned', head.concat(['node a "Alpha"', 'node b "Beta"', 'node c "Gamma"', 'node p "Pinned"', 'node t "Target"',
+    'edge a -> t', 'edge b -> t', 'edge c -> t', 'edge p -> t', 'pin p at=(600,90)']));
+  if (C && (C.t !== 3 || C['#edges'] !== 4)) bad.push('three free and one pinned: the three free arrows lost their trunk, found ' + JSON.stringify(C));
+  const D = buses('a duplicate edge', head.concat(['node a "Alpha"', 'node b "Beta"', 'node t "Target"', 'edge a -> t', 'edge a -> t', 'edge b -> t']));
+  if (D && D.t !== 3) bad.push('a duplicate edge: expected 3 paths with data-bus="t", found ' + JSON.stringify(D));
+  if (bad.length) {
+    console.error('MERGE-BUS PROPERTY FAILED: a pin is not a veto, and a failed group declines alone:\n  ' + bad.join('\n  '));
+    process.exit(1);
+  }
+}
+// 0.7 (the corridor router). CORRIDOR ENDS ON ONE SIDE OF ONE NODE DO NOT SHARE A POINT.
+// Two edges `b -> d` skip `c` and take two corridor lanes. Each was planned
+// alone and took the middle of the side, so both left `b` at one point and
+// both arrived at `d` in one arrowhead. They now take slots: the two ends on
+// `b` are at least 10 px apart, so are the two on `d`, and the lines are
+// nested (the one that leaves nearer `d` arrives nearer `b`), and the two
+// polylines have no crossing (counted on their corners, not inferred).
+function assertCorridorEndsApart(engine) {
+  const src = ['figdown 0.5 block', 'flow right', 'node a "Alpha"', 'node b "Beta"', 'node c "Gamma"', 'node d "Delta"',
+    'edge a -> b', 'edge b -> c', 'edge c -> d', 'edge b -> d', 'edge b -[second]-> d', 'edge c -> a'].join('\n');
+  const fail = msg => { console.error('CORRIDOR END PROPERTY FAILED: ' + msg); process.exit(1); };
+  const { doc, errs } = engine.parse(src);
+  if (errs && errs.length) fail('the property figure no longer parses: ' + errs.join('; '));
+  const out = engine.render(doc, {});
+  const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
+  const ends = {};
+  for (const x of svg.matchAll(/<path data-edge="(\d+)" d="([^"]*)"/g)) {
+    const n = x[2].match(/-?\d+(?:\.\d+)?/g).map(Number);
+    // the polyline through the path's corners: M, every Q control point, the last point
+    const pts = [[n[0], n[1]]];
+    for (const c of x[2].matchAll(/Q(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)) pts.push([+c[1], +c[2]]);
+    pts.push([n[n.length - 2], n[n.length - 1]]);
+    ends[x[1]] = { x1: n[0], y1: n[1], x2: n[n.length - 2], y2: n[n.length - 1], pts };
+  }
+  const xseg = (a, b, c, d) => {
+    const rx = b[0] - a[0], ry = b[1] - a[1], sx = d[0] - c[0], sy = d[1] - c[1], den = rx * sy - ry * sx;
+    if (Math.abs(den) < 1e-9) return false;
+    const t = ((c[0] - a[0]) * sy - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * ry - (c[1] - a[1]) * rx) / den;
+    return t > 1e-6 && t < 1 - 1e-6 && u > 1e-6 && u < 1 - 1e-6;
+  };
+  const p = ends['10'], q = ends['11'];
+  if (!p || !q) fail('the two long edges (lines 10 and 11) are no longer drawn as routed paths: ' + JSON.stringify(ends));
+  if (Math.abs(p.y1 - q.y1) > 0.01 || Math.abs(p.y2 - q.y2) > 0.01) fail('the two long edges no longer leave and arrive on the same sides: ' + JSON.stringify([p, q]));
+  const dTail = p.x1 - q.x1, dHead = p.x2 - q.x2;
+  if (Math.abs(dTail) < 10 || Math.abs(dHead) < 10) fail('two corridor ends on one side are closer than 10 px (tails ' + Math.abs(dTail).toFixed(1) + ', heads ' + Math.abs(dHead).toFixed(1) + ')');
+  if (dTail * dHead >= 0) fail('the two corridor lines are not nested: ' + JSON.stringify([p, q]));
+  if (p.pts.length < 4 || q.pts.length < 4) fail('the two long edges are no longer corridor routes with two corners each');
+  let crossings = 0;
+  for (let i = 0; i + 1 < p.pts.length; i++) for (let j = 0; j + 1 < q.pts.length; j++)
+    if (xseg(p.pts[i], p.pts[i + 1], q.pts[j], q.pts[j + 1])) crossings++;
+  if (crossings) fail('the two corridor lines cross ' + crossings + ' time(s)');
+}
+
 function assertParallelLabelsApart(engine) {
   const bad = [];
   for (const n of [3, 5]) {
@@ -781,11 +1053,11 @@ function assertParallelLabelsApart(engine) {
     if (errs && errs.length) { bad.push(n + ' links: the property figure no longer parses: ' + errs.join('; ')); continue; }
     const out = engine.render(doc, {});
     const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
-    const L = [...svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)" font-size="11" text-anchor="(\w+)" fill="(?!#fff")[^"]*">(member \d link)/g)]
+    const L = [...svg.matchAll(new RegExp('<text x="([-\\d.]+)" y="([-\\d.]+)" font-size="' + reNum(engine.TK.fsLabel) + '" text-anchor="(\\w+)" fill="(?!' + engine.TK.halo + '")[^"]*">(member \\d link)', 'g'))]
       .map(m => { const w = m[4].length * 5.5, x = +m[1];
         const x0 = m[3] === 'start' ? x : m[3] === 'end' ? x - w : x - w / 2;
         return { t: m[4], x0, x1: x0 + w, y0: +m[2] - 9, y1: +m[2] + 2 }; });
-    const R = [...svg.matchAll(/<rect x="[-\d.]+" y="([-\d.]+)" width="[\d.]+" height="([\d.]+)"[^>]*stroke="#8a8880"/g)]
+    const R = [...svg.matchAll(new RegExp('<rect x="[-\\d.]+" y="([-\\d.]+)" width="[\\d.]+" height="([\\d.]+)"[^>]*stroke="' + engine.TK.nodeStroke + '"', 'g'))]
       .map(m => [+m[1], +m[1] + +m[2]]).sort((p, q) => p[0] - q[0]);
     if (L.length !== n) { bad.push(n + ' links: found ' + L.length + ' labels'); continue; }
     for (let i = 0; i < L.length; i++) {
@@ -809,19 +1081,26 @@ function assertParallelLabelsApart(engine) {
   // in a 47 px gap; two keep that gap.
   for (const n of [2, 3]) {
     const names = ['alpha\\nbeta\\ngamma', 'delta\\nepsilon\\nzeta', 'eta\\ntheta\\niota'].slice(0, n);
-    const src = ['figdown 0.5 topology', 'flow left', 'rank n0,n1', 'node n0 "Zero"', 'node n1 "One"']
+    // 0.7: a mirrored figure no longer carries the forward figure's
+    // leading margin, and the label pass keeps a label off the left
+    // edge of the canvas, so the pair needs a node on its far side to leave
+    // room for the labels that hang left of the strokes (`pad`, one rank on).
+    const src = ['figdown 0.5 topology', 'flow left', 'rank n0,n1', 'node n0 "Zero"', 'node n1 "One"', 'node pad "Pad"', 'edge n0 -> pad']
       .concat(names.map(t => 'edge n0 -["' + t + '"]- n1')).join('\n');
     const { doc, errs } = engine.parse(src);
     if (errs && errs.length) { bad.push('horizontal ' + n + ': no longer parses: ' + errs.join('; ')); continue; }
     const out = engine.render(doc, {});
     const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
-    const L = [...svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)" font-size="11" text-anchor="(\w+)" fill="(?!#fff")[^"]*">([\s\S]*?)<\/text>/g)]
+    const L = [...svg.matchAll(new RegExp('<text x="([-\\d.]+)" y="([-\\d.]+)" font-size="' + reNum(engine.TK.fsLabel) + '" text-anchor="(\\w+)" fill="(?!' + engine.TK.halo + '")[^"]*">([\\s\\S]*?)<\\/text>', 'g'))]
       .map(m => { const lines = [...m[4].matchAll(/>([^<]*)<\/tspan>/g)].map(x => x[1]);
         const w = Math.max(...lines.map(t => t.length)) * 5.5, x = +m[1];
         const x0 = m[3] === 'start' ? x : m[3] === 'end' ? x - w : x - w / 2;
-        return { t: lines.join('/'), x0, x1: x0 + w, y0: +m[2] - 9, y1: +m[2] + 11 * (lines.length - 1) + 2 }; });
-    const R = [...svg.matchAll(/<rect x="[-\d.]+" y="([-\d.]+)" width="[\d.]+" height="([\d.]+)"[^>]*stroke="#8a8880"/g)]
-      .map(m => [+m[1], +m[1] + +m[2]]).sort((p, q) => p[0] - q[0]);
+        return { t: lines.join('/'), x0, x1: x0 + w, y0: +m[2] - 9, y1: +m[2] + engine.TK.fsLabel * (lines.length - 1) + 2 }; });
+    const R0 = [...svg.matchAll(new RegExp('<rect x="([-\\d.]+)" y="([-\\d.]+)" width="([\\d.]+)" height="([\\d.]+)"[^>]*stroke="' + engine.TK.nodeStroke + '"', 'g'))]
+      .map(m => ({ r: +m[1] + +m[3], y: [+m[2], +m[2] + +m[4]] }));
+    // the pair is the boxes that share the rightmost edge (`pad` is one rank on, to the left)
+    const rMax = Math.max(...R0.map(b => b.r));
+    const R = R0.filter(b => Math.abs(b.r - rMax) < 0.5).map(b => b.y).sort((p, q) => p[0] - q[0]);
     if (L.length !== n || R.length !== 2) { bad.push('horizontal ' + n + ': found ' + L.length + ' labels, ' + R.length + ' boxes'); continue; }
     const gap = R[1][0] - R[0][1];
     if (n === 2 && Math.abs(gap - 47) > 0.5) bad.push('horizontal 2: the gap moved (47 -> ' + gap + ' px)');
@@ -1170,13 +1449,20 @@ if (engine) {
   assertInputSizedArrays(engine);
   assertSameRankLabelClear(engine);
   assertParallelLabelsApart(engine);
+  assertMirrorMarginEqual(engine);
+  assertBusPinAndDecline(engine);
+  assertCorridorEndsApart(engine);
   assertHeaderRequired(engine);
   assertBareNoQuote(engine);
   assertTimingEdges(engine);
+  assertGroupBandCorners(engine);
   assertMessageEdges(engine);
   assertLabelsOnCanvas(engine);
   assertGroupPushNoCover(engine);
+  assertOccRegistry(engine);
   assertStackKeepsText(engine);
+  assertNormaliseNumbers(engine);
+  assertCanvas(engine);
   assertBareCr(engine);
   assertSequenceNotes(engine);
   assertSequenceMargin(engine);

@@ -164,6 +164,8 @@ the run aborts with a named error instead.
   being put in the right place. No engine is loaded; this is a documentation
   gate. See below.
 - `layout-lint.js` — render-quality linter for scene figures (see below).
+- `contact-sheet.js` — before/after sheet of every built `.svg` that a change altered (see below).
+- `ink-check.js` — is every drawn mark inside the canvas? `gate:ink`; reads the occupancy registry (see below).
 - `namespace-check.js` — the layout **namespace** has one membership, and two
   places state it: the `§10 (a′)` table in `spec/core.md` and
   the engine's `LAYOUT_DIRECTIVES`. `GENRE-NAMESPACE` restated §3's ignorability
@@ -213,8 +215,14 @@ the run aborts with a named error instead.
   (default roots: `conformance/cases/`, `examples/`, `figures/`, **walked
   recursively** — `examples/patterns/` no longer needs naming because the walk
   reaches it, and so do the four sibling directories the old list omitted).
+  The node-label font size is the engine's `TK.fsNode`, taken from the
+  engine through the factory's return list.
   Reads the rendered SVG, not engine internals; `--strict` exits 1 on any
   failure, or on an in-scope figure the tool could not read (see below).
+- `shape-unit.js` — unit checks of the engine's shape geometry:
+  `node tools/shape-unit.js [--verbose]` (`gate:shape-unit`). Asks `attach`,
+  `sideSpan`, `cardinal`, `borderPoint` and `lineHits` directly, on constructed
+  nodes (see below).
 - `editor-check.js` — the round-trip gate for everything the EDITOR writes:
   `node tools/editor-check.js [--strict]`. Two checks. (A) every entry of the
   editor's built-in `EXAMPLES` dropdown must parse with zero errors — a stale
@@ -258,7 +266,8 @@ the run aborts with a named error instead.
   `read/0.5/` change**.
 - `make-lib.js` — regenerates the embeddable library builds in `dist/`
   (`figdown.mjs` ESM + `figdown.js` UMD; API: `parse`, `render`,
-  `renderDoc`, `artifact`, `version` — see `dist/README.md`) from the
+  `renderDoc`, `artifact`, `version`, and the frozen style-token table
+  `tokens` that `tools/semantic-check.js` reads — see `dist/README.md`) from the
   single engine source. Deterministic (same engine → byte-identical
   files). Run after any engine change. **The library version is READ FROM
   THE ENGINE**: `make-lib.js` greps `FIGDOWN_VERSION`
@@ -548,6 +557,9 @@ the run aborts with a named error instead.
     order, bitfield ruler direction and field order, a group box enclosing
     its members, the legend swatch, a fragment frame around its messages).
     28 oracles (including: a node description is a <title>, not ink).
+    Sizes and inks it keys on (ruler size, legend swatch box, fragment frame
+    ink, the default cell fill) are read from the build's exported `tokens`
+    (`TK`), so `tools/make-lib.js` must have run first.
     It exists because a golden cannot tell a changed figure from one
     that now means something else; `FIGDOWN_DIST=<file>` points it at a
     mutated build to prove an oracle bites.
@@ -1091,6 +1103,19 @@ see. A gate that does not recurse is a gate that lies (.github/CONTRIBUTING.md
 §3.1(d)); check the `files=` count in the header against
 `find examples figures -name '*.fd' | wc -l`.
 
+**Edges and text roles.** An edge is any
+`<line>`/`<path>` carrying `data-edge`, whatever its `stroke-width`, so a
+`weight=thin|thick` edge is counted and the legend's line samples (which carry no
+`data-edge`) are not; the stroke width is read as data (`sw`). A text's role comes
+from structure and from the document, not from its size: a `<text>` inside
+`<g data-group>` is a group name, a sequence guard or fragment tab equals
+`'[label]'` of a fragment/operand or a fragment's operator name (anchored `start`),
+a bundle caption equals a bundle's label. Sizes and the halo ink are read from the
+engine's frozen `TK` table (`loadEngine` returns it), never restated. Effect on the
+committed corpus: `edges` falls where a legend line sample was counted (17 figures),
+rises where a weighted edge was missed, and the three `timing` figures leave the
+table (their waveforms are not edges; they are now `no-scene-genre`).
+
 A path named on the command line that is not a `.fd` is now refused by name.
 Handing the tool an `.svg` used to feed SVG markup straight to the FigDown
 parser, which answered with a convincing `Line 1:` parse error about a file
@@ -1173,6 +1198,72 @@ Engine lookup order is the same as `build-svg.js`:
 `$FIGDOWN_HTML`, a co-located `figdown.html`, `../editor/figdown.html`.
 If a render throws an error the figure is retried once after 30 s; persistent
 failures are reported and the figure is skipped.
+
+### The advisory drawing-quality axes
+
+After `ink/e` and `score` the table carries one column per advisory axis, and after
+the table there is one block per axis whose first line is the corpus total:
+`bends`, `ortho%`, `upwd`,
+`plen`, `nearax`, `dogleg`, `mixed`, `ends`, `heads`, `struck`, `inkgap`, `over`,
+`extent`, `clip`, `wide`. They are read from the built SVG by `tools/lib/lint-axes.js`.
+**They gate nothing**: not in `score()`, not in `--max-score`, not in `--strict`.
+`over` has no model yet (it needs a text-fit check) and prints `-`. The denominator is
+the figures this run scores; the baselines below count all 63 committed artifacts.
+
+Interim readings at engine 0.7 (63 artifacts): `ends` 50 pairs under 15 px
+among 506 ends (fan 22, loop 13, straight 9, routed 6); `heads` 5 overlapping pairs
+among 249 in 4 figures; `clip` 0 marks (it was 9 in 8 figures before the canvas became the union of the ink); `wide` 10 scored artifacts over
+1000 px (12 over all artifacts); `struck` **7** of 301 with the lint's own label box
+(the measured text model reads 6, `proto/struck-labels.py`); `inkgap` 29 with the
+interim `7.2·fs/13` text model. `struck` and `inkgap` are expected to move when measured
+glyph widths replace the interim text model.
+
+## contact-sheet.js
+
+```
+node tools/contact-sheet.js [--from REV] [--to REV] [--scale 1] [--out DIR]
+     [--before-lint FILE --after-lint FILE] [--pair BEFORE.svg AFTER.svg]... [paths...]
+```
+
+Writes a local before/after sheet (`DIR/index.html` plus the PNGs) for every built
+`.svg` under the given paths (default `examples figures`) whose bytes differ between
+`--from` (default `HEAD`) and `--to` (default the working tree), with
+`data-engine-version` masked. A figure that differs only in that attribute has no
+row and is counted in the header as `engine-lag`. `--pair` builds a row from two
+explicit files; alone it builds a sheet of exactly those rows. The lint column is the
+per-figure difference of two saved `layout-lint.js` tables (`n/a` without them).
+Rendering uses `tools/rsvg-render.py` (librsvg), one renderer for both
+sides. The directory is scratch: it is not committed and nothing is sent anywhere.
+
+## ink-check.js
+
+```
+node tools/ink-check.js [--strict] [--quiet] [<file.fd | dir> ...]
+```
+
+**A hard check (`gate:ink`, since engine 0.7).** Renders every `.fd` (default `examples/` and `figures/`, recursive) and
+compares each item of the occupancy registry `render().occ` — moved by `pad`, the root
+translate — with the canvas `[0, w] x [0, h]`. The registry
+records every mark where the renderer emits it
+and is read by no drawing decision; the public `dist/` API does not expose it.
+One line per figure, always with its denominator:
+
+```
+path  items N  outside M  margins L/T/R/B
+```
+
+`margins` are the four distances from the registry's extent to the canvas edge (negative =
+clipped); each outside item is listed under its figure with how far it reaches. A
+multi-section document is one figure (items summed, smallest margin per side). The
+figure the engine refuses to draw is listed as `refused` and not counted. The tool also
+prints the **extent findings**: the scene's own registry extent against `sceneMeta.W` and
+`sceneMeta.Hh`; both are derived from that registry (the 32 `max`
+statements are gone), so a difference of one pixel or more is a regression.
+`--strict` exits 1 on any outside item and is the script `gate:ink` runs. `--quiet`
+prints only the figure lines and the totals. Before the canvas became the ink plus
+16 px on every side the baseline was 63 figures, 1417 items, 9 outside in 8 figures
+(all group outlines, 0.5 px above the canvas); now it is **0 outside in 63 figures**; the
+four margins of every unpinned figure are 15.5 to 17.5 px.
 
 ## strip-check.js
 
@@ -1272,7 +1363,8 @@ The outline model matches the shapes the engine draws:
 
 | shape | outline |
 |-------|---------|
-| `box`, `rounded`, `cylinder` | `max(abs(dx)/a, abs(dy)/b) = 1` |
+| `box`, `cylinder` | `max(abs(dx)/a, abs(dy)/b) = 1` |
+| `rounded` | the same, with the drawn corner arc: `rx` is read off the `<rect>` and the value is the engine's own `roundedNorm`. `rx` is read **only** for a `rounded` node: a cylinder is also a `<rect rx="3">` and stays a box |
 | `diamond` | `abs(dx)/a + abs(dy)/b = 1` |
 | `ellipse`, `circle` | `(dx/a)^2 + (dy/b)^2 = 1` |
 
@@ -1281,15 +1373,43 @@ outline, `>1` outside; it is scale-homogeneous, so the reported numbers
 read as fractions of the centre-to-outline distance. A label passes at
 norm `<= 1.0`, an endpoint at `1.00 +/- 0.02`.
 
-Reported but **not** asserted: co-located edges on the same node pair,
-which the renderer deliberately fans out sideways (± 7 px per lane) —
-their endpoints are offset from the outline by design. They appear in
-the `fanned` column. Self-loops draw a small side loop on their own node
-(`SELF-EDGE-DRAWING`) and are skipped.
+Fanned ends are asserted like any other: until this release the ends of
+co-located edges on the same node pair (fanned sideways, ± 7 px per lane) were
+reported in a `fanned` column and exempt, because the fan left them off the
+outline; each end is put back on the outline along the shifted line,
+the exemption and the column are gone. Self-loops draw a small side loop on their
+own node (`SELF-EDGE-DRAWING`) and are skipped.
 
 `--verbose` prints the per-node and per-endpoint norms (the numbers to
 quote in a review); `--strict` exits 1 on any failure. Deterministic;
 engine lookup order is the same as `build-svg.js`.
+
+## shape-unit.js — the shape geometry, asked directly (`gate:shape-unit`)
+
+`shape-check.js` reads what the engine DREW over the corpus. The corpus holds no
+figure that puts an end on every shape's every side, so the geometry helpers are
+also asked directly. `tools/shape-unit.js` loads the engine the way
+`shape-check.js` does (the region between `const SHAPES` and `// 3. UI`) and
+additionally takes `borderPoint`, `attach`, `sideSpan`, `cardinal`, `lineHits`,
+`cornerR` and `roundedNorm` from it.
+
+```
+node tools/shape-unit.js [--verbose]        # exit 1 on any failed check
+```
+
+- **attach / sideSpan / cardinal** — for six shapes, four sizes, four sides and five
+  values of `u` across `sideSpan`: the point satisfies the outline equation to 1e-6
+  (a rounded corner: distance `r` from the arc centre), keeps the lateral
+  coordinate and lies in the box; `u` outside the box is clamped; a 36 px-high
+  `rounded` node's left and right sides collapse to their midpoint; `cardinal` is the
+  side midpoint, vertex or axis point.
+- **borderPoint** — on a `rounded` 100 x 36 node the ray toward its own box corner ends
+  at `(cx + 43.661, cy + 15.718)`, 14 px from the arc centre; the 45-degree ray still
+  leaves the straight top at `(cx + 18, cy - 18)`; a box keeps its corner; every ray
+  of five rounded sizes ends on the outline.
+- **lineHits** — two circles of radius 20, 200 px apart, fanned by `(0, +-5)`: the four
+  ends are at `y = +-5` and 20.000 px from their centres; every hit of 3600 random
+  lines on six shapes lies on the outline.
 
 ## schema-check.js — the model's SHAPE contract (`gate:schema`, ADV-7 / S1)
 

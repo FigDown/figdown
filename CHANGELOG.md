@@ -65,6 +65,87 @@ Statuses referred to above are defined in [`spec/README.md`](spec/README.md).
 
 Nothing yet.
 
+## v0.7.1 — 2026-12-19
+
+**Release `v0.7.1`, language version `figdown 0.7`** — the eighth `Z`. The
+language did not move: no `.fd` document changes meaning, nothing is added or
+refused, and no document needs a header change. This release is about how a
+figure is **drawn**. Every one of the 63 shipped figures is redrawn (a new
+canvas, margins and number format), and several change their drawing beyond
+that. If you commit generated `.svg` files, regenerate them.
+
+### Changed — drawing, every figure
+
+- **Equal margins.** The canvas is the ink plus 16 px on all four sides (it
+  was 18, 8, 6 and 4), so a figure is a few pixels larger or smaller and
+  offset differently. Parts of a figure and sections of a document sit a
+  fixed distance apart, ink to ink. Nine group outlines that touched the top
+  edge are now inside the canvas, and no mark is outside it.
+- **Cleaner numbers.** Numbers in the drawing are written with at most two
+  decimals (`41.8`, not `41.800000000000004`). No mark moves by more than
+  0.005 px.
+- **No unused definitions.** The hatch pattern is written only when a mark
+  uses it; a table's columns and a timing diagram's name column are whole
+  pixels.
+
+### Changed — drawing, some figures
+
+- **Line ends land on the drawn outline.** A line that meets a `rounded` node
+  at its corner, or a circle, ellipse or diamond, ends on the outline and not
+  on the bounding box a few pixels outside it; the two lines of a same-pair
+  fan stay parallel (18 figures).
+- **A fillet no longer runs into an arrowhead** (2 figures).
+- **Labels keep clear of more things:** a bundle ring, a group name, a
+  threshold, a band caption and other nodes' text; the gap beside a lane reads
+  both neighbours' labels.
+- **`flow left` and `flow up` have no extra leading margin** that the forward
+  figure lacks (figures with a `pin` keep the old extent).
+- **A table's text is one ink** (`#1d1d1b`), where single-line cells were pure
+  black (16 figures).
+- **A timing waveform is joined at its corners** instead of one stroke per
+  cycle (4 figures).
+- **A band inside a rounded group follows the group's corner** (1 figure).
+- **A sequence guard sits 6 px lower,** clear of the separator above it (3
+  figures grow taller).
+- **Three or more arrows into one box are one trunk when the boxes are
+  pinned too,** and two long lines that end on one side of a box end 14 px
+  apart. No shipped figure changes; one of yours may when rebuilt, and
+  `build-svg.js --check` names it.
+- **A long edge no longer grazes the node beside it.**
+
+### Added — library and tools
+
+- `dist/figdown.js` and `dist/figdown.mjs` export `tokens`, the engine's frozen
+  style-token table (read-only data; changes no output).
+- New tools and gates: `tools/ink-check.js` (`gate:ink`, every mark inside the
+  canvas), `tools/shape-unit.js` (`gate:shape-unit`, the shape geometry asked
+  directly), `tools/contact-sheet.js` (before/after sheet of changed figures,
+  with `tools/rsvg-render.py`), and advisory drawing-quality columns in
+  `tools/layout-lint.js` that gate nothing.
+
+### Known limits
+
+- A figure whose nodes are placed by `pin`, and some `statechart` and shape
+  layouts, keep an empty band of about 20 px above the ink on top of the 16 px
+  margin; the top margin is larger there than the other three.
+- In a `flow left` or `flow up` figure, a pair of nodes with several labelled
+  links and no node beyond them can draw two labels over each other, because
+  the label pass keeps a label off the canvas's left edge (`flow right` already
+  did).
+
+### Changed — gates
+
+- Gates: 43 here (41 at v0.7.0, plus `gate:ink` and `gate:shape-unit`).
+  Conformance: 336 cases, unchanged, with new assertions on canvas, occupancy,
+  group-band corners, the merge bus and corridor ends.
+
+### Upgrading
+
+Nothing in a document changes. Regenerate committed `.svg` files; expect every
+figure to differ in size, offset and number format, and the figures named
+above to differ in their drawing. Full details:
+[`spec/migrations.md`](spec/migrations.md).
+
 ## v0.7.0 — 2026-12-18
 
 **Release `v0.7.0`, language version `figdown 0.7`** — the sixth `Y`. The

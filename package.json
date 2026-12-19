@@ -1,6 +1,6 @@
 {
   "name": "figdown",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "A missing edge still looks fine. Text doesn't. A closed, deterministic figure language for Markdown whose source states the meaning, so the next reader can check the figure instead of only looking at it.",
   "license": "MIT",
   "author": "FigDown <hello@figdown.org>",
@@ -32,6 +32,7 @@
     "gate:fence": "node tools/fence-check.js --strict",
     "gate:page": "node tools/page-check.js",
     "gate:shape": "node tools/shape-check.js --strict",
+    "gate:shape-unit": "node tools/shape-unit.js",
     "gate:strip": "node tools/strip-check.js --strict",
     "gate:layout": "node tools/layout-lint.js --strict examples figures tools/layout-lint-fixtures/b66-typed-title",
     "gate:namespace": "node tools/namespace-check.js --strict",
@@ -39,6 +40,7 @@
     "gate:dist": "node tools/dist-check.js --strict",
     "gate:isolation": "node tools/isolation-check.js --strict",
     "gate:boundary": "node tools/boundary-check.js --strict",
+    "gate:ink": "node tools/ink-check.js --strict",
     "gate:stability": "node tools/stability-check.js --strict",
     "gate:locality": "node tools/layout-stability/run.js --strict",
     "gate:migrate": "node tools/migrate-check.js",

@@ -29,7 +29,9 @@
 //      came from a pin or from the layout pass.
 //
 // Outline model, matching the shapes the engine draws:
-//   rectangle (box/rounded/cylinder)  max(|dx|/a, |dy|/b) = 1
+//   rectangle (box/cylinder)          max(|dx|/a, |dy|/b) = 1
+//   rounded rectangle (rounded)       the same, with the drawn corner arc (rx
+//                                     read off the SVG) — roundedNorm
 //   rhombus   (diamond)                   |dx|/a + |dy|/b = 1
 //   ellipse   (ellipse/circle)         (dx/a)^2 + (dy/b)^2 = 1
 // The value of that expression is the "norm": <1 inside, 1 on the outline,
@@ -73,7 +75,7 @@ function loadEngine() {
   // cw is taken FROM the engine, never restated here: this check re-derives a
   // label's width from the drawn SVG, and a second copy of the advance table
   // would let the two disagree about any non-Latin label (TEXT-ADVANCE-MEASUREMENT).
-  const factory = new Function(h.slice(start, end) + '\nreturn {parse, render, cw};');
+  const factory = new Function(h.slice(start, end) + '\nreturn {parse, render, cw, TK, roundedNorm};');
   const api = factory();
   api.path = enginePath;
   ENG = api;
@@ -91,10 +93,15 @@ const END_TOL  = 0.02;   // endpoint norm must be 1 +/- this (2% of the radius)
 const LOOP_MIN = 24;     // px of drawn run below which a self-loop is not drawn
 const OVL_TOL  = 0.5;    // px of box overlap tolerated before it is a collision
 const CH       = 7.2;    // engine's advance per LATIN unit at font-size 13 (TEXT-ADVANCE-MEASUREMENT)
-const FONT     = 13;
+// the node-label font size is the ENGINE's token, read as ENG.TK.fsNode
 
 // ── outline algebra ───────────────────────────────────────────────────────────
 function norm(o, dx, dy) {
+  // a rounded node: the drawn corner radius is part of the outline.
+  // The formula is the engine's own `roundedNorm`, taken through the factory
+  // like `cw`, so the tool and the engine cannot disagree about what "on the
+  // arc" means; the radius itself is read off the drawn <rect rx>.
+  if (o.r > 0) return ENG.roundedNorm(o.a, o.b, o.r, Math.abs(dx), Math.abs(dy));
   const u = Math.abs(dx) / (o.a || 1e-9), v = Math.abs(dy) / (o.b || 1e-9);
   if (o.p === 1) return u + v;
   if (o.p === 2) return Math.hypot(u, v);
@@ -109,7 +116,7 @@ const attr = (tag, name) => {
 const num = (tag, name) => parseFloat(attr(tag, name));
 
 // the outline a node group actually draws, as centre + half-extents + exponent
-function outlineOf(inner) {
+function outlineOf(inner, shape) {
   let m = inner.match(/<polygon[^>]*>/);
   if (m) {                                   // diamond: cx,y  x+w,cy  cx,y+h  x,cy
     const pts = attr(m[0], 'points').trim().split(/\s+/).map(p => p.split(',').map(Number));
@@ -125,7 +132,11 @@ function outlineOf(inner) {
   m = inner.match(/<rect[^>]*>/);
   if (m) {
     const x = num(m[0], 'x'), y = num(m[0], 'y'), w = num(m[0], 'width'), h = num(m[0], 'height');
-    return { cx: x + w / 2, cy: y + h / 2, a: w / 2, b: h / 2, p: Infinity, kind: 'rect' };
+    // `rx` is read ONLY for a rounded node: a cylinder is also a <rect rx="3">
+    // but stays a box in the engine (its caps are not drawn yet), so reading
+    // its rx would fail ends that sit 0.5 px from its square corner.
+    const r = shape === 'rounded' ? (num(m[0], 'rx') || 0) : 0;
+    return { cx: x + w / 2, cy: y + h / 2, a: w / 2, b: h / 2, p: Infinity, kind: 'rect', r };
   }
   return null;
 }
@@ -144,7 +155,7 @@ function labelBoxOf(inner) {
   const chars = Math.max(...lines.map(l => ENG.cw(l.replace(/&[a-z]+;/g, 'x'))));
   // the drawn y is the baseline of the FIRST line (textEl centres the block);
   // the ink box runs from cap height above it to the descender below the last
-  const w = chars * CH * (fsz / FONT);
+  const w = chars * CH * (fsz / ENG.TK.fsNode);
   const h = (lines.length - 1) * fsz * 1.3 + 0.93 * fsz;   // 0.72 cap + 0.21 descender
   const top = num(open, 'y') - 0.72 * fsz;
   return { x: num(open, 'x') - w / 2, y: top, w, h, fs: fsz, lines: lines.length, text: lines.join(' ') };
@@ -193,7 +204,7 @@ function looseLabels(svg) {
     const lines = body.includes('<tspan')
       ? [...body.matchAll(/<tspan[^>]*>([\s\S]*?)<\/tspan>/g)].map(t => t[1])
       : [body];
-    const w = Math.max(...lines.map(l => ENG.cw(l.replace(/&[a-z]+;/g, 'x')))) * CH * (fsz / FONT);
+    const w = Math.max(...lines.map(l => ENG.cw(l.replace(/&[a-z]+;/g, 'x')))) * CH * (fsz / ENG.TK.fsNode);
     const h = (lines.length - 1) * fsz * 1.3 + 0.93 * fsz;
     const anc = attr(open, 'text-anchor') || 'start';
     const x0 = anc === 'middle' ? x - w / 2 : anc === 'end' ? x - w : x;
@@ -216,13 +227,13 @@ function checkOne(engine, fdPath) {
     return { fd: fdPath, skip: 'render-error', detail: 'render() returned no svg' };
   const svg = out.svg;
 
-  const nodes = {};                          // id -> {outline, label}
-  for (const m of svg.matchAll(/<g\b[^>]*?\sdata-node="([^"]+)"[^>]*>([\s\S]*?)<\/g>/g)) {
-    const o = outlineOf(m[2]);
-    if (o) nodes[m[1]] = { id: m[1], o, lbl: labelBoxOf(m[2]) };
-  }
   const shapeOf = {};
   for (const n of doc.nodes) shapeOf[n.id] = n.shape;
+  const nodes = {};                          // id -> {outline, label}
+  for (const m of svg.matchAll(/<g\b[^>]*?\sdata-node="([^"]+)"[^>]*>([\s\S]*?)<\/g>/g)) {
+    const o = outlineOf(m[2], shapeOf[m[1]]);
+    if (o) nodes[m[1]] = { id: m[1], o, lbl: labelBoxOf(m[2]) };
+  }
 
   const textFails = [], endFails = [], loopFails = [], seen = {}, rows = [];
 
@@ -253,19 +264,16 @@ function checkOne(engine, fdPath) {
   // matching a named connector, and an assertion that quietly covers fewer
   // edges than it did is worse than one that fails. The two key spaces cannot
   // collide — an id starts with a letter or `_`, a line number does not.
-  const edgeByRef = {}, pairN = {};
-  const pk = e => (e.a < e.b ? e.a + '\t' + e.b : e.b + '\t' + e.a);
+  const edgeByRef = {};
   const refOf = e => (e.id !== undefined && e.id !== null ? String(e.id) : String(e.line));
-  for (const e of doc.edges) { edgeByRef[refOf(e)] = e; pairN[pk(e)] = (pairN[pk(e)] || 0) + 1; }
+  for (const e of doc.edges) { edgeByRef[refOf(e)] = e; }
   for (const m of svg.matchAll(/<(line|path)\b[^>]*?\sdata-edge="([^"]*)"[^>]*\/>/g)) {
     const tag = m[0], e = edgeByRef[m[2]];
     if (!e || e.a === e.b) continue;                 // self-loops draw their own arc
-    // co-located edges on the same node pair are deliberately fanned out
-    // sideways (+/- 7 px per lane) so they stay legible; their endpoints are
-    // offset from the outline BY DESIGN and are reported, not asserted. The
-    // fan-out applies only to the straight branch, which emits <line> — a
-    // routed <path> on the same pair is still asserted.
-    const fanned = m[1] === 'line' && pairN[pk(e)] > 1;
+    // co-located edges on the same node pair are fanned out sideways so they
+    // stay legible. Until this release their ends were exempt (they sat off the
+    // outline); the fan now puts each end back on the outline along the shifted
+    // line itself, so a fanned end is asserted like any other.
     const pts = pointsOfEdge(tag, attr(tag, 'd'));
     // A drawn edge whose coordinates do not read as numbers is a defect in the
     // drawing (NaN/Infinity draws nothing), never a reason to look away.
@@ -281,8 +289,8 @@ function checkOne(engine, fdPath) {
       const v = norm(n.o, pt[0] - n.o.cx, pt[1] - n.o.cy);
       seen[sh] = seen[sh] || { text: 0, ends: 0 };
       seen[sh].ends++;
-      rows.push({ kind: fanned ? 'fan' : 'end', shape: sh, id, norm: v, line: e.line });
-      if (!fanned && Math.abs(v - 1) > END_TOL)
+      rows.push({ kind: 'end', shape: sh, id, norm: v, line: e.line });
+      if (Math.abs(v - 1) > END_TOL)
         endFails.push('edge line ' + e.line + ' at node "' + id + '" (' + sh +
           '): endpoint (' + pt[0].toFixed(1) + ',' + pt[1].toFixed(1) + ') is at norm ' +
           v.toFixed(3) + ' — ' + (v < 1 ? 'short of' : 'beyond') + ' the drawn outline');
@@ -394,7 +402,7 @@ function main() {
       continue;
     }
     const nt = r.rows.filter(x => x.kind === 'text').length;
-    const ne = r.rows.filter(x => x.kind === 'end' || x.kind === 'fan').length;
+    const ne = r.rows.filter(x => x.kind === 'end').length;
     if (!nt && !ne && !r.loops) {
       // These two used to share one bare `continue`, so "renders no shapes at
       // all" and "draws shapes with nothing to assert" were both invisible.
@@ -405,12 +413,10 @@ function main() {
     checkedText += nt; checkedEnd += ne; checkedLoop += r.loops;
     for (const row of r.rows) {
       const s = perShape[row.shape] = perShape[row.shape] ||
-        { text: 0, ends: 0, fan: 0, tfail: 0, efail: 0, worstText: 0, worstEnd: 0 };
+        { text: 0, ends: 0, tfail: 0, efail: 0, worstText: 0, worstEnd: 0 };
       if (row.kind === 'text') {
         s.text++; s.worstText = Math.max(s.worstText, row.norm);
         if (row.norm > TEXT_TOL) s.tfail++;
-      } else if (row.kind === 'fan') {
-        s.fan++;
       } else {
         s.ends++; s.worstEnd = Math.max(s.worstEnd, Math.abs(row.norm - 1));
         if (Math.abs(row.norm - 1) > END_TOL) s.efail++;
@@ -430,12 +436,12 @@ function main() {
   console.log('');
   console.log(pad('shape', 12) + lpad('labels', 8) + lpad('fail', 6) +
               lpad('worstNorm', 11) + lpad('asserted', 9) + lpad('fail', 6) +
-              lpad('worstErr', 10) + lpad('fanned', 8));
+              lpad('worstErr', 10));
   for (const k of Object.keys(perShape).sort()) {
     const s = perShape[k];
     console.log(pad(k, 12) + lpad(s.text, 8) + lpad(s.tfail, 6) +
       lpad(s.worstText.toFixed(3), 11) + lpad(s.ends, 9) + lpad(s.efail, 6) +
-      lpad(s.worstEnd.toFixed(4), 10) + lpad(s.fan, 8));
+      lpad(s.worstEnd.toFixed(4), 10));
   }
   console.log('total: ' + checkedText + ' labels, ' + checkedEnd + ' endpoints, ' +
     checkedLoop + ' self-loops, ' +

@@ -35,6 +35,9 @@ No dependencies, no DOM needed; works in Node and browsers.
 - `version` — the **release version** of the engine in this build, the string
   the artifact records in `data-engine-version` (spec core §13.0); reproducing
   an artifact needs both it and the source (`RENDERING-DETERMINISM`).
+- `tokens` — the engine's frozen style-token table (inks, sizes, stroke widths,
+  dashes, radii). Read-only data for tools that check
+  a drawing; it is not an option and changes no output.
 
 ## The version numbers, and which is which
 

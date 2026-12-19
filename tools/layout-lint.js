@@ -39,6 +39,8 @@
 
 const fs   = require('fs');
 const path = require('path');
+// The advisory drawing-quality axes (ADVISORY, like `align`).
+const lintAxes = require('./lib/lint-axes.js');
 
 // ── Engine lookup (same order as build-svg.js) ────────────────────────────────
 const ENGINE_CANDIDATES = [
@@ -51,6 +53,11 @@ function findEngine() {
   return ENGINE_CANDIDATES.find(p => fs.existsSync(p)) || null;
 }
 
+// The engine's frozen style-token table, taken FROM the
+// engine the same way `cw` is: the lint never restates a value the engine owns.
+// Set by loadEngine(); every reader below runs after it.
+let TK = null;
+
 function loadEngine(enginePath) {
   const h = fs.readFileSync(enginePath, 'utf8');
   const start = h.indexOf('const SHAPES');
@@ -62,8 +69,10 @@ function loadEngine(enginePath) {
   // one hand-edited copy, `editor/figdown.html`, and never a generated one.
   // eslint-disable-next-line no-new-func
   const factory = new Function(
-    h.slice(start, end) + '\nreturn {parse, render, FIGDOWN_VERSION};');
-  return factory();
+    h.slice(start, end) + '\nreturn {parse, render, FIGDOWN_VERSION, TK};');
+  const api = factory();
+  TK = api.TK;
+  return api;
 }
 
 // ── SVG geometry extraction ───────────────────────────────────────────────────
@@ -227,11 +236,18 @@ function extractGroups(svgText, tx, ty) {
   return groups;
 }
 
-// Extract edge segments.  Edges use stroke-width="1.6" and appear as:
-//   <line x1="..." y1="..." x2="..." y2="..." stroke="..." stroke-width="1.6" .../>
-//   <path d="M x y L x y ..." fill="none" stroke="..." stroke-width="1.6" .../>
-// We skip the hatch <pattern> line (which has stroke-width="2") and trunk ellipses.
+// Extract edge segments.  An edge is any <line>/<path> carrying `data-edge`,
+// WHATEVER its stroke-width (a `weight=thin|thick` edge is drawn at 0.8/3.2 and is
+// an edge all the same). The width is read as data (`sw`):
+//   <line data-edge="..." x1="..." y1="..." x2="..." y2="..." stroke="..." stroke-width="W" .../>
+//   <path data-edge="..." d="M x y L x y ..." fill="none" stroke="..." stroke-width="W" .../>
+// The legend's line samples, the hatch <pattern> line and trunk ellipses carry no
+// `data-edge`, so they are not edges.
 // All coordinates here are LOCAL to the <g transform="translate(tx,ty)"> group.
+function strokeWidthOf(attrs) {
+  const w = /stroke-width="([^"]*)"/.exec(attrs || '');
+  return w ? parseFloat(w[1]) : NaN;
+}
 function extractEdges(svgText, tx, ty) {
   const edges = [];
 
@@ -240,22 +256,17 @@ function extractEdges(svgText, tx, ty) {
   // and F6 needs it to ask whether an edge is incident to a label's owner. It
   // is captured, never required: an edge without one simply has `line: null`
   // and F6 treats it as foreign to everything, which is the safe direction.
-  const lineRe = /<line(?: data-edge="([^"]*)")? x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"[^/]*stroke-width="1\.6"[^/]*\/>/g;
+  const lineRe = /<line data-edge="([^"]*)" x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"([^/]*)\/>/g;
   let m;
   while ((m = lineRe.exec(svgText)) !== null) {
     const x1 = parseFloat(m[2]) + tx, y1 = parseFloat(m[3]) + ty;
     const x2 = parseFloat(m[4]) + tx, y2 = parseFloat(m[5]) + ty;
-    edges.push({ segs: [[[x1, y1], [x2, y2]]], line: m[1] === undefined ? null : m[1] });
+    edges.push({ segs: [[[x1, y1], [x2, y2]]], line: m[1], sw: strokeWidthOf(m[6]) });
   }
 
-  // polyline <path> edges: fill="none" + stroke-width="1.6"
-  // The hatch pattern line has stroke-width="2"; trunk ellipses are <ellipse>.
-  // Wave/plot paths also have stroke-width="1.6" — we must filter those.
-  // Scene paths appear BEFORE the <g data-node> blocks (esvg paints first).
-  // Use a conservative check: path must have fill="none" and not be inside <defs>.
-  //
-  // Strategy: find the <g transform="translate("> content block and scan it.
-  const pathRe = /<path(?: data-edge="([^"]*)")? d="([^"]*)" fill="none" stroke="[^"]*" stroke-width="1\.6"([^/]*)\/>/g;
+  // polyline <path> edges: data-edge + fill="none". Wave/plot paths and the
+  // arrowhead triangles carry no `data-edge`, so the attribute alone separates them.
+  const pathRe = /<path data-edge="([^"]*)" d="([^"]*)" fill="none" stroke="[^"]*" stroke-width="([^"]*)"([^/]*)\/>/g;
   while ((m = pathRe.exec(svgText)) !== null) {
     // A merge bus (engine, item 26 stage 1) draws ONE trunk that several edges
     // share, and every member says so with data-bus="<target>". The shared ink
@@ -263,7 +274,7 @@ function extractEdges(svgText, tx, ty) {
     // lines the trunk carries — so `coincident` below does not charge two
     // members of the SAME bus for it. Coincidence between anything else,
     // including two members of two DIFFERENT buses, is scored as before.
-    const busM = /\bdata-bus="([^"]*)"/.exec(m[3] || '');
+    const busM = /\bdata-bus="([^"]*)"/.exec(m[4] || '');
     // skip the arrowhead path (M0,0 L10,5 L0,10 z — it lives in <defs>)
     const d = m[2];
     if (d.includes('z') || d.includes('Z')) continue;
@@ -274,7 +285,7 @@ function extractEdges(svgText, tx, ty) {
     // decompose polyline into individual segments
     const segs = [];
     for (let i = 0; i + 1 < tpts.length; i++) segs.push([tpts[i], tpts[i + 1]]);
-    edges.push({ segs, bus: busM ? busM[1] : null, line: m[1] === undefined ? null : m[1] });
+    edges.push({ segs, bus: busM ? busM[1] : null, line: m[1], sw: parseFloat(m[3]) });
   }
 
   return edges;
@@ -296,43 +307,64 @@ function extractEdges(svgText, tx, ty) {
 //      old `>([^<]*)<` capture read it as empty and SKIPPED it. Every one of
 //      bfd-session's parked back-edge labels is multi-line: the metric could
 //      not see the worst-placed labels in the corpus at all.
-function extractLabels(svgText, tx, ty) {
+function extractLabels(svgText, tx, ty, doc) {
   const labels = [];
   // We need text elements that are edge labels: they appear after the edge SVG
-  // and before </g> (the outer scene group). They have font-size="11" or "10".
-  // Node labels have font-size="13". Title/legend have 15/11.5/13/etc.
-  // Edge mid-labels: font-size="11", tail/head: font-size="10".
-  // We look for <text> elements with font-size="11" or font-size="10" that are
-  // NOT inside a data-node group.
+  // and before </g> (the outer scene group). They are set at the label sizes
+  // TK.fsLabel (mid labels) and TK.fsSmall (tail/head labels), and are NOT
+  // inside a data-node or a data-group wrapper.
+  //
+  // Rule 6: a text's ROLE is recognised from structure and from the
+  // document, never from its size alone, so that a later change of the type scale
+  // cannot turn a group name or a guard into an "edge label":
+  //   - a <text> inside <g data-group> is a group name (the wrapper holds the
+  //     group's rectangle and its name and nothing else);
+  //   - a sequence guard or fragment tab is a text equal to '[' + label + ']' of
+  //     a fragment or operand, or a fragment's operator name, anchored `start`;
+  //   - a bundle caption is a text equal to a bundle's label.
 
-  // Step 1: mark the ranges of all <g data-node="..."> ... </g> blocks to exclude.
+  // Step 1: mark the ranges of all <g data-node> and <g data-group> blocks to exclude.
   const nodeRanges = [];
-  const nodeOpenRe = /<g data-node="[^"]*"/g;
-  let nm;
-  while ((nm = nodeOpenRe.exec(svgText)) !== null) {
-    // find matching </g>
-    let depth = 1, p = svgText.indexOf('>', nm.index) + 1;
-    while (p < svgText.length && depth > 0) {
-      const openIdx  = svgText.indexOf('<g', p);
-      const closeIdx = svgText.indexOf('</g>', p);
-      if (closeIdx < 0) break;
-      if (openIdx >= 0 && openIdx < closeIdx) { depth++; p = openIdx + 2; }
-      else { depth--; p = closeIdx + 4; }
+  for (const tag of ['data-node', 'data-group']) {
+    const openRe = new RegExp('<g ' + tag + '="[^"]*"', 'g');
+    let nm;
+    while ((nm = openRe.exec(svgText)) !== null) {
+      // find matching </g>
+      let depth = 1, p = svgText.indexOf('>', nm.index) + 1;
+      while (p < svgText.length && depth > 0) {
+        const openIdx  = svgText.indexOf('<g', p);
+        const closeIdx = svgText.indexOf('</g>', p);
+        if (closeIdx < 0) break;
+        if (openIdx >= 0 && openIdx < closeIdx) { depth++; p = openIdx + 2; }
+        else { depth--; p = closeIdx + 4; }
+      }
+      nodeRanges.push([nm.index, p]);
     }
-    nodeRanges.push([nm.index, p]);
   }
 
   const inNode = pos => nodeRanges.some(([s, e]) => pos >= s && pos < e);
+
+  // Texts the DOCUMENT names as something other than an edge label.
+  const startTexts = new Set(), middleTexts = new Set();
+  for (const f of ((doc && doc.fragments) || [])) {
+    if (f.type) startTexts.add(String(f.type));
+    if (f.label !== null && f.label !== undefined) startTexts.add('[' + f.label + ']');
+  }
+  for (const o of ((doc && doc.operands) || []))
+    if (o.label !== null && o.label !== undefined) startTexts.add('[' + o.label + ']');
+  for (const t of ((doc && doc.trunks) || []))
+    if (t.label) middleTexts.add(String(t.label));
 
   // The engine renders each edge label twice at the same position: once with a
   // white halo stroke and once with the actual colour (for legibility).  We
   // must deduplicate by (x, y, text) before collision testing or every label
   // would register a collision against its own twin.
   const seen = new Set();
-  // font-size exactly 10 or 11: the two sizes edge labels use. 10.5/11.5 are
-  // the timing genre's span and lane labels, which ride ON their waveform by
-  // convention and must not be read as edge labels.
-  const textRe = /<text x="([^"]*)" y="([^"]*)"([^>]*)font-size="(1[01])"([^>]*)>([\s\S]*?)<\/text>/g;
+  // The two sizes edge labels use (TK.fsSmall, TK.fsLabel). The sizes between
+  // them are other roles (timing span and lane labels ride ON their waveform by
+  // convention) and are not read as edge labels.
+  const labelSizes = [TK.fsSmall, TK.fsLabel].map(v => String(v).replace('.', '\\.')).join('|');
+  const textRe = new RegExp('<text x="([^"]*)" y="([^"]*)"([^>]*)font-size="(' + labelSizes + ')"([^>]*)>([\\s\\S]*?)<\\/text>', 'g');
   let tm;
   while ((tm = textRe.exec(svgText)) !== null) {
     if (inNode(tm.index)) continue;
@@ -371,6 +403,10 @@ function extractLabels(svgText, tx, ty) {
     if (!text.trim()) continue;
     const key = x.toFixed(2) + ',' + y.toFixed(2) + ',' + text;
     if (seen.has(key)) continue;
+    const anchorM = /text-anchor="([^"]*)"/.exec(attrs);
+    const anchorIs = a => (anchorM ? anchorM[1] : 'start') === a;
+    if (anchorIs('start') && startTexts.has(text)) continue;     // guard / fragment tab
+    if (anchorIs('middle') && middleTexts.has(text)) continue;   // bundle caption
     seen.add(key);
     // WHICH PORT SQUARE IS THIS LABEL'S OWN. A port name is
     // drawn with `data-port-sq="<key>"` naming the fitting it labels, and the
@@ -607,9 +643,9 @@ function edgeLength(edge) {
 // (spec/core.md §14). It is NOT part of score(): the floor is a MUST-NOT list a
 // conformant renderer must satisfy, not one more term in the aesthetic ranking.
 //
-// The rule. A label whose distance to its NEAREST edge (d1) and to its
-// SECOND-NEAREST DISTINCT edge (d2) differ by less than M=4px is ambiguous — a
-// reader cannot tell which edge it names. margin = d2 - d1; flag when margin < M.
+// The rule. A label whose distance to its NEAREST edge (dNear) and to its
+// SECOND-NEAREST DISTINCT edge (dSecond) differ by less than M=4px is ambiguous — a
+// reader cannot tell which edge it names. margin = dSecond - dNear; flag when margin < M.
 // Measured from the label box CENTRE, the only point that matches the eye: a
 // wide side-anchored label grazes its own line at one corner while its
 // *identity* floats out into a convergence (the tcp `rcv ACK of FIN / x` case,
@@ -620,7 +656,7 @@ function edgeLength(edge) {
 //   (1) per-EDGE grouping — d(label,edge) is the MIN over that edge's segments,
 //       so the two segments of one bent edge can never be its own "second edge";
 //   (2) node-border proximity <18px — an endpoint/port label the reader ties to
-//       the node, not an edge-edge ambiguity. ABSOLUTE, not `nodeD < d1`: a
+//       the node, not an edge-edge ambiguity. ABSOLUTE, not `nodeD < dNear`: a
 //       label that floats far from every edge is not excused by a nearer node;
 //   (3) halo-twin edge-label test — the engine draws every edge label twice at
 //       one (x,y), a white halo (`stroke="#fff"`) then the coloured glyph;
@@ -638,7 +674,7 @@ function f5HaloKeys(svgText, tx, ty) {
   const re = /<text x="([^"]*)" y="([^"]*)"([^>]*)>([\s\S]*?)<\/text>/g;
   let m;
   while ((m = re.exec(svgText)) !== null) {
-    if (!/stroke="#fff"/.test(m[3])) continue;
+    if (m[3].indexOf('stroke="' + TK.halo + '"') < 0) continue;
     const x = parseFloat(m[1]) + tx, y = parseFloat(m[2]) + ty;
     const body = m[4];
     let lines;
@@ -844,8 +880,9 @@ function edgeRectDist(e, r) {
 
 // The three element-label classes, each read where the engine writes it.
 //   node label     — <text> inside <g data-node="ID">; owner = ID
-//   band name      — <text font-size="11.5"> inside <g data-group="ID">
-//   external label — font-size 10, outside both wrappers, its full text equal
+//   band name      — any <text> inside <g data-group="ID"> (the wrapper holds the
+//                    group's rectangle and its name, so no size is tested)
+//   external label — font-size TK.fsSmall, outside both wrappers, its full text equal
 //                    to a `boundary` node's label in the DOCUMENT. An external
 //                    is never drawn as a shape (EXTERNAL-EDGE-ENDPOINTS), so the drawing carries no
 //                    wrapper to key on and the SOURCE is the only honest way to
@@ -906,10 +943,10 @@ function extractElementLabels(svgText, tx, ty, doc) {
     if (seen.has(key)) continue;
     const owner = ranges.find(r => tm.index >= r.s && tm.index < r.e);
     if (owner && owner.kind === 'node') { seen.add(key); out.push(Object.assign(b, { cls: 'node', owner: owner.id })); continue; }
-    if (owner && owner.kind === 'group' && Math.abs(fs - 11.5) < 1e-6) {
+    if (owner && owner.kind === 'group') {
       seen.add(key); out.push(Object.assign(b, { cls: 'band', owner: null })); continue;
     }
-    if (!owner && Math.abs(fs - 10) < 1e-6 && extLabels.has(b.text)) {
+    if (!owner && Math.abs(fs - TK.fsSmall) < 1e-6 && extLabels.has(b.text)) {
       seen.add(key); out.push(Object.assign(b, { cls: 'external', owner: extLabels.get(b.text) }));
     }
   }
@@ -1318,12 +1355,12 @@ function parseTranslate(svgText) {
   return m ? [parseFloat(m[1]), parseFloat(m[2])] : [0, 0];
 }
 
-function analyzeSvg(svgText, doc) {
+function analyzeSvg(svgText, doc, svgs) {
   const [tx, ty] = parseTranslate(svgText);
   const nodes   = extractNodes(svgText, tx, ty);
   const groups  = extractGroups(svgText, tx, ty);
   const edges   = extractEdges(svgText, tx, ty);
-  const labels  = extractLabels(svgText, tx, ty);
+  const labels  = extractLabels(svgText, tx, ty, doc);
   const squares = extractPortSquares(svgText, tx, ty);
   const lassos  = extractLassos(svgText, tx, ty);
   const m = computeMetrics(edges, nodes, groups, labels, squares, lassos);
@@ -1344,6 +1381,8 @@ function analyzeSvg(svgText, doc) {
   m.alignConsidered = al.considered;
   m.alignSelfLoops  = al.selfLoops;
   m.alignUnresolved = al.unresolved;
+  // ADVISORY axes: in no score, no --max-score, no --strict.
+  m.axes = lintAxes.measure(svgText, { flow: (doc && doc.flow) || 'right', svgs: svgs });
   return m;
 }
 
@@ -1586,7 +1625,7 @@ const STRICT_SKIPS = new Set([
 // scene renderer: what the set actually decides is whether an EMPTY render is
 // a correct answer or a defect. A bitfield has no nodes and no edges by
 // construction; a sequence figure has a `data-node` per lifeline and a
-// `stroke-width="1.6"` shaft per message, so nothing drawn means the tool
+// `data-edge` shaft per message, so nothing drawn means the tool
 // rendered a ladder and found none of it — a `no-scene-in-scene-genre` strict
 // skip, never the silent `no-scene-genre`.
 const SCENE_GENRES = new Set(['block', 'topology', 'flowchart', 'statechart', 'sequence']);
@@ -1730,7 +1769,7 @@ function main() {
     }
 
     let metrics;
-    try { metrics = analyzeSvg(result.svg, result.doc); }
+    try { metrics = analyzeSvg(result.svg, result.doc, result.svgs); }
     catch (e) {
       skips.push({ file: rel, reason: 'geometry-error', detail: e.message });
       continue;
@@ -1800,6 +1839,28 @@ function main() {
     ink:         7,
     score:       5,
   };
+  // The advisory axes, one column each, after the score: ADVISORY, never summed.
+  const AXCOL = [['bends',5],['ortho%',6],['upwd',4],['plen',5],['nearax',6],['dogleg',6],['mixed',5],
+                 ['ends',4],['heads',5],['struck',6],['inkgap',6],['over',4],['extent',6],['clip',4],['wide',4]];
+  const axCell = (a, name) => {
+    switch (name) {
+      case 'bends':  return a.bends;
+      case 'ortho%': return a.ortho === null ? '-' : Math.round(a.ortho * 100);
+      case 'upwd':   return a.upward;
+      case 'plen':   return a.pathLen === null ? '-' : a.pathLen.toFixed(2);
+      case 'nearax': return a.nearAxis;
+      case 'dogleg': return a.dogleg;
+      case 'mixed':  return a.mixed;
+      case 'ends':   return a.ends;
+      case 'heads':  return a.heads;
+      case 'struck': return a.struck;
+      case 'inkgap': return a.inkgap;
+      case 'over':   return '-';                 // no interim model: needs a text-fit check
+      case 'extent': return a.extent === null ? '-' : a.extent.toFixed(1) + (a.extent > 3 ? '!' : '');
+      case 'clip':   return a.clip;
+      case 'wide':   return a.wide > 1000 ? 1 : 0;
+    }
+  };
 
   const header = [
     pad('file',    COL.file),
@@ -1819,6 +1880,7 @@ function main() {
     lpad('align',  COL.align),
     lpad('ink/e',  COL.ink),
     lpad('score',  COL.score),
+    ...AXCOL.map(([n, w]) => lpad(n, w)),
   ].join('  ');
 
   const sep = '-'.repeat(header.length);
@@ -1847,6 +1909,7 @@ function main() {
       lpad(r.align || 0,              COL.align),
       lpad(r.inkPerEdge.toFixed(0),   COL.ink),
       lpad(r.score,                   COL.score),
+      ...AXCOL.map(([n, w]) => lpad(r.axes ? axCell(r.axes, n) : '-', w)),
     ].join('  ');
     const flag = r.score > maxScore ? ' !' : '';
     console.log(line + flag);
@@ -2144,6 +2207,44 @@ function main() {
     console.log('  --strict: a readability signal, not a floor rule. It is also not derived');
     console.log('  from `flow`, which is load-bearing — a flow-axis term calls a one-rank');
     console.log('  figure with a clean cross-flow edge misaligned, and the corpus has those.');
+  }
+
+  // ── The advisory axes: one block per axis, the corpus total first. ──
+  // ADVISORY, WIRED INTO NOTHING: not in score(), not in --max-score, not in --strict.
+  {
+    const ax = rows.filter(r => r.axes);
+    const sum = f => ax.reduce((t, r) => t + (f(r.axes) || 0), 0);
+    const figs = f => ax.filter(r => f(r.axes)).length;
+    const names = (f, k) => ax.filter(r => f(r.axes)).map(r => r.file.replace(/^.*(examples|figures)\//, '').replace(/\.fd$/, '') + (k ? ' ' + f(r.axes) : '')).join(', ');
+    const block = (title, first, more) => {
+      console.log('');
+      console.log(title + ' (ADVISORY)');
+      console.log('  ' + first);
+      if (more) console.log('  ' + more);
+    };
+    console.log('');
+    console.log('ADVISORY AXES — in no score, in no --max-score, in no --strict.');
+    console.log('  Interim models until their modules land are stated per axis; `over` has none.');
+    console.log('  Denominator: the ' + ax.length + ' figure(s) scored in this run; figures of non-scene genres are not read (the baselines count all 63 artifacts).');
+    block('bends', sum(a => a.bends) + ' corners over ' + ax.length + ' figures (a corner = a Q, or a joint turning more than 10 degrees)');
+    const ot = ax.filter(r => r.axes.ortho !== null);
+    block('ortho', (ot.reduce((t, r) => t + r.axes.ortho, 0) / Math.max(1, ot.length) * 100).toFixed(0) + '% mean axis-parallel share of edge length (' + ot.length + ' figures with edges)');
+    block('upward', sum(a => a.upward) + ' edge(s) end more than 24 px behind their start along the flow in ' + figs(a => a.upward) + ' figure(s)', names(a => a.upward, true));
+    const pl = ax.filter(r => r.axes.pathLen !== null);
+    block('path_len', 'mean ' + (pl.reduce((t, r) => t + r.axes.pathLen, 0) / Math.max(1, pl.length)).toFixed(2) + ' (edge length / centre distance of the end nodes; ' + pl.length + ' figures)');
+    block('near-axis', sum(a => a.nearAxis) + ' straight segment(s) over 20 px lie in (0.5, 3] degrees of an axis, in ' + figs(a => a.nearAxis) + ' figure(s)', names(a => a.nearAxis, true));
+    block('dogleg', sum(a => a.dogleg) + ' edge(s) with a corner and a segment over 12 px off both axes, in ' + figs(a => a.dogleg) + ' figure(s)', names(a => a.dogleg, true));
+    block('mixed', figs(a => a.mixed) + ' figure(s) draw both a straight diagonal and an all-orthogonal cornered edge', names(a => a.mixed, false));
+    const cls = k => sum(a => a.endsByClass[k]);
+    block('ends', sum(a => a.ends) + ' adjacent pairs of line ends closer than ' + lintAxes.PORT_PITCH + ' px among ' + sum(a => a.nEnds) + ' ends in ' + figs(a => a.ends) + ' figure(s): fan ' + cls('fan') + ', loop ' + cls('loop') + ', straight ' + cls('straight') + ', routed ' + cls('routed'),
+          sum(a => a.shortHeads.length) + ' edge(s) with a head are shorter than 12 px');
+    block('heads', sum(a => a.heads) + ' overlapping pair(s) among ' + sum(a => a.nHeads) + ' arrowheads, in ' + figs(a => a.heads) + ' figure(s)', names(a => a.heads, true));
+    block('struck', sum(a => a.struck) + ' of ' + sum(a => a.haloed) + ' haloed labels crossed by a line, in ' + figs(a => a.struck) + ' figure(s)  [interim label box 6.5*fs/11 per character; the measured model reads 6 — proto/struck-labels.py]', names(a => a.struck, true));
+    block('inkgap', sum(a => a.inkgap) + ' port name(s) closer than 2 px to their node\'s text, in ' + figs(a => a.inkgap) + ' figure(s)  [interim text model 7.2*fs/13 per unit]', names(a => a.inkgap, true));
+    block('over', 'no interim model: the axis needs a text-fit check');
+    block('extent', figs(a => a.extent !== null && a.extent > 3) + ' figure(s) with edge extent over 3x the node extent across the flow', ax.filter(r => r.axes.extent !== null && r.axes.extent > 3).map(r => r.file.replace(/^.*(examples|figures)\//, '') + ' ' + r.axes.extent.toFixed(1)).join(', '));
+    block('clip', sum(a => a.clip) + ' mark(s) reach outside the canvas, in ' + figs(a => a.clip) + ' figure(s)', names(a => a.clip, true));
+    block('wide', figs(a => a.wide > 1000) + ' artifact(s) wider than 1000 px; ' + figs(a => a.wide > 900) + ' wider than 900 px', names(a => a.wide > 1000, false));
   }
 
   const unread = skips.filter(s => STRICT_SKIPS.has(s.reason));

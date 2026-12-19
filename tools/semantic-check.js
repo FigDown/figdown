@@ -20,6 +20,11 @@
 const path = require('path');
 const dist = process.env.FIGDOWN_DIST || path.join(__dirname, '..', 'dist', 'figdown.js');
 const fd = require(dist);
+// The engine's frozen style tokens, exported by the
+// build under test; an oracle never restates a size or an ink the engine owns.
+const TK = fd.tokens;
+if (!TK) throw new Error('the build under test exports no `tokens` (rebuild with node tools/make-lib.js)');
+const reNum = v => String(v).replace(/\./g, '\\.');
 
 const num = s => parseFloat(s);
 const svgOf = text => {
@@ -125,7 +130,9 @@ oracle('timing: `p` is high first and low second, `n` is the mirror', () => {
 });
 oracle('timing: level `1` is drawn above level `0`', () => {
   const l = lane('figdown 0.6 timing\ntiming t "x"\nsignal d 0011\n');
-  const ys = l[0].map(seg => seg[1]);
+  // One sub-path per unbroken run, so the levels are the y of each horizontal step.
+  const pts = l[0].flatMap(seg => seg.reduce((a, v, i) => (i % 2 ? a.push([seg[i - 1], v]) : 0, a), []));
+  const ys = pts.filter((q, i) => i > 0 && pts[i - 1][1] === q[1] && pts[i - 1][0] !== q[0]).map(q => q[1]);
   return (ys.length >= 2 && ys[ys.length - 1] < ys[0]) || 'level 1 is not above level 0: ' + ys;
 });
 oracle('timing: a class stroke paints the wave of the signal that joins it, not its neighbour', () => {
@@ -151,7 +158,7 @@ function cells(s) {
 }
 oracle('table: `mark=highlight` tints the marked row and no other', () => {
   const c = cells(svgOf(TBL));
-  const tint = k => c[k] && c[k].fill !== '#fff' && c[k].fill !== c['0:1'].fill;
+  const tint = k => c[k] && c[k].fill !== TK.blockFill && c[k].fill !== c['0:1'].fill;
   return (tint('3:1') && tint('3:2') && !tint('1:1') && !tint('1:2') && !tint('2:1')) || 'highlight on the wrong row';
 });
 oracle('table: `<<` merges the cell into the one on its left', () => {
@@ -175,7 +182,7 @@ oracle('table: an explicit column width wraps its text inside the column, an `au
 });
 
 // ---- bitfield ---------------------------------------------------------------
-const bitRuler = (s) => tags(s, /<text [^>]*font-size="8.5"[^>]*>-?\d+<\/text>/g)
+const bitRuler = (s) => tags(s, new RegExp('<text [^>]*font-size="' + reNum(TK.fsRuler) + '"[^>]*>-?\\d+<\\/text>', 'g'))
   .map(t => ({ x: num(attr(t, 'x')), n: parseInt(/>(-?\d+)</.exec(t)[1], 10) })).sort((p, q) => p.x - q.x).map(t => t.n);
 oracle('bitfield: `msb0` numbers the ruler 0 up from the left, `lsb0` counts down to 0', () => {
   const m = bitRuler(svgOf('figdown 0.1 bitfield\nbitfield b "B" word=8 numbering=msb0\nfield "A" 4\nfield "B" 4\n'));
@@ -206,7 +213,7 @@ oracle('block: a group\'s box encloses its members and not a node outside it', (
 });
 oracle('block: a class meaning is listed once in the legend, beside a swatch of the class fill', () => {
   const s = svgOf(GROUPED);
-  const m = /<rect x="[\d.]+" y="[\d.]+" width="16" height="11" fill="([^"]*)"[^>]*\/>\s*<text [^>]*>Kmeaning<\/text>/.exec(s);
+  const m = new RegExp('<rect x="[\\d.]+" y="[\\d.]+" width="' + TK.legendBoxW + '" height="' + TK.legendBoxH + '" fill="([^"]*)"[^>]*\\/>\\s*<text [^>]*>Kmeaning<\\/text>').exec(s);
   if (!m) return 'no legend entry for the class meaning';
   return (m[1] === '#abcdef' && (s.match(/>Kmeaning</g) || []).length === 1) || 'legend swatch ' + m[1];
 });
@@ -214,7 +221,7 @@ oracle('block: a class meaning is listed once in the legend, beside a swatch of 
 // ---- sequence: fragment -----------------------------------------------------
 oracle('sequence: a fragment frame encloses the messages inside it and not those before or after', () => {
   const s = svgOf('figdown 0.5 sequence\nlifeline c "Client"\nlifeline s "Server"\nmessage c -> s "before"\nfragment f "box" type=alt\noperand o1 "yes" in=f\nmessage s -> c "inside" in=o1\nmessage c -> s "after"\n');
-  const m = /<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)" fill="none" stroke="#64748b"/.exec(s);
+  const m = new RegExp('<rect x="[\\d.]+" y="([\\d.]+)" width="[\\d.]+" height="([\\d.]+)" fill="none" stroke="' + TK.seq.frame + '"').exec(s);
   if (!m) return 'no fragment frame';
   const top = num(m[1]), bot = top + num(m[2]);
   const ys = tags(s, /<line data-edge="[^>]*>/g).map(t => num(attr(t, 'y1')));

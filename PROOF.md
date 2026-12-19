@@ -31,7 +31,7 @@ npm test          # every gate, in order, with a pass/fail line each
 npm run gates:list # the enumeration alone, without running anything
 ```
 
-There are **41 gates**. Each note below is the tool's own
+There are **43 gates**. Each note below is the tool's own
 one-line description of itself, read out of its header comment, so a note cannot
 drift from the tool it describes; 10 are stated here instead, where the
 header's first line does not stand alone:
@@ -46,6 +46,7 @@ header's first line does not stand alone:
 | `gate:fence` | `node tools/fence-check.js --strict` | engine-verify every figdown fence AND every FigDown directive written in an inline code span, across the Markdown corpus |
 | `gate:page` | `node tools/page-check.js` | the editor page must actually load in a browser |
 | `gate:shape` | `node tools/shape-check.js --strict` | render-side geometry check for non-rectangular shapes |
+| `gate:shape-unit` | `node tools/shape-unit.js` | unit checks of the engine's shape geometry: attach, sideSpan, borderPoint, lineHits |
 | `gate:strip` | `node tools/strip-check.js --strict` | the strip test — removing every layout line must leave a document that still parses, renders, and expresses the identical structure and relationships |
 | `gate:layout` | `node tools/layout-lint.js --strict examples figures tools/layout-lint-fixtures/b66-typed-title` | render-quality linter for FigDown figures |
 | `gate:namespace` | `node tools/namespace-check.js --strict` | the layout NAMESPACE has one membership, and two places state it |
@@ -53,6 +54,7 @@ header's first line does not stand alone:
 | `gate:dist` | `node tools/dist-check.js --strict` | the gate `dist/` never had |
 | `gate:isolation` | `node tools/isolation-check.js --strict` | the FROZEN set must survive deletion of the EXPERIMENTAL set |
 | `gate:boundary` | `node tools/boundary-check.js --strict` | render-side check for boundary placement in pinned scenes |
+| `gate:ink` | `node tools/ink-check.js --strict` | is every mark the renderer draws inside the canvas? |
 | `gate:stability` | `node tools/stability-check.js --strict` | axiom-3 evidence harness for FigDown |
 | `gate:locality` | `node tools/layout-stability/run.js --strict` | THE LAYOUT-LOCALITY INSTRUMENT (ADV-9, axiom LAYOUT-STABILITY) |
 | `gate:migrate` | `node tools/migrate-check.js` | the fixture suite for tools/migrate-figdown.js |
@@ -172,8 +174,8 @@ The engine is one hand-edited file, `editor/figdown.html`; the other copies are
 generated from it and byte-gated against it. It stamps its own version into every
 artifact it builds, because the reproducibility promise is per-renderer-version.
 
-- `FIGDOWN_VERSION` — **`0.7.0`** (read from `editor/figdown.html`).
-- package version — **`0.7.0`**.
+- `FIGDOWN_VERSION` — **`0.7.1`** (read from `editor/figdown.html`).
+- package version — **`0.7.1`**.
 - engine copies present, each gated against that source copy — **4**: `editor/figdown.html`, `skill/figdown/figdown.html`, `dist/figdown.js`, `dist/figdown.mjs`.
 
 ## 4. What was measured rather than asserted
