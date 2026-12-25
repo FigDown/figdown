@@ -1139,7 +1139,7 @@ function migrateTextCore(text, colorMeans) {
           'corpus was already carrying it. The freeze contract promises ' +
           'mechanical migration for FROZEN constructs; `plane` was ' +
           'EXPERIMENTAL, so none was owed. ' +
-          'See spec/migrations.md 0.3 and design/scene-keyword-audit.md §4.2.  ' +
+          'See spec/migrations.md 0.3.  ' +
           'line: ' + trim,
       });
       return line;

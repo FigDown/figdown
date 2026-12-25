@@ -1,0 +1,11 @@
+# Mutants for `node tools/oracle-coverage.js --mutate`: each find occurs once in dist/figdown.js; see tools/README.md
+id	rule	find	replace
+arrowheads-swapped	scene.op.direction	const wantsStart=e.op==='<->'||e.op==='<-', wantsEnd=e.op==='<->'||e.op==='->';	const wantsEnd=e.op==='<->'||e.op==='<-', wantsStart=e.op==='<->'||e.op==='->';
+undirected-gets-head	scene.op.undirected	wantsEnd=e.op==='<->'||e.op==='->'	wantsEnd=e.op==='<->'||e.op==='->'||e.op==='--'
+bidirectional-loses-start	scene.op.bidirectional	const wantsStart=e.op==='<->'||e.op==='<-'	const wantsStart=e.op==='<-'
+weight-inverted	scene.class.weight	const WEIGHT_K={thin:0.5,normal:1,thick:2};	const WEIGHT_K={thin:2,normal:1,thick:0.5};
+endpoint-labels-swapped	scene.label.ends	if(e.tail) seg([x1,yy1],[x2,yy2],e.tail,	if(e.tail) seg([x2,yy2],[x1,yy1],e.tail,
+rank-ignored	scene.rank.peers	  for(const r of doc.ranks){	  for(const r of []){
+bitfield-ruler-inverted	bitfield.numbering.ruler	const bit=(b.numbering==='msb0') ? i : b.word-1-i;	const bit=(b.numbering!=='msb0') ? i : b.word-1-i;
+timing-clock-phase	timing.clock.phase	const hiFirst=(ch==='p');	const hiFirst=(ch==='n');
+legend-line-at-edge-width	scene.class.legend-line	doc.genre==='sequence'?TK.seq.swMsg:TK.swEdge	TK.swEdge

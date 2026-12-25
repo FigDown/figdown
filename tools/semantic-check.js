@@ -116,9 +116,10 @@ oracle('sequence: the lifeline listed first is drawn left', () => {
 
 // ---- timing -----------------------------------------------------------------
 // Lane path is `M x,y L …` segments in screen coordinates: smaller y = higher.
+// The dotted time grid is also a `<path>`; it carries a dash array and is not a lane.
 function lane(text) {
   const s = svgOf(text);
-  const d = tags(s, /<path d="M[^"]*" fill="none"[^>]*>/g).map(p => attr(p, 'd'));
+  const d = tags(s, /<path d="M[^"]*" fill="none"(?![^>]*stroke-dasharray)[^>]*>/g).map(p => attr(p, 'd'));
   return d.map(x => x.split(/\s*M/).filter(Boolean).map(seg => (seg.match(/-?\d+(\.\d+)?/g) || []).map(num)));
 }
 oracle('timing: `p` is high first and low second, `n` is the mirror', () => {
@@ -137,7 +138,7 @@ oracle('timing: level `1` is drawn above level `0`', () => {
 });
 oracle('timing: a class stroke paints the wave of the signal that joins it, not its neighbour', () => {
   const s = svgOf('figdown 0.6 timing\nclass k "K" stroke=#dc2626\ntiming t "x"\nsignal a 0011 class=k\nsignal b 0011\n');
-  const ink = tags(s, /<path d="M[^"]*" fill="none"[^>]*>/g).map(p => attr(p, 'stroke'));
+  const ink = tags(s, /<path d="M[^"]*" fill="none"(?![^>]*stroke-dasharray)[^>]*>/g).map(p => attr(p, 'stroke'));
   return (ink.length === 2 && ink[0] === '#dc2626' && ink[1] !== '#dc2626') || 'wave colours: ' + ink;
 });
 oracle('timing: `=` data cells carry their `data=` names in order', () => {
@@ -218,6 +219,29 @@ oracle('block: a class meaning is listed once in the legend, beside a swatch of 
   return (m[1] === '#abcdef' && (s.match(/>Kmeaning</g) || []).length === 1) || 'legend swatch ' + m[1];
 });
 
+// The class carries the colour #ff0000, so the drawn line and the sample are the two
+// strokes in that colour; the third column finds the figure's own one.
+const LINE_CLASS_HOSTS = [
+  ['block', 'node a "A"\nnode b "B"\nedge a -> b class=k\nflow right\n', '<(?:line|path) data-edge='],
+  ['topology', 'node a "A"\nnode b "B"\nedge a -- b class=k\nflow right\n', '<(?:line|path) data-edge='],
+  ['flowchart', 'process a "A"\nprocess b "B"\nflowline a -> b class=k\nflow right\n', '<(?:line|path) data-edge='],
+  ['statechart', 'state a "A"\nstate b "B"\ntransition a -> b class=k\nflow right\n', '<(?:line|path) data-edge='],
+  ['sequence', 'lifeline a "A"\nlifeline b "B"\nmessage a -> b "m" class=k\n', '<(?:line|path) data-edge='],
+  ['timing', 'timing w "W"\nsignal clk 0101 class=k\n', '<path d='],
+];
+oracle('legend: a line sample has the width and the dash of the line it stands for, in every genre', () => {
+  const look = t => (/ stroke-width="([\d.]+)"/.exec(t) || [])[1] + ' px, dash ' + ((/ stroke-dasharray="([^"]*)"/.exec(t) || [])[1] || 'none');
+  const bad = [];
+  for (const [genre, body, drawn] of LINE_CLASS_HOSTS) for (const paint of ['', ' weight=thin', ' weight=thick', ' style=dashed']) {
+    const s = svgOf('figdown 0.7 ' + genre + '\nclass k "Kmeaning" stroke=#ff0000' + paint + '\n' + body);
+    const line = new RegExp(drawn + '[^>]* stroke="#ff0000"[^>]*>').exec(s);
+    const sample = /<line x1=[^>]* stroke="#ff0000"[^>]*>(?=\s*<text [^>]*>Kmeaning<)/.exec(s);
+    if (!line || !sample) bad.push(genre + paint + ': no ' + (line ? 'line sample' : 'drawn line'));
+    else if (look(line[0]) !== look(sample[0])) bad.push(genre + paint + ': drawn ' + look(line[0]) + ', sample ' + look(sample[0]));
+  }
+  return !bad.length || bad.join('; ');
+});
+
 // ---- sequence: fragment -----------------------------------------------------
 oracle('sequence: a fragment frame encloses the messages inside it and not those before or after', () => {
   const s = svgOf('figdown 0.5 sequence\nlifeline c "Client"\nlifeline s "Server"\nmessage c -> s "before"\nfragment f "box" type=alt\noperand o1 "yes" in=f\nmessage s -> c "inside" in=o1\nmessage c -> s "after"\n');
@@ -273,6 +297,25 @@ oracle('diagnostics: a mistyped id names the one nearest id, a tie or a one-lett
   return !/did you mean/.test(short) || 'a one-letter id suggested: ' + short;
 });
 
+oracle('block: a cylinder is a filled outline path plus an open lid arc, both in the node stroke and dash; its label sits on the body under the cap', () => {
+  const s = svgOf('figdown 0.1 block\nnode a "Store" shape=cylinder style=dashed\nnode b "Plain" shape=cylinder\nedge a -> b\n');
+  const g = id => new RegExp('<g data-node="' + id + '"[^>]*>\\s*<path d="M([-\\d.]+) ([-\\d.]+)A([-\\d.]+) ([-\\d.]+) 0 0 1 ([-\\d.]+) ([-\\d.]+)V([-\\d.]+)A([-\\d.]+) ([-\\d.]+) 0 0 1 ([-\\d.]+) ([-\\d.]+)Z" fill="([^"]*)" stroke="([^"]*)"([^>]*)/>\\s*<path d="M([-\\d.]+) ([-\\d.]+)A([-\\d.]+) ([-\\d.]+) 0 0 0 ([-\\d.]+) ([-\\d.]+)" fill="none" stroke="([^"]*)"([^>]*)/>\\s*<text [^>]*y="([-\\d.]+)"').exec(s);
+  const a = g('a');
+  if (!a) return 'no outline path followed by a lid arc in node a';
+  const x = num(a[1]), yT = num(a[2]), rx = num(a[3]), k = num(a[4]), x1 = num(a[5]), yB = num(a[7]);
+  if (Math.abs(x1 - x - 2 * rx) > 0.02) return 'the cap is not the full width: rx ' + rx + ' over ' + (x1 - x);
+  const h = yB - yT + 2 * k;
+  if (Math.abs(k - Math.min(TK.cylCap, TK.cylCapFrac * h)) > 0.01) return 'cap height ' + k + ' for a box ' + h + ' px tall';
+  if (num(a[16]) !== yT || num(a[15]) !== x || num(a[19]) !== x1 || num(a[17]) !== rx) return 'the lid arc does not span the outline top';
+  if (a[13] !== a[21]) return 'lid stroke ' + a[21] + ' against outline stroke ' + a[13];
+  if (!/stroke-dasharray="/.test(a[14]) || !/stroke-dasharray="/.test(a[22])) return 'a dashed cylinder did not dash both paths';
+  const mid = (yT - k) + h / 2;
+  const ty = num(a[23]);
+  if (!(ty > mid + k / 2 - 1 && ty < mid + k / 2 + 8)) return 'label baseline ' + ty + ' is not centred on the body below the cap (box centre ' + mid + ')';
+  const b = g('b');
+  return (b && !/stroke-dasharray/.test(b[14]) && !/stroke-dasharray/.test(b[22])) || 'a plain cylinder drew a dash';
+});
+
 oracle('block: a node description is a <title> in the node and draws no ink; it needs figdown 0.6; an edge refuses it', () => {
   const src = v => 'figdown ' + v + ' block\nnode a "A" description="Receives frames"\nnode b "B"\nedge a -> b\n';
   const r = fd.render(src('0.6'));
@@ -285,12 +328,21 @@ oracle('block: a node description is a <title> in the node and draws no ink; it 
 });
 
 // ---------------------------------------------------------------------------
-let bad = 0;
-for (const o of oracles) {
-  let r;
-  try { r = o.fn(); } catch (e) { r = 'threw: ' + e.message; }
-  if (r === true) console.log('ok    ' + o.name);
-  else { bad++; console.log('FAIL  ' + o.name + '\n        ' + r); }
+module.exports = { oracles };
+
+if (require.main === module) {
+  const unknown = process.argv.slice(2).filter(a => a !== '--strict');
+  if (unknown.length) {
+    console.error('semantic-check: unknown argument ' + unknown[0] + '\nusage: node tools/semantic-check.js [--strict]');
+    process.exit(2);
+  }
+  let bad = 0;
+  for (const o of oracles) {
+    let r;
+    try { r = o.fn(); } catch (e) { r = 'threw: ' + e.message; }
+    if (r === true) console.log('ok    ' + o.name);
+    else { bad++; console.log('FAIL  ' + o.name + '\n        ' + r); }
+  }
+  console.log('\n' + (oracles.length - bad) + '/' + oracles.length + ' meaning oracles hold (' + path.basename(dist) + ').');
+  process.exit(bad ? 1 : 0);
 }
-console.log('\n' + (oracles.length - bad) + '/' + oracles.length + ' meaning oracles hold (' + path.basename(dist) + ').');
-process.exit(bad ? 1 : 0);

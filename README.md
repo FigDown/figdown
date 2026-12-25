@@ -117,7 +117,7 @@ The legend is derived from the `class` declarations; nobody drew it.</sub>
 [`examples/pvlan-flows.fd`](examples/pvlan-flows.fd) goes further and needs its
 own page: one document yielding a topology, a derived legend and two rule tables,
 because the prohibitions that define a private VLAN cannot be drawn as arrows and
-have to be written down. It is 1243×832 with four sub-figures, so it is shown
+have to be written down. It is 943×800 with four sub-figures, so it is shown
 full size in the [example gallery](examples/index.md) rather than shrunk to fit
 here.
 
@@ -215,7 +215,7 @@ did not make.
 
 | part | meaning |
 |---|---|
-| **`Z`** | **The language does not move — that is the test, not the size of the change.** No `.fd` document's meaning changes and none needs a rewrite. A `Z` release may add a tool, a document, a non-core profile, a schema, a render option or a gate; none of those is a language construct. `v0.1.1` may fix a rendering defect with **no `.fd` file altered**. |
+| **`Z`** | **The language does not move — that is the test, not the size of the change.** No `.fd` document's meaning changes and none needs a rewrite. A `Z` release may add a tool, a document, a non-core profile, a schema, a render option or a gate; none of those is a language construct. `v0.1.1` may fix a rendering defect with **no `.fd` file altered**. One exception, before `v1.0.0`: it may refuse a document that an earlier engine accepted and drew wrongly, and the release notes give the one-step repair (core §13.7.2c). |
 | **`Y`** | **Features are added. Nothing is ever removed.** Every document a `Y` release accepted, the next one still accepts. |
 | **`X`** | **The only point at which support may be removed** — and removing it forces a migration. |
 
@@ -289,7 +289,7 @@ and read that row; you should not need the others.
 |---|---|
 | **authoring a figure** | [`guide/authoring.md`](guide/authoring.md) — state the meaning, pick a genre, express it, and know when to stop |
 | **an AI agent or a tool reading `.fd`** | [`guide/agents.md`](guide/agents.md), then the reading-agent contract in [`spec/core.md` §12.7](spec/core.md#127-the-reading-agent-contract) — what you may conclude from a document, and what you must not |
-| **handed a `.fd` and needing to read it correctly** | [`read/0.6/reading.md`](read/0.6/reading.md) — nothing to install: that file plus the one for the genre on its header line (the first line that is not blank or a comment) ([`bitfield.md`](read/0.6/bitfield.md), [`scene.md`](read/0.6/scene.md) for `block`, [`experimental/topology.md`](read/0.6/experimental/topology.md), [`experimental/flowchart.md`](read/0.6/experimental/flowchart.md) and [`experimental/statechart.md`](read/0.6/experimental/statechart.md) for those genres, [`experimental/sequence.md`](read/0.6/experimental/sequence.md) for an interaction ladder, [`table.md`](read/0.6/table.md), [`layout.md`](read/0.6/layout.md) for arrangement, [`transcribe.md`](read/0.6/transcribe.md) to go the other way). Reading a `bitfield` costs those two files instead of `spec/core.md` + `spec/genres/bitfield.md`. `0.6` is the language version they describe, and the live one; `read/0.1/` to `read/0.5/` stay beside it unchanged, each describing the version it is named for. |
+| **handed a `.fd` and needing to read it correctly** | [`read/0.7/reading.md`](read/0.7/reading.md) — nothing to install: that file plus the one for the genre on its header line (the first line that is not blank or a comment) ([`bitfield.md`](read/0.7/bitfield.md), [`scene.md`](read/0.7/scene.md) for `block`, [`experimental/topology.md`](read/0.7/experimental/topology.md), [`experimental/flowchart.md`](read/0.7/experimental/flowchart.md) and [`experimental/statechart.md`](read/0.7/experimental/statechart.md) for those genres, [`experimental/sequence.md`](read/0.7/experimental/sequence.md) for an interaction ladder, [`table.md`](read/0.7/table.md), [`layout.md`](read/0.7/layout.md) for arrangement, [`transcribe.md`](read/0.7/transcribe.md) to go the other way). Reading a `bitfield` costs those two files instead of `spec/core.md` + `spec/genres/bitfield.md`. `0.7` is the language version they describe, and the live one; `read/0.1/` to `read/0.6/` stay beside it unchanged, each describing the version it is named for. |
 | **adjusting a figure's layout in the editor** | [`EDITOR-LAYOUT.md`](EDITOR-LAYOUT.md) — one table: what you want to change, which control does it, and what it writes into the source. |
 | **implementing FigDown** | [`spec/core.md`](spec/core.md) for the normative language, then [`conformance/`](conformance/README.md) — golden fixtures designed to be passed without ever reading the reference engine |
 | **evaluating whether to adopt it** | [`guide/showcase.md`](guide/showcase.md) — worked figures, each with its source, what a human sees, what an agent can answer from the text alone, and what the figure still cannot say |

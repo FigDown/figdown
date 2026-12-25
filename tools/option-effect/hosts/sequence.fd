@@ -1,0 +1,32 @@
+figdown 0.7 sequence
+# values: in=o2,o1 in@operand=f1 in@fragment=o0b
+title "T" # probe
+class k1 "K one" fill=#ff0000 stroke=#ff0000 style=dashed weight=thin
+class k2 "K two" fill=#00ff00 stroke=#0000ff style=dotted weight=thick
+class k3 "K three" # probe
+lifeline c "Client" # probe
+lifeline s "Server" class=k1
+lifeline t "Third" class=k2
+message c -> s "one" class=k1
+message c -> s "two" class=k2
+fragment f3 "first" type=loop class=k1
+operand o5 "a" in=f3
+message c -> t "zero" in=o5
+operand o6 "b" in=f3 class=k1
+message c -> t "zero b" in=o6
+operand o7 "c" in=f3 class=k2
+message c -> t "zero c" in=o7
+fragment f0 "outer" type=par class=k2
+operand o0 "always" in=f0
+message c -> t "x" in=o0
+operand o0b "again" in=f0
+message c -> t "y" in=o0b
+fragment f1 "frame" type=alt in=o0b # probe
+operand o1 "yes" in=f1
+message s -> c "three" in=o1
+operand o2 "no" in=f1 # probe
+message s -> t "four" in=o2
+message s -> t "five" in=o2 # probe
+state c "BOUND" # probe
+state s "S1" class=k1
+state t "S2" class=k2

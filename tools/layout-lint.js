@@ -41,6 +41,8 @@ const fs   = require('fs');
 const path = require('path');
 // The advisory drawing-quality axes (ADVISORY, like `align`).
 const lintAxes = require('./lib/lint-axes.js');
+const headTips = require('./lib/head-tips.js');
+const textModel = require('./lib/text-model.js');
 
 // ── Engine lookup (same order as build-svg.js) ────────────────────────────────
 const ENGINE_CANDIDATES = [
@@ -54,7 +56,7 @@ function findEngine() {
 }
 
 // The engine's frozen style-token table, taken FROM the
-// engine the same way `cw` is: the lint never restates a value the engine owns.
+// engine the same way the text measure is (`./lib/text-model.js`): the lint never restates a value the engine owns.
 // Set by loadEngine(); every reader below runs after it.
 let TK = null;
 
@@ -154,12 +156,18 @@ function extractNodes(svgText, tx, ty) {
     const mRect = after.match(/<rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"/);
     const mEll  = after.match(/<ellipse cx="([^"]*)" cy="([^"]*)" rx="([^"]*)" ry="([^"]*)"/);
     const mPoly = after.match(/<polygon points="([^"]*)"/);
+    // a cylinder: M x yT A rx k 0 0 1 x1 yT V yB A rx k ... (the box is the two caps and the body)
+    const mCyl  = after.match(/<path d="M([-\d.]+) ([-\d.]+)A([-\d.]+) ([-\d.]+) 0 0 1 [-\d.]+ [-\d.]+V([-\d.]+)A/);
     const at = mm => (mm ? mm.index : Infinity);
-    const first = Math.min(at(mRect), at(mEll), at(mPoly));
+    const first = Math.min(at(mRect), at(mEll), at(mPoly), at(mCyl));
     const rRect = at(mRect) === first ? mRect : null;
     const rEll  = at(mEll)  === first ? mEll  : null;
     const rPoly = at(mPoly) === first ? mPoly : null;
-    if (rRect) {
+    if (at(mCyl) === first) {
+      const k = parseFloat(mCyl[4]);
+      x = parseFloat(mCyl[1]) + tx; y = parseFloat(mCyl[2]) - k + ty;
+      w = parseFloat(mCyl[3]) * 2; h = parseFloat(mCyl[5]) + k - (parseFloat(mCyl[2]) - k);
+    } else if (rRect) {
       x = parseFloat(rRect[1]) + tx;
       y = parseFloat(rRect[2]) + ty;
       w = parseFloat(rRect[3]);
@@ -250,6 +258,9 @@ function strokeWidthOf(attrs) {
 }
 function extractEdges(svgText, tx, ty) {
   const edges = [];
+  // a shaft stops inside its arrowhead; the line the figure draws, for every
+  // measurement here, runs to the head's tip
+  const heads = headTips.readHeads(svgText);
 
   // straight <line> edges
   // `data-edge` is the drawn edge's identity — the SOURCE LINE it came from —
@@ -259,8 +270,9 @@ function extractEdges(svgText, tx, ty) {
   const lineRe = /<line data-edge="([^"]*)" x1="([^"]*)" y1="([^"]*)" x2="([^"]*)" y2="([^"]*)"([^/]*)\/>/g;
   let m;
   while ((m = lineRe.exec(svgText)) !== null) {
-    const x1 = parseFloat(m[2]) + tx, y1 = parseFloat(m[3]) + ty;
-    const x2 = parseFloat(m[4]) + tx, y2 = parseFloat(m[5]) + ty;
+    const lp = headTips.restoreTips([[parseFloat(m[2]), parseFloat(m[3])], [parseFloat(m[4]), parseFloat(m[5])]], heads);
+    const x1 = lp[0][0] + tx, y1 = lp[0][1] + ty;
+    const x2 = lp[1][0] + tx, y2 = lp[1][1] + ty;
     edges.push({ segs: [[[x1, y1], [x2, y2]]], line: m[1], sw: strokeWidthOf(m[6]) });
   }
 
@@ -278,7 +290,7 @@ function extractEdges(svgText, tx, ty) {
     // skip the arrowhead path (M0,0 L10,5 L0,10 z — it lives in <defs>)
     const d = m[2];
     if (d.includes('z') || d.includes('Z')) continue;
-    const pts = parsePath(d);
+    const pts = headTips.restoreTips(parsePath(d), heads);
     if (pts.length < 2) continue;
     // translate coordinates
     const tpts = pts.map(p => [p[0] + tx, p[1] + ty]);
@@ -356,7 +368,7 @@ function extractLabels(svgText, tx, ty, doc) {
     if (t.label) middleTexts.add(String(t.label));
 
   // The engine renders each edge label twice at the same position: once with a
-  // white halo stroke and once with the actual colour (for legibility).  We
+  // outline stroke (the ground's colour) and once with the actual colour.  We
   // must deduplicate by (x, y, text) before collision testing or every label
   // would register a collision against its own twin.
   const seen = new Set();
@@ -419,12 +431,11 @@ function extractLabels(svgText, tx, ty, doc) {
     // and is foreign to every square, which is the correct reading.
     const sqm = /data-port-sq="([^"]*)"/.exec(attrs);
     // Same geometry the engine's own placement pass uses (cand() in
-    // editor/figdown.html): width = widest line, line height 1.3*fs, ink box
+    // editor/figdown.html): width = widest line, line pitch round(1.3*fs), ink box
     // 1.1*fs, baseline of the first line sits 0.85*fs below the box top.
-    const charW = 6.5 * fs / 11;
     const n = lines.length;
-    const w = Math.max(...lines.map(l => l.length)) * charW;
-    const h = (n - 1) * fs * 1.3 + fs * 1.1;
+    const w = textModel.linesW(lines, fs, /font-weight="600"/.test(attrs));
+    const h = (n - 1) * Math.round(fs * 1.3) + fs * 1.1;
     const am = /text-anchor="([^"]*)"/.exec(attrs);
     const anchor = am ? am[1] : 'start';
     const left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
@@ -498,17 +509,10 @@ function extractAllText(svgText, tx, ty) {
     } else lines = [body];
     const text = lines.join('\n');
     if (!text.trim()) continue;
-    // TWO ADVANCES, because the engine has two and this reader must not invent
-    // a third. `cand()` sizes edge labels at 6.5 px per character at font-size
-    // 11; `CH = 7.2` at `FONT = 13` sizes every box and caption. They are not
-    // the same ratio, and using the label one for 13 px text overestimates by
-    // 6.7% — enough to put a correctly-placed node label 1.6 px "off canvas"
-    // (rpf-check's "Drop (RPF fail)", which the raster shows intact). A reader
-    // that reports a defect the engine did not commit is as useless as one that
-    // misses the defects it did.
-    const charW = fs <= 11.5 ? 6.5 * fs / 11 : 7.2 * fs / 13;
-    const w = Math.max(...lines.map(l => l.replace(/&[a-z]+;/g, 'x').length)) * charW;
-    const h = (lines.length - 1) * fs * 1.3 + fs * 1.1;
+    // The width is the engine's own `textW` at the drawn size and weight, taken
+    // through ./lib/text-model.js: this reader never restates an advance.
+    const w = textModel.linesW(lines, fs, /font-weight="600"/.test(attrs));
+    const h = (lines.length - 1) * Math.round(fs * 1.3) + fs * 1.1;
     const am = /text-anchor="([^"]*)"/.exec(attrs);
     const anchor = am ? am[1] : 'start';
     const left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
@@ -659,7 +663,8 @@ function edgeLength(edge) {
 //       the node, not an edge-edge ambiguity. ABSOLUTE, not `nodeD < dNear`: a
 //       label that floats far from every edge is not excused by a nearer node;
 //   (3) halo-twin edge-label test — the engine draws every edge label twice at
-//       one (x,y), a white halo (`stroke="#fff"`) then the coloured glyph;
+//       one (x,y), an outline twin (the one `<text>` the engine writes with
+//       `stroke-linejoin="round"`, in the colour of the ground) then the coloured glyph;
 //       legends/titles/notes render once, so the twin tells an edge label from a
 //       non-edge label without a data-* role marker;
 //   (4) anti-parallel-pair / self-loop exemption — when the two nearest edges
@@ -674,7 +679,7 @@ function f5HaloKeys(svgText, tx, ty) {
   const re = /<text x="([^"]*)" y="([^"]*)"([^>]*)>([\s\S]*?)<\/text>/g;
   let m;
   while ((m = re.exec(svgText)) !== null) {
-    if (m[3].indexOf('stroke="' + TK.halo + '"') < 0) continue;
+    if (m[3].indexOf('stroke-linejoin="round"') < 0) continue;
     const x = parseFloat(m[1]) + tx, y = parseFloat(m[2]) + ty;
     const body = m[4];
     let lines;
@@ -745,7 +750,7 @@ function computeF5(svgText, tx, ty, edges, nodes, labels, doc) {
   const flagged = [];
   let considered = 0;
   for (const L of labels) {
-    // filter (3): keep only labels with a white halo twin at their box (edge
+    // filter (3): keep only labels with an outline twin at their box (edge
     // labels); drop legends/titles/notes, which the engine renders once.
     // The key is `x,y,text` and the TEXT may itself contain commas, so split
     // from the FRONT at the first two separators.  Splitting from the back
@@ -899,9 +904,8 @@ function extractElementLabels(svgText, tx, ty, doc) {
     } else lines = [body];
     const text = lines.join('\n');
     if (!text.trim()) return null;
-    const charW = 6.5 * fs / 11;
-    const w = Math.max(...lines.map(l => l.length)) * charW;
-    const h = (lines.length - 1) * fs * 1.3 + fs * 1.1;
+    const w = textModel.linesW(lines, fs, /font-weight="600"/.test(attrs));
+    const h = (lines.length - 1) * Math.round(fs * 1.3) + fs * 1.1;
     const am = /text-anchor="([^"]*)"/.exec(attrs);
     const anchor = am ? am[1] : 'start';
     const left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
@@ -1331,7 +1335,8 @@ function renderWithRetry(engine, src, fdPath) {
     // computed on the way to refusing would score ink no reader will ever see.
     const gerrs = rs.reduce((a, r) => a.concat(r.errs || []), []);
     if (gerrs.length) return { ok: false, refused: true, errs: gerrs };
-    return { ok: true, svg: result.svg, svgs: rs.map(r => r.svg), doc };
+    return { ok: true, svg: result.svg, svgs: rs.map(r => r.svg), doc,
+             over: rs.reduce((a, r) => a.concat(r.over || []), []) };
   }
   try {
     return attempt();
@@ -1355,7 +1360,7 @@ function parseTranslate(svgText) {
   return m ? [parseFloat(m[1]), parseFloat(m[2])] : [0, 0];
 }
 
-function analyzeSvg(svgText, doc, svgs) {
+function analyzeSvg(svgText, doc, svgs, over) {
   const [tx, ty] = parseTranslate(svgText);
   const nodes   = extractNodes(svgText, tx, ty);
   const groups  = extractGroups(svgText, tx, ty);
@@ -1382,7 +1387,7 @@ function analyzeSvg(svgText, doc, svgs) {
   m.alignSelfLoops  = al.selfLoops;
   m.alignUnresolved = al.unresolved;
   // ADVISORY axes: in no score, no --max-score, no --strict.
-  m.axes = lintAxes.measure(svgText, { flow: (doc && doc.flow) || 'right', svgs: svgs });
+  m.axes = lintAxes.measure(svgText, { flow: (doc && doc.flow) || 'right', svgs: svgs, over: over });
   return m;
 }
 
@@ -1769,7 +1774,7 @@ function main() {
     }
 
     let metrics;
-    try { metrics = analyzeSvg(result.svg, result.doc, result.svgs); }
+    try { metrics = analyzeSvg(result.svg, result.doc, result.svgs, result.over); }
     catch (e) {
       skips.push({ file: rel, reason: 'geometry-error', detail: e.message });
       continue;
@@ -1855,7 +1860,7 @@ function main() {
       case 'heads':  return a.heads;
       case 'struck': return a.struck;
       case 'inkgap': return a.inkgap;
-      case 'over':   return '-';                 // no interim model: needs a text-fit check
+      case 'over':   return a.over === null ? '-' : a.over;
       case 'extent': return a.extent === null ? '-' : a.extent.toFixed(1) + (a.extent > 3 ? '!' : '');
       case 'clip':   return a.clip;
       case 'wide':   return a.wide > 1000 ? 1 : 0;
@@ -2224,7 +2229,7 @@ function main() {
     };
     console.log('');
     console.log('ADVISORY AXES — in no score, in no --max-score, in no --strict.');
-    console.log('  Interim models until their modules land are stated per axis; `over` has none.');
+    console.log('  Interim models until their modules land are stated per axis.');
     console.log('  Denominator: the ' + ax.length + ' figure(s) scored in this run; figures of non-scene genres are not read (the baselines count all 63 artifacts).');
     block('bends', sum(a => a.bends) + ' corners over ' + ax.length + ' figures (a corner = a Q, or a joint turning more than 10 degrees)');
     const ot = ax.filter(r => r.axes.ortho !== null);
@@ -2239,9 +2244,9 @@ function main() {
     block('ends', sum(a => a.ends) + ' adjacent pairs of line ends closer than ' + lintAxes.PORT_PITCH + ' px among ' + sum(a => a.nEnds) + ' ends in ' + figs(a => a.ends) + ' figure(s): fan ' + cls('fan') + ', loop ' + cls('loop') + ', straight ' + cls('straight') + ', routed ' + cls('routed'),
           sum(a => a.shortHeads.length) + ' edge(s) with a head are shorter than 12 px');
     block('heads', sum(a => a.heads) + ' overlapping pair(s) among ' + sum(a => a.nHeads) + ' arrowheads, in ' + figs(a => a.heads) + ' figure(s)', names(a => a.heads, true));
-    block('struck', sum(a => a.struck) + ' of ' + sum(a => a.haloed) + ' haloed labels crossed by a line, in ' + figs(a => a.struck) + ' figure(s)  [interim label box 6.5*fs/11 per character; the measured model reads 6 — proto/struck-labels.py]', names(a => a.struck, true));
-    block('inkgap', sum(a => a.inkgap) + ' port name(s) closer than 2 px to their node\'s text, in ' + figs(a => a.inkgap) + ' figure(s)  [interim text model 7.2*fs/13 per unit]', names(a => a.inkgap, true));
-    block('over', 'no interim model: the axis needs a text-fit check');
+    block('struck', sum(a => a.struck) + ' of ' + sum(a => a.haloed) + ' haloed labels crossed by a line, in ' + figs(a => a.struck) + ' figure(s)  [label box from the measured text of the engine]', names(a => a.struck, true));
+    block('inkgap', sum(a => a.inkgap) + ' port name(s) closer than 2 px to their node\'s text, in ' + figs(a => a.inkgap) + ' figure(s)  [node text measured with the glyph table of the engine]', names(a => a.inkgap, true));
+    block('over', sum(a => a.over || 0) + ' text(s) drawn at their smallest size that still overflow their box, in ' + figs(a => a.over || 0) + ' figure(s)', ax.filter(r => r.axes.over).map(r => r.file.replace(/^.*(examples|figures)\//, '') + ' ' + r.axes.over).join(', '));
     block('extent', figs(a => a.extent !== null && a.extent > 3) + ' figure(s) with edge extent over 3x the node extent across the flow', ax.filter(r => r.axes.extent !== null && r.axes.extent > 3).map(r => r.file.replace(/^.*(examples|figures)\//, '') + ' ' + r.axes.extent.toFixed(1)).join(', '));
     block('clip', sum(a => a.clip) + ' mark(s) reach outside the canvas, in ' + figs(a => a.clip) + ' figure(s)', names(a => a.clip, true));
     block('wide', figs(a => a.wide > 1000) + ' artifact(s) wider than 1000 px; ' + figs(a => a.wide > 900) + ' wider than 900 px', names(a => a.wide > 1000, false));

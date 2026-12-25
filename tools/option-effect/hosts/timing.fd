@@ -1,0 +1,11 @@
+figdown 0.7 timing
+# values: data=P,Q|R,S
+title "T" # probe
+class k1 "K one" stroke=#ff0000 style=dashed weight=thin
+class k2 "K two" stroke=#0000ff style=dotted weight=thick
+class k3 "K three" # probe
+timing w "W" # probe
+signal d 0=1= data=A,B # probe
+signal clk pppp class=k1
+gap 2
+signal e 0110 class=k2

@@ -2,11 +2,15 @@
 
 See also `../conformance/` — the v0.1 parser-conformance suite (golden fixtures + runner: `node conformance/run.js`).
 
-**This directory is not the whole gate list.** One `gate:*` script lives
-outside it: `gate:mcp` runs `integrations/mcp-server/test.js`, because the MCP
-server is shipped software (`bin: figdown-mcp`) rather than a linter, and its
-test belongs beside it. The gate list has exactly one home — the `gate:*`
-scripts in `package.json` — and `npm run gates:list` prints it.
+**This directory is not the whole gate list.** Gates whose command is not under
+`tools/`: `gate:conformance` (`conformance/run.js`), `gate:mcp`
+(`integrations/mcp-server/test.js`), `gate:kroki`
+(`integrations/kroki-service/test.js`) and `gate:markdown-it`
+(`integrations/markdown-it-figdown/test.js`). Each of the integrations is shipped
+software rather than a linter, and its test belongs beside it. The gate list has
+exactly one home — the `gate:*` scripts in `package.json` — and
+`npm run gates:list` prints it.
+
 **`lib/corpus.js` is the one enumeration every corpus gate calls.** `CORPUS-ENUMERATION-MECHANISM` records
 that an earlier ruling counted fourteen instances of a check measuring a property
 of what it FOUND while the defect sat in what it did not find, and concluded the
@@ -104,6 +108,12 @@ the run aborts with a named error instead.
   existed. `artifact-check.js` caught it, which is what it is for — but a
   generator that quietly skips 58% of its input is how stale artifacts got
   shipped twice in the first place (§3.1(b)).
+  `--check <file.fd | dir> ...` writes nothing and compares each figure's
+  `.svg` with a fresh render. It renders with the options the `.svg` records
+  unless `--with-title` or `--with-a11y` is given, prints one line per figure
+  (an `error` names its `.fd`; an `.svg` beside a refused figure reads
+  `REFUSED-ARTIFACT`), and exits 2 when the paths hold no `.fd`.
+  `--check examples figures` is `gate:render-bytes`.
 - `figdown-diff.js` — the semantic diff, and **not a gate**: it answers the one
   question a reviewer of a `.fd` revision has, *did the meaning change or only
   the drawing?*
@@ -165,6 +175,7 @@ the run aborts with a named error instead.
   gate. See below.
 - `layout-lint.js` — render-quality linter for scene figures (see below).
 - `contact-sheet.js` — before/after sheet of every built `.svg` that a change altered (see below).
+- `text-audit.js` — the engine's text measure against a real font in a headless browser; advisory, optional (see below).
 - `ink-check.js` — is every drawn mark inside the canvas? `gate:ink`; reads the occupancy registry (see below).
 - `namespace-check.js` — the layout **namespace** has one membership, and two
   places state it: the `§10 (a′)` table in `spec/core.md` and
@@ -540,6 +551,10 @@ the run aborts with a named error instead.
     `--write <release>` appends a release.
   - `bcp14-check.js` (`gate:bcp14`) — the BCP 14 declaration exists, and every
     all-caps modal construction in `spec/` is one of the spellings it declares.
+  - `error-coverage-check.js` (`gate:error-coverage`) — the engine's static
+    error literals that no `.errors.txt` golden contains are exactly the list
+    under "Uncovered / residual" in `conformance/ERROR-COVERAGE.md`, and the
+    computation printed in that document gives the same numbers as the tool.
   - `harness-check.js` (`gate:harness`) — the language-agnostic harness
     contract is alive: the conformance runner's subprocess mode still feeds a
     `.fd` on stdin and compares an external command's output to the goldens.
@@ -556,7 +571,7 @@ the run aborts with a named error instead.
     the marked row tinted, `<<` a double-width cell, flow direction, message
     order, bitfield ruler direction and field order, a group box enclosing
     its members, the legend swatch, a fragment frame around its messages).
-    28 oracles (including: a node description is a <title>, not ink).
+    29 oracles (including: a node description is a <title>, not ink).
     Sizes and inks it keys on (ruler size, legend swatch box, fragment frame
     ink, the default cell fill) are read from the build's exported `tokens`
     (`TK`), so `tools/make-lib.js` must have run first.
@@ -643,6 +658,200 @@ the run aborts with a named error instead.
   `--write` in a scratch directory, because the refusal path and the exit
   code live in `main()` and calling `migrateText()` does not exercise them.
   See below.
+
+## option-cells.js
+
+The option-key column check of `gate:capability`; not run on its own.
+`tools/capability-coverage.js` calls `check(engine, root)`, which compares the
+"Option keys" cell of every keyword row in the genre vocabulary tables with the
+engine. The oracle is a probe: take a line of an example that parses clean,
+append `<key>=1`, and read whether the engine refuses the key. It reports a
+listed key the engine refuses, an accepted key the row omits, and, where a
+translated copy of the table exists, one whose rows or keys differ from the
+English one.
+
+## option-effect.js — what is written is honoured or refused (`gate:option-effect`)
+
+`option-cells.js` asks whether an option key is accepted or refused. This gate
+asks what an accepted key does. It loads the engine region of
+`editor/figdown.html`, takes every genre of the newest language version, and on
+each probe line of the host documents tries every registered option key.
+
+```
+node tools/option-effect.js [--strict] [--verbose]
+```
+
+The drawing with the key is compared with the drawing without it (a required
+key: its accepted values with each other), then the model, then the first two
+accepted values with each other. The comparison is SVG first: a key that changes
+only the model is a finding unless it is declared.
+
+| verdict | meaning |
+|---|---|
+| `drawn` | some accepted value changes the SVG; passes |
+| `required-single-value` | the line needs the key and one value is legal; passes |
+| `refused` | the engine refuses the key on this line; passes |
+| `MODEL-ONLY` | the model changes and the SVG does not |
+| `NOT-IN-MODEL` | the SVG changes and the canonical model (core §12) does not |
+| `NO-EFFECT` | neither changes |
+| `VALUES-SAME` | the key is drawn, and two values draw the same picture |
+| `indet` | the line's option stage was not reached, so nothing can be said |
+| `NO-VALID-VALUE` | no listed value parses and no refusal names the key (tool error: a gap in the value table, or a refusal wording the tool does not know) |
+
+Every value that names another element (`class=`, `in=`, a pin id, a `rank` or
+`bundle` member, a connector endpoint, a sequence state's lifeline, a chart's
+table id) is also given a name that does not exist. A line error on that line
+passes; no error is `DANGLING-ACCEPTED`, and errors elsewhere only are
+`DANGLING-OTHER-LINE`.
+
+A keyword with no probe line falls in one of three classes. `no-keys`: it has no
+option key. `no-legal-line`: it has a key row and no document of the genre can
+carry a legal line of it; the tool holds one refused document per such pair and
+reports `NOW-LEGAL` once it parses. `UNPROBED`: everything else, which fails
+`--strict`.
+
+**Host documents** are `option-effect/hosts/<genre>[-<form>].fd`; a probe line
+ends in `# probe`, `# genres:` runs one body under several genre names, and
+`# values:` gives the `in=` and `data=` values. A host must render with no error
+and no warning, and the tool refuses (exit 2) a host that breaks an exercise
+rule:
+
+- a probe line carries only required keys, apart from `in=` on a `fragment` or a
+  `message` and `data=` on a `signal` with `=` cells;
+- a group whose gap is probed, or that holds a probed node, has two members that
+  are targets of one source and no edge between its members;
+- the probed operand is the second of its fragment (the first, in the
+  `first-operand` host), and that fragment is nested in an operand with a message
+  of its own;
+- classes `k1` and `k2` differ on every channel, the probed class has no channel
+  and no member, and each probed kind has a member of each, so that moving the
+  probed element from one to the other leaves the legend unchanged;
+- only the `-pin` hosts carry `pin` lines, and they pin every node;
+- a probed `signal` has `=` cells and two level changes, and a probed `field` is
+  at least 8 bits wide.
+
+**Two lists.** `option-effect/declared.tsv` holds the cases with no ink by
+design; each row cites a text that must occur in a spec file, and a row that no
+longer matches is `STALE-DECLARED`. `option-effect/known.tsv` holds the findings
+not yet repaired; a row that no longer reproduces is `KNOWN-FIXED`, so the
+repair deletes it. Both fail `--strict`, as does a finding on neither list.
+
+**Controls.** `option-effect/controls/` is probed on two broken copies of the
+engine (the node renderer ignores `style=`; the class check skips nodes). If
+either finding does not appear, the gate prints `CONTROL DID NOT BITE` and
+exits 1 even without `--strict`.
+
+## oracle-coverage.js — every drawn reading rule names its oracle (`gate:oracle-coverage`)
+
+`semantic-check.js` holds a number of reading rules. This tool records which,
+and which drawn rules no oracle holds.
+
+```
+node tools/oracle-coverage.js [--strict] [--verbose] [--mutate]
+```
+
+**The registry** is `reading-rules.tsv`, tab-separated, one normative reading
+sentence per row: `rule genre kind source ref oracle statement`, and one line
+`#gaps <n>`.
+
+| kind | the sentence claims | held by |
+|---|---|---|
+| `DRAWN` | something the picture must carry: where a mark is, which way it points, what it encloses, how it differs from another mark, or the text of a diagnostic | an oracle; without one it is a gap |
+| `MODEL` | something about the model (containment, endpoint order, absence) | the conformance model goldens |
+| `PROSE` | what a reader may or must not conclude | nothing to measure |
+
+A sentence that makes both a model claim and a drawing claim is two rows. `rule`
+is a stable dotted id in descriptive words. `genre` is a genre name, `scene`
+(all four scene genres) or `diagnostics`. `oracle` is the exact name of one or
+more oracles, separated by ` | `, or `none`; only a `DRAWN` row names one.
+
+**Where the rows come from.** In each of the eight genre documents under
+`spec/genres/`, every list item of the "Semantic model (normative" section, up to
+the next heading of level 2 or 3 and outside fenced blocks, is one row with ref
+`SM.<k>`; every body row of the first table under "Defaults" is one row with ref
+`DEF.<k>`. A split item is `<ref>a` and `<ref>b`. Drawing rules stated elsewhere,
+in the genre documents, `spec/core.md` or `read/`, are added by hand with ref `-`
+and a source `<path>#<heading text>`, where the text begins a heading line and
+stops before any version, date or item number. Only the English documents are read.
+
+**Checks.** (1) every named oracle exists; (2) every oracle is named by a `DRAWN`
+row, so a new oracle lands with its rule; (3) the harvested items and the `SM` and
+`DEF` refs agree; (4) every source file and heading exists; (5) ids are unique and
+cells legal; (6) the number of `DRAWN` rows with `none` equals `#gaps`. A new gap
+is allowed and shows in the diff as a raised `#gaps`; a closed one forces it down.
+Checks 1 and 3 also run on a damaged copy of the registry, and `CONTROL DID NOT BITE`
+exits 1 even without `--strict`.
+
+**Mutation run.** `--mutate` is not part of `npm test`. Each row of
+`oracle-mutations.tsv` (`id rule find replace`; a tab or newline is written `\t`
+or `\n`) inverts one meaning: `find` must occur exactly once in `dist/figdown.js`
+(or `FIGDOWN_DIST`), the replaced text goes to a temporary copy, and
+`semantic-check.js` runs against it with a 60 s limit (a timeout counts as
+caught). A survivor whose rule names an oracle means the oracle does not bite,
+and exits 1. A survivor whose rule has `none` is expected. An anchor that no
+longer occurs once is `ANCHOR-STALE` and exits 2.
+
+Run `--mutate` in every change that adds or changes an oracle, a registry row or
+renderer code that an anchor names. A new oracle lands with at least one mutant
+for its rule, which survives without the oracle and is caught with it.
+
+## fuzz-check.js — generated and hostile input (`gate:fuzz`)
+
+```
+node tools/fuzz-check.js [--strict] [--seed=N] [--count=N] [--deep] [--write-fixture] [--verbose]
+```
+
+Document `i` of a run is generated from seed `S0 + i` alone (mulberry32), so a
+failure reproduces with `--seed=<its seed> --count=1`. The gate run is seeds 1
+to 300. The library under test is `dist/figdown.js`, or `FIGDOWN_DIST`.
+
+**Recipes**, with their weights:
+
+| recipe | weight | content |
+|---|---|---|
+| scene | 0.40 | `block`, `topology`, `flowchart` or `statechart`: title, flow, classes, groups, 1-14 nodes, externals, edges with labels, endpoint labels, self-loops, back and long edges, `rank`, pins on every node |
+| sequence | 0.10 | 2-6 lifelines, 1-20 messages, 0-2 fragments with 1-3 operands, one nesting level, `state` lines, `note=` |
+| typed | 0.25 | `bitfield`, `table` with spans and a row mark, `timing` with `data=` and `gap` |
+| hostile | 0.25 | random code points; very long label or id; many nodes; `Object.prototype` names at id, endpoint, `class=`, `in=` and value positions; large `word=`; byte edits of a scene document; deep `fragment` chains or a nested group; up to 5 000 comment lines before the header |
+
+`--deep` draws large scenes (to 60 nodes) and large node lists (to 2 000) with
+probability 0.1, up to 200 000 comment lines, and runs 3 000 documents.
+`migrateText` takes time quadratic in the number of consecutive comment or blank
+lines, so a deep run takes hours until that is repaired.
+
+**Properties.** P1 `parse` and P2 `render` do not throw. P3 every error is
+`Line N: ...` with N inside the source. P4 there is no drawing exactly when
+there is an error or no document. For a document with a drawing: P5
+`artifact()` draws what `render()` draws, and so does a fresh process for every
+50th document; P6 no `NaN`, `Infinity`, `undefined` or `null` in a geometry or
+paint attribute; P7 the Safe SVG profile (`judge` of `safe-svg-check.js`); P8
+every text anchor is inside the canvas (a transform other than `translate()` is
+a tool error); P9 width and height stay under `400 + 18*bytes + 200*lines +
+20*word` plus the largest pin and the written sizes; P11 SVG bytes stay under
+`4096 + 64*bytes + 2048*word`. P12 `migrateText` leaves a document that parses
+clean unchanged and is idempotent on every document. P9 and P11 are budgets of
+this gate, not conformance limits: core 15.5 leaves resource limits
+unspecified.
+
+P10 is time. It is measured only under `--deep`, lists renders over 5 000 ms of
+CPU as `SLOW`, and never changes the verdict. `--deep` also renders the files of
+`fuzz-fixtures/slow/`, with and without their pins.
+
+**Failures and fixtures.** A failing document is minimised (lines, then option
+tokens and label halves, at most 300 candidate renders) and printed with its
+seed. `--write-fixture` writes it to `fuzz-fixtures/P<k>-<seed>.fd`; the gate
+never does. Every run replays `fuzz-fixtures/*.fd`. A fixture listed in
+`fuzz-fixtures/known.tsv` (`file property reason`) must still fail its property;
+once it passes, `--strict` fails with `KNOWN-FIXED`, so the repair deletes the
+row and keeps the file. Every other fixture must pass.
+
+**Controls.** Before the run, a wrapped library that throws on one source and
+writes `NaN` into another must fail P2 and P6. Otherwise the tool prints
+`CONTROL DID NOT BITE` and exits 1 even without `--strict`.
+
+**Generator validity.** In a run of 100 documents or more, at least 80 % of the
+scene, sequence and typed documents must render (`--verbose` prints the share).
+At landing: 84.2 % (197 of 234 documents of the gate run).
 
 ## migrate-check.js
 
@@ -931,6 +1140,34 @@ pipe rows. Missing the second is how a scan of this file class goes blind:
 `examples/reference/table.fd` writes 5 of its 7 drawn strings as pipe cells,
 which carry no quotes at all.
 
+## run-gates.js
+
+The runner behind `npm test`. It takes the `gate:*` scripts of `package.json`,
+runs them in the order written, and prints the wall time of each, the ten
+slowest (`FIGDOWN_GATE_TIMES=all` prints them all) and the summary. It exits 1
+when a gate fails and 2 when the run cannot be trusted.
+
+```
+node tools/run-gates.js                      # serial, the same as npm test
+node tools/run-gates.js --jobs=8             # up to 8 gates at once
+node tools/run-gates.js --only=gate:kroki    # re-run the named gates
+node tools/run-gates.js --selftest           # gate:runner
+```
+
+**The parallel rule.** `--jobs` is opt-in; `npm test` stays serial. Each gate's
+output is held back and printed as one block in package order. A gate with a
+wall-clock limit (`EXCLUSIVE` in the runner) runs after all the others, alone,
+so add a new one to that list in the commit that adds it; this removes only the
+runner's own load, so re-run such a gate alone before reading its failure as a
+defect. A parallel run needs a git checkout with no untracked file under
+`tools/`, `conformance/`, `examples/` or `figures/`, and it exits 2 if
+`git status` differs after the run, because a gate wrote into the tree.
+
+**There is no fast subset** chosen by what changed. About half the gates read
+the specification's Markdown and no gate declares its inputs, some gates read
+what others produce, and nearly all depend on the engine file, so a hand-kept
+dependency map would be a second home of the gate list.
+
 ## fence-check.js
 
 Engine-verifies every ` ```figdown ` fence in Markdown files so that a
@@ -1207,16 +1444,113 @@ the table there is one block per axis whose first line is the corpus total:
 `plen`, `nearax`, `dogleg`, `mixed`, `ends`, `heads`, `struck`, `inkgap`, `over`,
 `extent`, `clip`, `wide`. They are read from the built SVG by `tools/lib/lint-axes.js`.
 **They gate nothing**: not in `score()`, not in `--max-score`, not in `--strict`.
-`over` has no model yet (it needs a text-fit check) and prints `-`. The denominator is
-the figures this run scores; the baselines below count all 63 committed artifacts.
+`over` counts the texts the engine reports as drawn at their smallest size and still
+overflowing their box (the `over` list that `render` returns beside `warns`; the lint
+passes it to `lint-axes.js`). It reports; it never changes a drawing and never warns the
+author. The denominator is the figures this run scores; the baselines below count all
+63 committed artifacts.
 
-Interim readings at engine 0.7 (63 artifacts): `ends` 50 pairs under 15 px
-among 506 ends (fan 22, loop 13, straight 9, routed 6); `heads` 5 overlapping pairs
-among 249 in 4 figures; `clip` 0 marks (it was 9 in 8 figures before the canvas became the union of the ink); `wide` 10 scored artifacts over
-1000 px (12 over all artifacts); `struck` **7** of 301 with the lint's own label box
-(the measured text model reads 6, `proto/struck-labels.py`); `inkgap` 29 with the
-interim `7.2·fs/13` text model. `struck` and `inkgap` are expected to move when measured
-glyph widths replace the interim text model.
+Readings at `v0.7.2` (63 artifacts): `ends` 49 pairs under 15 px
+among 506 ends (fan 19, loop 13, straight 11, routed 6); `heads` 1 overlapping pair
+among 249 in 1 figure; `clip` 0 marks; `wide` 5 scored artifacts over 1000 px;
+`struck` **6** of 301 haloed labels in 5 figures; `inkgap` 4 port names in 3 figures; `over` 1 (`rainbow`,
+the ellipse `core`, as before: pinned 40 px wide, its text needs 32 px at 8 px and the outline offers 22). `struck` and
+`inkgap` measure text with the engine's own glyph table (`tools/lib/text-model.js`),
+not an estimate.
+
+## strike-check.js
+
+The strike test (`gate:strike`): which outlined labels of the built `.svg` files
+a line crosses (`line`), which straddle a node or group rectangle (`node-border`,
+`group-border`) and which overlap each other (`label-label`). A finding is a kind
+and a label text, not a position, collected as a set per figure. Label widths
+come from the `textW` of the engine in the working tree, on both sides of a
+comparison.
+
+```
+node tools/strike-check.js [--strict] [--verbose] [paths...]   # against the baseline
+node tools/strike-check.js --from REV [--to REV] [paths...]    # two revisions
+node tools/strike-check.js --write-baseline [paths...]
+node tools/strike-check.js --list [paths...]                   # every finding
+```
+
+The default roots are `examples` and `figures`. Against
+`tools/strike-baseline.json` it prints `NEW` and `GONE` lines; `--strict` exits 1
+on either, so a finding the reader accepts, or one that disappears, is recorded
+with `--write-baseline` in the same commit and listed in the commit message.
+`--from` compares two revisions (`--to` absent means the working tree) and exits
+0 whatever it finds. `--verbose` is accepted and adds no output. Exit 2: usage,
+an unreadable revision or baseline, or no `.svg` under the roots.
+
+It and the lint's `struck` axis are two different instruments:
+
+| | lint `struck` (`tools/lib/lint-axes.js`) | `strike-check` `line` kind |
+|---|---|---|
+| Reads | a fresh render of each `.fd` | committed `.svg` (or a revision's) |
+| Label box | engine ink box with real tspan rows (`dy`), bold flag | 1.3 em rows, first baseline at `y` |
+| Edge geometry | vertices, a filleted `Q` corner taken as its vertex; shaft ends restored to the arrowhead tip (`head-tips.js`) | `Q` sampled in six steps; shaft ends as drawn |
+| Result | a count of labels (advisory, in no score) | a set of keys, plus two more kinds; ratchet gate |
+| Today | 6 labels in 5 figures | 6 `line` keys in 5 figures (the same six labels) |
+
+`struck` is the lint's advisory count; the strike test (`strike-check`) is the set
+a change compares before and after. They agree today; if they disagree, the
+strike test decides "none new" and the disagreement is stated in the commit
+message, not reconciled by editing either definition.
+
+## ab-compare.js
+
+Compares two engine builds figure by figure, beyond the committed figures. Each
+pair is rendered and classed as same (equal but for the version attribute),
+changed, or refused (both, old only, new only). For the changed figures it prints,
+per metric, how many figures went up and down and the two totals.
+
+```
+node tools/ab-compare.js [--old REV | --old-lib FILE] [--new REV | --new-lib FILE]
+                         (--gen RECIPE[,RECIPE...]|all [--count N] [--seed S]
+                          | --dir PATH | --tracked)
+                         [--list] [--names] [--out DIR] [--json]
+node tools/ab-compare.js --selftest                       # gate:ab-selftest
+```
+
+```
+node tools/ab-compare.js --old HEAD --gen all             # HEAD against the working tree
+node tools/ab-compare.js --old <rev> --new <rev> --gen sink --list --out <dir>
+node tools/ab-compare.js --tracked                        # every git-tracked .fd
+```
+
+**Builds.** A revision, and the working tree, are built by their own
+`tools/make-lib.js` from their own `editor/figdown.html`, so an unbuilt engine
+edit is measured. `--old` defaults to `HEAD`, the new side to the working tree.
+`--old-lib` and `--new-lib` take a built UMD library instead.
+
+**Sources.** `--gen` draws seeded random figures (default 300 per recipe, seed 1):
+`plain`, `shapes`, `groups-pins`, `long-back` (long and back edges) and `sink`
+(many edges into one node), each in the words of its genre; `all` runs the five
+and adds a total. `--dir` takes every `.fd` under a directory, `--tracked` those
+of this repository. A total width over `--tracked` can print as something like
+`3e+21`, because a conformance fixture with an extreme `pin` swamps the sum;
+read widths per figure there, not from the total.
+
+**A private corpus.** With `--dir` the path is never printed or written, and file
+names are printed only under `--names`; a figure is otherwise `#k`. `--out`
+writes the sources of changed figures as `#k.fd`.
+
+| Metric | Per figure |
+|---|---|
+| `crossings` | proper intersections between segments of different edges |
+| `bends` | rounded corners over all edges |
+| `coincident` | length in px of parallel horizontal or vertical segments of different edges less than 2 px apart, members of one merge bus included |
+| `width`, `height` | the canvas |
+| `strike` | size of the finding set of `strike-check.js`; `strike-new` counts the findings the new build added |
+
+A curve is measured by its control point, not sampled, except in `strike`. The
+numbers are a report: the tool applies no bar. It exits 0 after printing and 2 on
+a usage or tool error.
+
+**The selftest** holds that the recipes still draw the same sources (a recorded
+SHA-256 per recipe, updated in the commit that changes a recipe), that they parse,
+that the working tree against itself changes nothing, and that a `--dir` path and
+its file names reach no output.
 
 ## contact-sheet.js
 
@@ -1234,6 +1568,23 @@ explicit files; alone it builds a sheet of exactly those rows. The lint column i
 per-figure difference of two saved `layout-lint.js` tables (`n/a` without them).
 Rendering uses `tools/rsvg-render.py` (librsvg), one renderer for both
 sides. The directory is scratch: it is not committed and nothing is sent anywhere.
+
+## text-audit.js
+
+```
+FIGDOWN_BROWSER=/path/to/chromium node tools/text-audit.js [--list] [--page FILE] [paths...]
+```
+
+For every text run in the built artifacts (default `examples figures`), measures the
+real advance in a headless browser with the artifact's own `font-family` and compares
+it with the engine's `textW`. Prints the ratio's p05 / p50 / p95 / min / max and the
+runs outside +-6 %. `FIGDOWN_BROWSER` is the path of a Chromium-family binary; the
+tool launches it once on a local page it writes itself and uses no network. With the
+variable unset or the binary missing it prints `SKIPPED: no browser; 0 of N runs
+measured` and exits 0, so it states its denominator and never passes silently. It is
+not a gate. `--page FILE` writes the measuring page and stops. A rendering host needs
+one of the fonts the stack names (Liberation Sans, Nimbus Sans, Arimo, Arial or
+Helvetica); with only DejaVu Sans the ratios run about 12 % high.
 
 ## ink-check.js
 

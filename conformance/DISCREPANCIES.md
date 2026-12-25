@@ -20,9 +20,8 @@ strictness batch (migration entry `0.1`).
 
 ## `FLOWCHART-FLOW-DEFAULT` — `flowchart` template does not default `flow` to `down`
 
-- Case: `011-header-template-flowchart-flow` (renamed
-  `011-header-genre-flowchart-flow`, `HEADER-GENRE-REQUIREMENT` — "template"
-  became "genre")
+- Case: `011-header-genre-flowchart-flow` (its name had "template" for
+  "genre" until 0.1, `HEADER-GENRE-REQUIREMENT` — "template" became "genre")
 - Spec §1: "A template selects **defaults and a validation profile
   only** — default flow (`block`→right, `flowchart`→down) …"
 - Engine: `doc.flow` is initialized to `right` and the template is never

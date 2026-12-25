@@ -13,8 +13,7 @@
 // MEANING CHANGE, OR ONLY THE DRAWING? A textual `git diff` cannot answer it —
 // it reports a recoloured node and a deleted edge in the same voice — and the
 // prior art for diffing figures answers it badly, because it has to recover
-// meaning from geometry and the geometry is full of noise (design/
-// advisory-intake-2026-08.md, ADV-1).
+// meaning from geometry and the geometry is full of noise.
 //
 // FigDown does not have that problem, and the reason is the founding intent:
 // the SOURCE already states the meaning and presentation never carries any
@@ -81,10 +80,11 @@ const P = 'presentation';
 const REG = {
   header:    { version: S, genre: S },
   document:  { title: S, note: S, flow: P },
-  classes:   { id: S, meaning: S, plane: S, fill: P, stroke: P, style: P },
+  classes:   { id: S, meaning: S, plane: S, fill: P, stroke: P, style: P,
+               weight: P },
   planes:    { id: S, label: S, z: P },
   nodes:     { id: S, label: S, role: S, group: S, plane: S, class: S, note: S,
-               shape: P, fill: P, stroke: P, style: P },
+               description: S, shape: P, fill: P, stroke: P, style: P },
   groups:    { id: S, label: S, plane: S, class: S, note: S,
                gap: P, fill: P, stroke: P, style: P },
   externals: { id: S, label: S, plane: S },
@@ -1112,6 +1112,27 @@ const BITS = [
   '',
 ].join('\n');
 
+const DESC = [
+  'figdown 0.6 block',
+  'node a "Parser" description="drops frames with bad CRC"',
+  'node b "Lookup"',
+  'edge a -> b',
+  '',
+].join('\n');
+
+const DESC_STATE = [
+  'figdown 0.6 statechart',
+  'state s "Idle" description="drops frames until started"',
+  '',
+].join('\n');
+
+const DESC_CLASS = [
+  'figdown 0.7 block',
+  'class k "Backup" weight=thin',
+  'node a "A" class=k',
+  '',
+].join('\n');
+
 const SEQ = [
   'figdown 0.4 sequence',
   'lifeline c "Client"',
@@ -1315,6 +1336,20 @@ const CASES = [
       'node lf1 "Leaf-1" note="the only leaf with a host"'),
     verdict: 'semantic',
     semantic: ['node lf1 "Leaf-1": note (none) -> "the only leaf with a host"'] },
+
+  { name: 'meaning: a node description',
+    a: DESC, b: sub(DESC, 'drops frames', 'forwards frames'),
+    verdict: 'semantic',
+    semantic: ['node a "Parser": description'] },
+
+  { name: 'meaning: a statechart state description',
+    a: DESC_STATE, b: sub(DESC_STATE, 'drops frames', 'forwards frames'),
+    verdict: 'semantic',
+    semantic: ['s "Idle": description'] },
+
+  { name: 'presentation: a class weight',
+    a: DESC_CLASS, b: sub(DESC_CLASS, 'weight=thin', 'weight=thick'),
+    verdict: 'presentation-only' },
 
   { name: 'meaning: a group membership',
     a: TOPO,
@@ -1797,7 +1832,7 @@ const USAGE = [
   '  4  semantic            at least one fact a reader consumes changed',
   '  2  usage error, unreadable input, or a side that does not parse',
   '',
-  'The classification of every model field is design/semantic-diff-classification.md.',
+  'The classification of every model field is in the REG table of tools/figdown-diff.js.',
 ].join('\n');
 
 function readFileOrDie(p) {

@@ -1,0 +1,14 @@
+figdown 0.7 block
+class k1 "K one" fill=#ff0000 stroke=#ff0000 style=dashed weight=thin
+class k2 "K two" fill=#00ff00 stroke=#0000ff style=dotted weight=thick
+group g1 "G1"
+group g2 "G2"
+node p "P" # probe
+node m1 "M1" in=g1
+node m2 "M2" in=g2
+node n1 "N1" class=k1
+node n2 "N2" class=k2
+edge p -> m1
+edge p -> m2
+edge p -> n1
+edge p -> n2

@@ -1,0 +1,7 @@
+figdown 0.7 table
+table t "T"
+| H1 | H2 |
+|----|----|
+| a  | 1  |
+| c  | 2  |
+cell 2 mark=highlight # probe

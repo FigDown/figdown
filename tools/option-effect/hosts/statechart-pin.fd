@@ -1,0 +1,6 @@
+figdown 0.7 statechart
+state a "A"
+state b "B"
+layout
+pin a at=(40,40) # probe
+pin b at=(240,40)

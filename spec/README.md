@@ -53,6 +53,8 @@ bump is by definition a change the language did not make.
 A `Z` release is one where **the language did not move** — that is the test, not
 the size of the change: no document's meaning changes and none needs a rewrite,
 so a `Z` may still add a tool, a profile, a schema, a render option or a gate.
+One exception, before `v1.0.0`: it may refuse a document that an earlier engine
+accepted and drew wrongly (core §13.7.2c).
 `Y` adds and never removes; `X` is the only place support
 may be removed, and removing it forces a migration. Because retiring a spelling
 *is* removing support, **a rename takes an `X` bump** — after `v1.0.0` a frozen

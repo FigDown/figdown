@@ -1,0 +1,9 @@
+figdown 0.7 bitfield
+title "T" # probe
+class k1 "K one" fill=#ff0000 stroke=#ff0000 style=dashed weight=thin
+class k2 "K two" fill=#00ff00 stroke=#0000ff style=dotted weight=thick
+class k3 "K three" # probe
+bitfield b "B" numbering=msb0 # probe
+field "WA" 8 class=k1
+field "WB" 24 class=k2
+field "CC" 32 # probe

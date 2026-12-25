@@ -346,7 +346,7 @@ function validateDocument(validator, text, invariants) {
 // condition `A` both actually depend on.
 function runCheck() {
   const validator = loadValidator();
-  console.log('CHECK — engine channel: ' + validator.channel + (validator.supportsDiagnostics ? '' : '  [no diagnostics envelope on this build — codes checked by count only, see design/repair-probe-baseline.md §9]'));
+  console.log('CHECK — engine channel: ' + validator.channel + (validator.supportsDiagnostics ? '' : '  [no diagnostics envelope on this build — codes checked by count only]'));
   let bad = false;
   for (const f of FIXTURES) {
     const inv = readInvariants(f.id);
@@ -580,7 +580,7 @@ async function runCondition(condition, model, budget, width, onlyIds) {
   // touches `diagnostics` and is unaffected.
   if (condition === 'B' && !validator.supportsDiagnostics) {
     die('condition B requires an engine build that emits the diagnostics envelope; the loaded dist/figdown.js (channel: ' + validator.channel + ') does not. '
-      + 'The envelope was retracted (design/repair-probe-baseline.md §8/§9) and condition B is no longer re-runnable — the stored transcripts and results.json are the permanent record. '
+      + 'The envelope was retracted and condition B is no longer re-runnable — the stored transcripts and results.json are the permanent record. '
       + 'Condition A remains fully runnable: node tools/repair-probe/repair-probe.js --run --condition A ...');
   }
   console.log(`LIVE RUN — condition=${condition}, ${list.length} fixture(s) × ${SEATS.length} seat(s), up to ${MAX_ROUNDS} rounds each, model=${model}, engine channel=${validator.channel}`);
@@ -655,7 +655,7 @@ function geometryAdoption(chain) {
   return { suggestions, finalExtractedDocument: last ? last.extracted_document : null };
 }
 
-const GATE_CRITERIA_TEXT = 'B enters the library only if, against A: first-round success rate is higher by ≥ 15 percentage points, OR mean rounds-to-success is lower by ≥ 0.5. Secondary observable (not a criterion): adoption rate of engine-suggested coordinates. If neither criterion is met the envelope is retracted or redesigned; the result is recorded either way. (design/repair-probe-baseline.md §4, copied verbatim — UNCHANGED for the floor run, §7.)';
+const GATE_CRITERIA_TEXT = 'B enters the library only if, against A: first-round success rate is higher by ≥ 15 percentage points, OR mean rounds-to-success is lower by ≥ 0.5. Secondary observable (not a criterion): adoption rate of engine-suggested coordinates. If neither criterion is met the envelope is retracted or redesigned; the result is recorded either way. (Copied verbatim from the pre-registered protocol — UNCHANGED for the floor run.)';
 
 // Scores ONE fixture set (run1's P/G ids, or the floor run's C ids) against
 // the SAME `chains` map every time — `chains` is built once, from every
@@ -747,7 +747,7 @@ function computeResultsForSet(validator, chains, fixtureIds, setLabel) {
       }
     }
     out.suggested_fix_adoption = {
-      note: 'secondary observable, not a gate criterion — see design/repair-probe-baseline.md §4',
+      note: 'secondary observable, not a gate criterion',
       adopted: adoptedTotal, suggested: suggestedTotal,
       rate: suggestedTotal ? Number((adoptedTotal / suggestedTotal).toFixed(4)) : null,
       per_fixture: perFixture,
@@ -767,11 +767,11 @@ function computeAllResults(validator) {
     probe_version: PROBE_VERSION,
     generated_by: 'tools/repair-probe/repair-probe.js --write-results (recomputed from stored transcripts; no model was called)',
     run1: Object.assign(
-      { about: 'the original 8 single-error fixtures (P1-P4, G1-G4), sonnet reader — HISTORICAL RECORD, hit a ceiling (both conditions 24/24 first-round) and does not gate anything. See design/repair-probe-baseline.md §6.' },
+      { about: 'the original 8 single-error fixtures (P1-P4, G1-G4), sonnet reader — HISTORICAL RECORD, hit a ceiling (both conditions 24/24 first-round) and does not gate anything.' },
       computeResultsForSet(validator, chains, RUN1_FIXTURE_IDS, 'run1 (P/G, single-error)'),
     ),
     floor_run: Object.assign(
-      { about: 'the 4 compound multi-error fixtures (C1-C4), haiku reader — the PRE-REGISTERED FINAL run. THE ADOPTION GATE RIDES ON THIS SECTION ONLY. See design/repair-probe-baseline.md §7.' },
+      { about: 'the 4 compound multi-error fixtures (C1-C4), haiku reader — the PRE-REGISTERED FINAL run. THE ADOPTION GATE RIDES ON THIS SECTION ONLY.' },
       computeResultsForSet(validator, chains, FLOOR_FIXTURE_IDS, 'floor (C1-C4, compound)'),
     ),
   };
@@ -815,9 +815,9 @@ function printReport(out) {
   console.log('');
   console.log('REPAIR-PROBE ' + PROBE_VERSION + ' — cold-repair A/B, envelope adoption gate');
   console.log('');
-  console.log('  RUN 1 — historical record, does not gate anything (design/repair-probe-baseline.md §6):');
+  console.log('  RUN 1 — historical record, does not gate anything:');
   printSection('run1', out.run1);
-  console.log('  FLOOR RUN — pre-registered FINAL run, the gate rides on this set alone (design/repair-probe-baseline.md §7):');
+  console.log('  FLOOR RUN — pre-registered FINAL run, the gate rides on this set alone:');
   printSection('floor_run', out.floor_run);
 }
 

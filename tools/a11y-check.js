@@ -54,7 +54,7 @@
  * The artifact roots are `examples/` and `figures/`, recursively — the same
  * two `tools/artifact-check.js` and `tools/safe-svg-check.js` call the
  * shipped corpus. `archive/` is frozen (core §13.5), `conformance/` is a
- * fixture corpus rather than published figures, `design/prototypes/` is
+ * fixture corpus rather than published figures, the prototype directory is
  * working material, and `dist/` is build output; none of the four is a place
  * a figure is published from.
  *

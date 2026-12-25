@@ -1037,7 +1037,9 @@ tall); reopen if real figures with a handful of edges need it.
 outline offers (less 8 px a side) now wraps to it: at spaces, then per
 character for a word that is wider than the line, the rule a table column uses. Without a `height=` the node grows to hold the lines; with one the
 height is kept, and a label that would still overflow it keeps the older
-shrink-to-fit. A diamond, ellipse or other non-rectangular shape wraps only at
+shrink-to-fit (since `v0.7.2` the text steps down whole sizes, 13, 12, 11, 10,
+9, 8 px, to the first at which it fits the width the outline offers at the
+block's own height; a label that fits at none is drawn at 8 px and overflows). A diamond, ellipse or other non-rectangular shape wraps only at
 spaces (its inscribed width is narrow). A node with no explicit width, an empty
 or blank label, and a label that already fits are unchanged. No new spelling.
 

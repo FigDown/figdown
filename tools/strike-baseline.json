@@ -1,0 +1,51 @@
+{
+  "tool": "strike-check",
+  "measure": "engine textW",
+  "roots": [
+    "examples",
+    "figures"
+  ],
+  "figures": {
+    "examples/link-bundle-lag.svg": [
+      "line|ge-0/0/1"
+    ],
+    "examples/partition-map.svg": [
+      "node-border|Reserved #g1",
+      "node-border|Reserved #g2"
+    ],
+    "examples/patterns/block-b.svg": [
+      "group-border|feedback #inner",
+      "group-border|feedback #procs"
+    ],
+    "examples/patterns/block-c.svg": [
+      "node-border|200 OK (cached copy) #cache"
+    ],
+    "examples/reference/block.svg": [
+      "group-border|1 #store"
+    ],
+    "examples/reference/experimental/block-experimental.svg": [
+      "group-border|80% cap #pool",
+      "group-border|Headroom #pool",
+      "line|half",
+      "node-border|Drained #q2",
+      "node-border|Headroom #q2"
+    ],
+    "examples/reference/experimental/topology.svg": [
+      "group-border|ECMP uplink set #spine",
+      "group-border|multi-home #leaf",
+      "line|ECMP uplink set"
+    ],
+    "examples/srl-evpn-irb.svg": [
+      "group-border|PE-CE #leaf2"
+    ],
+    "examples/statechart/bfd-session.svg": [
+      "line|rx Init, rx Up"
+    ],
+    "examples/statechart/dhcp-client.svg": [
+      "line|T2: rebind time",
+      "line|lease extended",
+      "node-border|confirm stored lease #init_reboot",
+      "node-border|confirm stored lease #rebooting"
+    ]
+  }
+}

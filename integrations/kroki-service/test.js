@@ -101,7 +101,7 @@ async function main() {
 async function limits() {
   const HEAVY = 'figdown 0.5 block\n' +
     Array.from({ length: 1500 }, (_, i) => 'node n' + i).join('\n') + '\n';
-  const server = createServer({ maxSource: 4096, maxOutput: 2000, timeoutMs: 300, heapMb: 512 });
+  const server = createServer({ maxSource: 4096, maxOutput: 2000, timeoutMs: 20000, heapMb: 512 });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const port = server.address().port;
   const alive = async () => assert.strictEqual((await request(port, 'GET', '/health')).status, 200);
@@ -120,14 +120,28 @@ async function limits() {
     assert(/over the 2000-byte limit/.test(out.body));
     await alive();
   } finally { server.close(); }
-  const slow = createServer({ timeoutMs: 300 });
+  // The limit is four times the slowest of three small renders on this machine now: a
+  // fixed 300 ms was also too short for the small figure when the machine was busy.
+  // HEAVY takes about twenty times as long as the small one.
+  const probe = createServer({ timeoutMs: 60000 });
+  await new Promise(r => probe.listen(0, '127.0.0.1', r));
+  let small = 0;
+  try {
+    for (let i = 0; i < 3; i++) {
+      const t = Date.now();
+      assert.strictEqual((await request(probe.address().port, 'POST', '/figdown/svg', VALID)).status, 200);
+      small = Math.max(small, Date.now() - t);
+    }
+  } finally { probe.close(); }
+  const timeoutMs = Math.max(300, 4 * small);
+  const slow = createServer({ timeoutMs });
   await new Promise(r => slow.listen(0, '127.0.0.1', r));
   try {
     const p = slow.address().port;
     const t0 = Date.now();
     const r = await request(p, 'POST', '/figdown/svg', HEAVY);
     assert.strictEqual(r.status, 503, 'render over the time limit');
-    assert(Date.now() - t0 < 3000, 'the timeout ends the request');
+    assert(Date.now() - t0 < timeoutMs + 3000, 'the timeout ends the request');
     assert.strictEqual((await request(p, 'GET', '/health')).status, 200);
     const ok = await request(p, 'POST', '/figdown/svg', VALID);
     assert.strictEqual(ok.status, 200, 'the service still renders after a timeout');

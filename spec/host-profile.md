@@ -1,4 +1,4 @@
-# FigDown Markdown Host Profile — v0.1
+# FigDown Markdown Host Profile
 
 > Status: **normative for HOSTS**, not for the language. Nothing here adds,
 > removes or changes a FigDown construct: every rule below is a consequence of

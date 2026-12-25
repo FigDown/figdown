@@ -1,0 +1,16 @@
+figdown 0.7 table
+title "T" # probe
+class k1 "K one" fill=#ff0000 stroke=#ff0000 style=dashed weight=thin
+class k2 "K two" fill=#00ff00 stroke=#0000ff style=dotted weight=thick
+class k3 "K three" # probe
+table t "T" # probe
+width auto,auto
+| H1 | H2 |
+|----|----|
+| a  | 1  |
+| c  | 2  |
+| d  | 3  |
+cell (1,1) class=k1
+cell (1,2) class=k2
+cell (2,1) stroke=#eeeeee # probe
+chart t # probe

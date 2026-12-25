@@ -1,0 +1,17 @@
+figdown 0.7 sequence
+# values: in=f1
+class k1 "K one" fill=#ff0000 stroke=#ff0000 style=dashed weight=thin
+class k2 "K two" fill=#00ff00 stroke=#0000ff style=dotted weight=thick
+class k3 "K three" # probe
+lifeline c "Client"
+lifeline s "Server"
+fragment f0 "outer" type=loop
+operand o0 "always" in=f0
+operand o0b "again" in=f0 class=k1
+operand o0c "more" in=f0 class=k2
+message c -> s "zero" in=o0
+message c -> s "one" in=o0b
+message c -> s "two" in=o0c
+fragment f1 "frame" type=alt in=o0c
+operand o1 "yes" in=f1 # probe
+message s -> c "three" in=o1

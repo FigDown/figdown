@@ -429,7 +429,7 @@ it cites, on zero measurement.
 
 **The inventory, from the engine's own output**, recorded so that a future
 tightening ruling starts with the list already made rather than re-deriving
-it: arrowhead markers (`arr`), the hatch `pattern`, group rectangles and
+it: arrowheads, the hatch `pattern`, group rectangles and
 their name strips, band fills, bundle lasso ellipses, port squares, bitfield
 ruler ticks and their numbers, the derived legend's swatches, and the drag
 affordance `style="cursor:move"` that ships in every artifact with a draggable

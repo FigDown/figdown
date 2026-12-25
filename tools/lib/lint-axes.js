@@ -12,10 +12,14 @@
 //                                       struck, haloed, inkgap, over, extent, clip,
 //                                       wide, details }
 //
-// `over` has no interim model: it needs a text-fit check the engine does not have yet, so it is null here.
-// `struck` and `inkgap` use an approximate text model until measured glyph widths land
-// (the lint's own label box: 6.5·fs/11 per character; 7.2·fs/13 per unit for ink).
+// `over` is the number of texts the engine reports as drawn at their smallest size and still
+// overflowing their box (render's `over` record, passed in as opts.over); null when none was passed.
+// `struck` and `inkgap` measure a text's ink box with the engine's own per-glyph
+// widths, through ./text-model.js.
 'use strict';
+
+const textModel = require('./text-model.js');
+const headTips = require('./head-tips.js');
 
 const NUM = '-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?';
 const PORT_PITCH = 15;          // today's head (interim)
@@ -47,7 +51,11 @@ function parseNodes(s) {
     const p = /<polygon[^>]*points="([^"]*)"/.exec(inner);
     const e = /<ellipse[^>]*>/.exec(inner);
     const r = /<rect[^>]*>/.exec(inner);
-    if (p) {
+    const c = /<path d="M(-?[\d.]+) (-?[\d.]+)A(-?[\d.]+) (-?[\d.]+) 0 0 1 -?[\d.]+ -?[\d.]+V(-?[\d.]+)A/.exec(inner);   // a cylinder
+    if (c) {
+      const x = f(c[1]), yT = f(c[2]), rx = f(c[3]), k = f(c[4]), yB = f(c[5]);
+      box = [x, yT - k, x + 2 * rx, yB + k];
+    } else if (p) {
       const pts = p[1].trim().split(/\s+/).map(q => q.split(',').map(Number));
       const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
       box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -183,13 +191,13 @@ function parseTexts(s) {
     lines = lines.map(t => t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"'));
     if (!lines.join('').trim()) continue;
     out.push({ x, y, fs, anchor: attr(a, 'text-anchor') || 'start', lines, ys,
-               haloed: /stroke="#fff"/.test(a), portSq: attr(a, 'data-port-sq'), at: m.index });
+               haloed: /stroke-linejoin="round"/.test(a), bold: /font-weight="600"/.test(a), portSq: attr(a, 'data-port-sq'), at: m.index });
   }
   return out;
 }
-// ink box, interim model: width 6.5·fs/11 per character (the lint's label model)
-function labelInk(t, perChar) {
-  const w = Math.max(...t.lines.map(l => l.length)) * perChar;
+// ink box: the engine's measured width of the widest line at the drawn size
+function labelInk(t) {
+  const w = textModel.linesW(t.lines, t.fs, t.bold);
   const left = t.anchor === 'middle' ? t.x - w / 2 : t.anchor === 'end' ? t.x - w : t.x;
   const top = t.ys[0] - CAP_H * t.fs, bot = t.ys[t.ys.length - 1] + DESC_H * t.fs;
   return [left, top, left + w, bot];
@@ -205,6 +213,9 @@ function measure(svgText, opts) {
   const flow = opts.flow || 'right';
   const s = stripMetadata(svgText);
   const nodes = parseNodes(s), edges = parseEdges(s), heads = parseHeads(s), texts = parseTexts(s);
+  // a shaft stops inside its arrowhead: the line's end is the head's tip
+  const drawnHeads = headTips.readHeads(s);
+  for (const e of edges) e.pts = headTips.restoreTips(e.pts, drawnHeads);
 
   // — shape axes over every edge (bus members count once where they coincide) —
   let bends = 0, totLen = 0, axisLen = 0, nearAxis = 0, dogleg = 0, upward = 0;
@@ -306,18 +317,18 @@ function measure(svgText, opts) {
   const haloed = texts.filter(t => t.haloed && !(t.lines.length === 0));
   let struck = 0; const struckList = [];
   for (const t of haloed) {
-    const b = labelInk(t, 6.5 * t.fs / 11);
+    const b = labelInk(t);
     const x0 = b[0] + 0.5, y0 = b[1] + 0.5, x1 = b[2] - 0.5, y1 = b[3] - 0.5;
     if (x1 <= x0 || y1 <= y0) continue;
     if (edges.some(e => segs(e.pts).some(g => segHitsRect(g[0], g[1], x0, y0, x1, y1)))) { struck++; struckList.push(t.lines[0]); }
   }
 
-  // — inkgap: port names closer than 2 px to a node's own text ink (interim model 7.2·fs/13) —
+  // — inkgap: port names closer than 2 px to a node's own text ink (measured text) —
   let inkgap = 0; const inkgapList = [];
   const nodeInks = [];
-  for (const n of nodes) for (const t of parseTexts(n.inner)) nodeInks.push({ id: n.id, box: labelInk(t, 7.2 * t.fs / 13) });
+  for (const n of nodes) for (const t of parseTexts(n.inner)) nodeInks.push({ id: n.id, box: labelInk(t) });
   for (const t of texts.filter(t => t.haloed && t.portSq)) {
-    const b = labelInk(t, 7.2 * t.fs / 13);            // 7.2·fs/13 per unit
+    const b = labelInk(t);
     if (nodeInks.some(ni => gapBetween(b, ni.box) < 2)) { inkgap++; inkgapList.push(t.lines[0]); }
   }
 
@@ -341,7 +352,7 @@ function measure(svgText, opts) {
     ends: endsTotal, endsByClass, nEnds, endsList, shortHeads,
     heads: headPairs, nHeads: heads.length,
     struck, haloed: haloed.length, struckList,
-    inkgap, inkgapList, over: null, extent, clip, clipList, wide,
+    inkgap, inkgapList, over: Array.isArray(opts.over) ? opts.over.length : null, extent, clip, clipList, wide,
     details: { near: nearList, dogleg: dogList, upward: upList },
   };
 }

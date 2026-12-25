@@ -2,7 +2,7 @@
   "probe_version": "1.0.0",
   "generated_by": "tools/repair-probe/repair-probe.js --write-results (recomputed from stored transcripts; no model was called)",
   "run1": {
-    "about": "the original 8 single-error fixtures (P1-P4, G1-G4), sonnet reader — HISTORICAL RECORD, hit a ceiling (both conditions 24/24 first-round) and does not gate anything. See decisions/registry.md.",
+    "about": "the original 8 single-error fixtures (P1-P4, G1-G4), sonnet reader — HISTORICAL RECORD, hit a ceiling (both conditions 24/24 first-round) and does not gate anything.",
     "fixture_set": "run1 (P/G, single-error)",
     "fixture_ids": [
       "P1",
@@ -171,13 +171,13 @@
     "first_round_delta_points": 0,
     "mean_rounds_delta": 0,
     "criteria": {
-      "text": "B enters the library only if, against A: first-round success rate is higher by ≥ 15 percentage points, OR mean rounds-to-success is lower by ≥ 0.5. Secondary observable (not a criterion): adoption rate of engine-suggested coordinates. If neither criterion is met the envelope is retracted or redesigned; the result is recorded either way. (decisions/registry.md, copied verbatim — UNCHANGED for the floor run.)",
+      "text": "B enters the library only if, against A: first-round success rate is higher by ≥ 15 percentage points, OR mean rounds-to-success is lower by ≥ 0.5. Secondary observable (not a criterion): adoption rate of engine-suggested coordinates. If neither criterion is met the envelope is retracted or redesigned; the result is recorded either way. (Copied verbatim from the pre-registered protocol — UNCHANGED for the floor run.)",
       "first_round_gate_met": false,
       "mean_rounds_gate_met": false,
       "b_enters_library": false
     },
     "suggested_fix_adoption": {
-      "note": "secondary observable, not a gate criterion — see decisions/registry.md",
+      "note": "secondary observable, not a gate criterion",
       "adopted": 12,
       "suggested": 12,
       "rate": 1,
@@ -202,7 +202,7 @@
     }
   },
   "floor_run": {
-    "about": "the 4 compound multi-error fixtures (C1-C4), haiku reader — the PRE-REGISTERED FINAL run. THE ADOPTION GATE RIDES ON THIS SECTION ONLY. See decisions/registry.md.",
+    "about": "the 4 compound multi-error fixtures (C1-C4), haiku reader — the PRE-REGISTERED FINAL run. THE ADOPTION GATE RIDES ON THIS SECTION ONLY.",
     "fixture_set": "floor (C1-C4, compound)",
     "fixture_ids": [
       "C1",
@@ -303,13 +303,13 @@
     "first_round_delta_points": 0,
     "mean_rounds_delta": -0.4167,
     "criteria": {
-      "text": "B enters the library only if, against A: first-round success rate is higher by ≥ 15 percentage points, OR mean rounds-to-success is lower by ≥ 0.5. Secondary observable (not a criterion): adoption rate of engine-suggested coordinates. If neither criterion is met the envelope is retracted or redesigned; the result is recorded either way. (decisions/registry.md, copied verbatim — UNCHANGED for the floor run.)",
+      "text": "B enters the library only if, against A: first-round success rate is higher by ≥ 15 percentage points, OR mean rounds-to-success is lower by ≥ 0.5. Secondary observable (not a criterion): adoption rate of engine-suggested coordinates. If neither criterion is met the envelope is retracted or redesigned; the result is recorded either way. (Copied verbatim from the pre-registered protocol — UNCHANGED for the floor run.)",
       "first_round_gate_met": false,
       "mean_rounds_gate_met": false,
       "b_enters_library": false
     },
     "suggested_fix_adoption": {
-      "note": "secondary observable, not a gate criterion — see decisions/registry.md",
+      "note": "secondary observable, not a gate criterion",
       "adopted": 6,
       "suggested": 6,
       "rate": 1,

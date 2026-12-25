@@ -1,6 +1,7 @@
-# FigDown Core Syntax — v0.1
+# FigDown Core Syntax
 
-> Status: **v0.1 core framework** (`GENRE-DOCUMENT-CONTRACT`). Working text, 2026-08-05.
+> Status: **core framework** (`GENRE-DOCUMENT-CONTRACT`) for every language version; the version a
+> construct needs is stated where it is defined and enforced by §13.7.
 > Renamed from `spec/core.md` in the **spec split**: this file is the
 > **cross-genre** contract (skeleton, core keywords, layout zone, composition
 > rules, presentation, errors, registry, ABNF, semantic model, stability
@@ -1871,14 +1872,18 @@ The arithmetic is normative and is WCAG 2.1's, unaltered:
 The two ink values themselves are the renderer's, exactly as fonts and
 spacing are; what this section fixes is the *choice between them*. The
 reference engine uses `#ffffff` as the light ink and its per-context
-default text colour as the dark one.
+default text colour as the dark one. For a `group`'s title that is a muted
+grey while the grey has a contrast ratio of at least 3:1 on the fill, and the
+ordinary text colour otherwise.
 
 There is no figure-wide theme. Ink that sits on a shape follows the shape's
 fill, so a figure meant for a dark page gives its shapes explicit fills (or a
 class's) and every label on them takes the contrasting ink by itself. Ink that
 sits on the canvas — a typed block's title, an `external`'s label — is the
 renderer's fixed canvas ink and has no option to change it; a document that
-needs it legible on a dark page places the figure on a light panel.
+needs it legible on a dark page needs nothing further: every figure the
+engine draws carries an opaque white ground as its bottom-most drawn element,
+the size of the canvas, so the figure reads as a white card on any page.
 
 > **The edge-label split this closed.** Until 0.1 an edge's `[mid]`
 > label followed the line colour while its `[tail]`/`[head]` labels did
@@ -3650,8 +3655,8 @@ per-line guarantee is not mistaken for a per-document one.
   needs the outer frame and cannot honestly merge. v0.2.
 - `GLYPH-WIDTH-GROUND-TRUTH`: **glyph advance widths are checked only against the engine
   itself** (2026-08-11, `TEXT-ADVANCE-MEASUREMENT`). `gate:shape` verifies that emitted geometry is
-  consistent with the character widths the engine used, but it takes `cw`
-  **from** the engine under test, so it asserts self-consistency, not truth
+  consistent with the character widths the engine used, but it takes `textW`,
+  the engine's own text-width function, **from** the engine under test, so it asserts self-consistency, not truth
   about glyphs. A wrong advance width — the CJK glyphs that 0.1 drew outside
   their box — is therefore invisible to every gate and stayed green through
   every release until it was caught by eye (MIGRATIONS 0.1). The open
@@ -3662,6 +3667,14 @@ per-line guarantee is not mistaken for a per-document one.
   dependency to add for one defect. **What would reopen it:** a second
   glyph-width defect that ships, or a downstream figure whose correctness
   turns on an advance width the engine gets wrong. v0.2.
+  *Amended in `v0.7.2`:* the engine no longer counts characters. It measures
+  every text with a built-in per-glyph advance table of the Helvetica/Arial
+  metric class (regular and bold, read from Liberation Sans), and the output
+  font stack names that class (§15.2), so a width is a measurement and not a
+  constant. `tools/text-audit.js` compares the table with a real font in a
+  headless browser when one is available and prints `SKIPPED`, with its
+  denominator, when none is. It is advisory and not a gate; the condition to
+  reopen is unchanged.
 - ~~`MESSAGE-ORDER-AND-STATE`: **the language cannot state message ORDER or per-participant
   LIFELINE STATE, and the two corpus figures that need both are drawn in
   scene genres that read them WRONG**~~ — **CLOSED
@@ -5448,6 +5461,7 @@ key rename is normative (`NORMATIVE-SEMANTIC-MODEL`), so a second implementation
 | `fill` `stroke` `style` | string | when written | §5 |
 | `class` | **array of string** | when written | **references** to declared classes, never their resolved values (§12.6). Always an array, even for one class: `class=hot` emits `["hot"]`, because `class=` is multi-valued (`class=a,b`) and a consumer must not have to branch on arity (§12.5) |
 | `note` | string | when written | the DRAWN annotation attached to this node (§2.9, 0.3, `DRAWN-ANNOTATION-FORM`). Prose, never structure — §12.7. The same key and the same rule apply to the `flowchart` roles `process`/`decision`/`terminator` and to the `statechart` `state`, which are Nodes in the model |
+| `description` | string | when written | authored documentation prose for the machine (§2.9; the node directives from `figdown 0.6`): never drawn as ink, quotable and never parsable — §12.7. It applies to every directive that makes a Node: `node`, `process`, `decision`, `terminator` and the `statechart` `state` |
 | `line` | number | always | 1-based source line |
 
 **Group** — `group` (§2.2).
@@ -6489,13 +6503,14 @@ An agent reading a model MAY conclude:
     field is not its length, offsets across a field carrying `present=`
     MUST be branched or stated as assumptions, and nothing may be inferred
     from drawing geometry (`MEANING-RECOVERY-SOURCE`).
-- **Authored documentation prose (`description=`, 0.1, `DESCRIPTION-KEY-SPELLING`).** A
-  `field`'s `description` is authored documentation prose — **quotable and
-  displayable, never parsable**. Until 0.1 the key was spelled
+- **Authored documentation prose (`description=`, 0.1, `DESCRIPTION-KEY-SPELLING`).** The
+  `description` of a `field`, of a Node (from `figdown 0.6`) or of a `sequence`
+  element is authored documentation prose — **quotable and displayable, never
+  parsable**. Until 0.1 the key was spelled
   `note` and §12.7 did not list it at all, so a conforming reader was
   forbidden to conclude anything from it: authored content, in the content
   zone, silently discarded. What is licensed is exactly this — quote it,
-  display it, attribute it to its field — and no more. It carries no
+  display it, attribute it to the element that carries it — and no more. It carries no
   structure, no relation and no condition; an agent MUST NOT parse it,
   and MUST NOT read a presence condition out of it (that is what
   `present=` is for, and even there the value is unparsable).
@@ -6884,7 +6899,7 @@ defined more strictly than semver requires:
 
 | part | meaning |
 |---|---|
-| **`Z`** | **The language does not move — that is the test, not the size of the change (`VERSION-PART-SEMANTICS`).** No `.fd` document's meaning changes and none needs a rewrite. A `Z` release MAY add a tool, a document, a non-core profile, a schema, a render option, or a gate — anything that is not itself a language construct — because none of those move `figdown X.Y`. `v0.1.1` MAY fix a rendering defect with **no `.fd` file altered** and the language unchanged, on the same test. |
+| **`Z`** | **The language does not move — that is the test, not the size of the change (`VERSION-PART-SEMANTICS`).** No `.fd` document's meaning changes and none needs a rewrite. A `Z` release MAY add a tool, a document, a non-core profile, a schema, a render option, or a gate — anything that is not itself a language construct — because none of those move `figdown X.Y`. `v0.1.1` MAY fix a rendering defect with **no `.fd` file altered** and the language unchanged, on the same test. **One exception, before `v1.0.0`:** a `Z` release MAY refuse a document that an earlier engine accepted and drew wrongly, and its release notes give the one-step repair (§13.7.2c). |
 | **`Y`** | **New features are added. Nothing is ever removed.** Every document that a `Y` release accepted, the next `Y` release still accepts. |
 | **`X`** | **The only point at which support may be removed**, and removing it **forces a migration**. |
 
@@ -6898,7 +6913,10 @@ and §13.9 states what it costs.
 >
 > - **`X` = `x` and `Y` ≥ `y`** ⇒ the engine **MUST** accept the
 >   document and render it correctly. Nothing the document used has been
->   removed, because `Y` never removes.
+>   removed, because `Y` never removes. Where an earlier engine's drawing
+>   of an input is known to misstate the source and a later language
+>   version refuses that input, the engine accepts and draws it under the
+>   older header and **MUST** report a warning that says so (§13.7.2c).
 > - **`Y` < `y`** ⇒ the engine **MUST** reject it with a **named
 >   diagnostic** (§13.7). It **MUST NOT** guess.
 > - **`X` ≠ `x`** ⇒ out of scope of this rule; a major bump is exactly
@@ -6921,6 +6939,8 @@ the rule above makes the archive (§13.5) look redundant when it is not.
 guarantee**. 0.x is a preview, migrations are best effort (§13.3), and
 **`figdown 0.1` → `figdown 0.2` is NOT covered** by §13.0.1. The rule is
 written now so that it is rehearsed now (§13.4); it binds from `v1.0.0`.
+Until then a release of any kind MAY refuse a document that an earlier engine
+accepted and drew wrongly, on the terms of §13.7.2c.
 
 **Limit 2 — compatible is not byte-identical.** `RENDERING-DETERMINISM` guarantees identical
 SVG output for **the same source and the same renderer version** — that
@@ -6938,7 +6958,7 @@ own:
 
 | promise | what it says | condition |
 |---|---|---|
-| **Compatible** | the document's **meaning** is preserved; the engine accepts it and renders it correctly | same `X`, engine `Y` ≥ document `y`; **from `v1.0.0` only** |
+| **Compatible** | the document's **meaning** is preserved; the engine accepts it and renders it correctly (one exception: §13.7.2c) | same `X`, engine `Y` ≥ document `y`; **from `v1.0.0` only** |
 | **Reproducible** | the **bytes** of the SVG are identical | same source **and** same renderer version `vX.Y.Z` (`RENDERING-DETERMINISM`); holds today |
 | **Available** | the **archived engine still runs**, so the exact figure can always be recovered | unconditional, from the first release onward (§13.5) |
 
@@ -6996,7 +7016,7 @@ buy an exemption from either lever by choosing where to live.
 | the change alters | the lever | what it costs |
 |---|---|---|
 | **the rendered artifact's BYTES** for an unchanged source | the **engine/release** version `vX.Y.Z` | `FIGDOWN_VERSION` moves, `data-engine-version` records it, and every shipped artifact is rebuilt. `RENDERING-DETERMINISM` is a promise per renderer version (§13.0.3), so this is what makes the old bytes still explicable |
-| **what a reading agent may CONCLUDE** from the source | the **language** version `figdown X.Y` | §13.7's acceptance rule, a [`migrations.md`](migrations.md) entry, and the whole of §13's migration machinery. No exception, for anything |
+| **what a reading agent may CONCLUDE** from the source | the **language** version `figdown X.Y` | §13.7's acceptance rule, a [`migrations.md`](migrations.md) entry, and the whole of §13's migration machinery. One exception: before `v1.0.0`, refusing an input that an earlier engine accepted and drew wrongly moves no language version (§13.7.2c). No other, for anything |
 | **neither** | **no version event at all** | it belongs in a file that is neither the source nor the artifact — the sidecar ([`figdown-manifest.md`](figdown-manifest.md)), which carries its own version key, never enters the SVG, and whose absence asserts nothing (§12.3's rule, one layer out) |
 
 **Three consequences worth stating, because each has already been got
@@ -7482,8 +7502,9 @@ general claim about language design:
    which is the one failure this project keeps an archive to prevent.
 
 **What is still ungated, unchanged.** A resolver widening (`MARKER-TARGET-KINDS`), a
-diagnostic added or reworded, a drawing convention (`DOMAIN-CONVENTION-DIRECTIVES`), and any change
-that makes a previously-erroring document parse without adding a spelling.
+diagnostic added or reworded (one that refuses a document an earlier engine
+drew is a tightening and follows §13.7.2c), a drawing convention (`DOMAIN-CONVENTION-DIRECTIVES`), and any
+change that makes a previously-erroring document parse without adding a spelling.
 The discriminator is the spelling, not the novelty and not the risk of
 misreading.
 
@@ -7530,8 +7551,7 @@ refusals they were, each now saying that the older header still has them.
 **What this does not cover, stated so it is not read wider.** It is about
 spellings the language ACCEPTED. A check that REFUSES a document the language
 once drew — `CLASS-CHANNEL-REACH`'s class-paint check, the group-band refusal of 0.3 —
-is a tightening, not a withdrawal, and is outside this rule; it is recorded as
-an open question in `decisions/registry.md`.
+is a tightening, not a withdrawal; §13.7.2c rules it.
 
 **Rejected, and what would reopen it.** The ungated withdrawal (`EDGE-GEOMETRY-CONSTRUCTS`, `SCENE-KEYWORD-MEMBERSHIP`,
 `PAINT-ORDER-CONSTRUCT`) kept the experimental code out of the engine and cost no document that
@@ -7541,6 +7561,83 @@ language the engine refused, and an archived figure stopped rendering. It
 reopens only for a withdrawal whose earlier behaviour cannot be reproduced at
 all (a construct whose drawing depended on something that no longer exists); a
 withdrawal is then a MAJOR change.
+
+#### 13.7.2c A TIGHTENING is a correction before `v1.0.0` and gated after it
+
+A **tightening** is a check that refuses an input an earlier engine accepted and
+drew wrongly, or that this specification already refused. Refusing what a
+released version drew truthfully is a withdrawal, whatever it is called.
+
+**Before `v1.0.0`.** When the engine accepts an input and its output does not
+state what the source states, the fix is chosen in this order:
+
+1. **Honour.** If what was written has a meaning the engine can draw, draw it.
+   This is a drawing change: no document is refused, no version is involved.
+2. **Refuse, under every header.** If it cannot be honoured, and the old output
+   *misstated the source*, the input becomes an error under every declared
+   version, in any release, a `Z` release included. The old behaviour was a
+   defect in every version that had it; keeping it under old headers would keep
+   producing a figure that looks right and means something else (§13.0.1, §0).
+3. **Withdraw, gated.** If the old output stated the source truthfully and
+   completely, refusing it now is a withdrawal whatever it is called: it is
+   gated on the declared version and lands only with a new language version
+   (§13.7.2b).
+
+**The truthfulness test.** The old output **misstated the source** when at least
+one of these holds. The test is applied to the model and the drawing the older
+engine produced.
+
+| # | form | example |
+|---|---|---|
+| a | **dropped** — something written reached neither the model nor the drawing, or reached the model and not the drawing | an option key with no effect; a class paint no member shows |
+| b | **dangling** — a reference to something that does not exist was accepted | an undeclared class id on a sequence element |
+| c | **guessed** — two statements contradict and the engine picked one | a second mark line for one table cell |
+| d | **false** — the drawing asserts something the source does not say | a group band enclosing a non-member |
+| e | **altered** — the source was changed on the way in or out | a bare carriage return; an unrecoverable embedded source |
+| f | **never granted** — the input matches no production of that version's published grammar or registry | a quote inside an id; a quoted option key |
+
+If none holds, the old output was truthful and step 3 applies. A key whose only
+effect is in the model by design (`description=`) is not dropped.
+
+**The duties that go with a refusal under every header.** The documents it would
+newly refuse are counted first, in the committed corpus (`examples/`,
+`figures/`), both conformance partitions, every frozen
+`archive/<X.Y>/conformance/` tree and any larger corpus the maintainers keep, and
+the count, naming each corpus, is reported in the migration entry and, with the
+one-step repair, under *Upgrading* in the release notes; a frozen conformance
+case that would change verdict stops the change, which then goes to the maintainers as
+its own question, and more than five affected documents in any larger corpus the maintainers keep or the
+committed corpus puts to the maintainers whether to gate that case instead. The
+diagnostic names the repair, its wording is the maintainers', and conformance gains
+one case for the refused input or, where the input was honoured instead, a
+property assertion or oracle showing that the written thing now appears.
+
+**From `v1.0.0`.** Step 1 is unchanged. Steps 2 and 3 become one rule: **a
+refusal applies only under the language version that introduces it and later
+ones.** Under an older `1.y` header the engine still accepts the document, draws
+it, and reports a warning that names the line and what the drawing misstates. A
+refusal raised by the layout is treated the same way: the older header gets the
+drawing the current layout gives (§13.0.2 limit 2 does not promise the old
+picture), with the warning. The warning's wording is the maintainers', like that of
+any diagnostic. This keeps the acceptance half of §13.0.1, and §13.3 and §13.6,
+as written, and departs from "render it correctly" for the document in question,
+which §13.0.1 says. A case that cannot be accepted under an older header at all
+would amend §13.0.1 and §13.6; it is the maintainers' as its own question, never an
+application of this rule. A document that declares a `0.y` version under a `1.0`
+engine is outside §13.0.1 (`X` differs), and §13.6's one migration covers it.
+
+**Rejected, and what would reopen it.** Correcting everywhere for ever, before
+and after `v1.0.0`, is rejected because a `1.y` document could stop building
+after an upgrade, against §13.3 and §13.6, and its author would get an error and
+still no correct drawing. Gating every refusal from now on is rejected because
+figures known to be wrong would go on being drawn with no signal, a refusal found
+by the layout cannot keep the old wrong drawing, and every correctness fix would
+wait for a language version. Deciding case by case is rejected because every
+correctness fix would wait for a decision and repeat the same argument. Refusing
+from the next language version and warning below it, from now on, is rejected
+because a warning may never be read (§13.9.1) and before `v1.0.0` it pays for a
+promise not yet made. The last of these reopens if a tightening breaks a real
+downstream build whose authors considered the old drawings acceptable.
 
 #### 13.7.3 A discovered error in a frozen reading contract — the erratum path
 
@@ -7986,10 +8083,16 @@ false-positive filters, each of which excludes a case the eye reads cleanly:
 3. **Edge-label identification.** Only labels that name an edge are subject to
    F5; legends, titles, node labels and notes are not. In the reference engine an
    edge label is identified by its **halo twin** (each edge label is drawn twice
-   at one point — a white halo then the coloured glyph — while non-edge text is
-   drawn once). A second implementation MAY identify its edge labels by any means
+   at one point — an outline in the colour of the ground the label stands on,
+   white on the page and for a label that straddles two grounds, then the coloured
+   glyph). A second implementation MAY identify its edge labels by any means
    its own output makes decidable; the halo is the reference engine's signal, not
    a required one.
+   A label that a line still crosses after placement (it found no clear place) is
+   drawn on a translucent ground in the colour of the ground it stands on, written
+   before its halo twin, and its halo is 1 px instead of 3 px; the line stays
+   visible through the ground. The twin is still there, so the identification
+   above is unchanged.
 4. **Anti-parallel / self-loop exemption.** When a label's two nearest edges
    share **both** endpoints (an `A→B`/`B→A` pair, or two loops on one node), the
    small fan between them is intentional and colour disambiguates the pair, so F5
@@ -8160,9 +8263,18 @@ decorative hiding is a publisher's MAY with no producer (`ACCESSIBILITY-PROFILE`
 recorded in a manifest, never something the renderer writes.
 
 **What IS in an artifact, recorded so that "clean" is not mistaken for
-"empty".** Font names (`system-ui,sans-serif` and `monospace`) are generic
-family *names*, not files: they select what the viewer already has and fetch
-nothing. `style=` appears, and carries only `cursor:…` values from an
+"empty".** The font stack (`Helvetica,Arial,Liberation Sans,Nimbus Sans,
+Arimo,sans-serif`) is a list of family *names*, not files: it selects what the
+viewer already has and fetches nothing. The five named families share one set
+of advance widths by design (Arial was drawn to Helvetica's widths; Liberation
+Sans, Nimbus Sans and Arimo are metric-compatible replacements for one of the
+two), and the engine sizes every box from a built-in per-glyph table of that
+metric class, so a figure fits its text on a host that resolves the stack to
+any of them. The last entry, `sans-serif`, is a generic fallback and makes no
+such promise: on a host with none of the five named families (for example a
+minimal container with only DejaVu Sans) text can draw wider than its box, and
+a rendering host should install one metric-compatible family. No text is drawn
+in a `monospace` face. `style=` appears, and carries only `cursor:…` values from an
 enumerated list. Exactly one absolute URI appears in any markup region of any
 shipped artifact — `http://www.w3.org/2000/svg`, as the value of `xmlns` — and
 it is a **namespace name**, which no reader dereferences. `gate:safesvg`

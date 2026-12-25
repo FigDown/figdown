@@ -1,0 +1,51 @@
+# fuzz regression: P9 canvas bound, a group whose members alternate with other nodes
+figdown 0.7 block
+flow down
+group g "G"
+node n0
+node n1 in=g
+node n2
+node n3 in=g
+node n4
+node n5 in=g
+node n6
+node n7 in=g
+node n8
+node n9 in=g
+node n10
+node n11 in=g
+node n12
+node n13 in=g
+node n14
+node n15 in=g
+node n16
+node n17 in=g
+node n18
+node n19 in=g
+node n20
+node n21 in=g
+node n22
+node n23 in=g
+node n24
+node n25 in=g
+node n26
+node n27 in=g
+node n28
+node n29 in=g
+node n30
+node n31 in=g
+node n32
+node n33 in=g
+node n34
+node n35 in=g
+node n36
+node n37 in=g
+node n38
+node n39 in=g
+node n40
+node n41 in=g
+node n42
+node n43 in=g
+node n44
+node n45 in=g
+edge n0 -> n1

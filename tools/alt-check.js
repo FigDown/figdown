@@ -164,8 +164,8 @@ if (!total)
       'work not done.');
 
 if (findings.length) {
-  console.log('\nEMPTY/MISSING ALT — assertion E (design/accessibility-profile-proposal.md ' +
-              '§3.7, adopted ACCESSIBLE-TEXT-EMISSION) requires a non-empty alt on every artifact embed:');
+  console.log('\nEMPTY/MISSING ALT — assertion E (adopted ACCESSIBLE-TEXT-EMISSION) ' +
+              'requires a non-empty alt on every artifact embed:');
   for (const f of findings) console.log('  ' + f);
   console.log('\n  Write an alt that says what the figure is (host-profile §1.2: it SHOULD ' +
               'be the figure\'s `title`). An empty alt is permitted only where the same ' +

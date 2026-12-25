@@ -116,9 +116,10 @@ const EDIT_CLASSES = {
   },
   'label-same-length': {
     tier: 'contractual', pure: false,
-    promise: 'The engine measures text by CODEPOINT COUNT (`cw()`: every ASCII ' +
-             'codepoint is one unit), so a same-length ASCII relabel is the same ' +
-             'width to the layout. Nothing at all may move — this class is the ' +
+    promise: 'The engine measures text by per-glyph advance (`textW`), and this ' +
+             'relabel swaps every letter or digit for another with the same ' +
+             'advance, so it is the same width to the layout. Nothing at all ' +
+             'may move — this class is the ' +
              'instrument\'s own null hypothesis.',
   },
   'label-longer': {
@@ -281,21 +282,28 @@ function lastIdIndex(line, id) {
   return best;
 }
 
-// SAME-LENGTH TEXT SUBSTITUTION, escape-safe.
-// Each ASCII letter becomes x/X and each digit becomes 7; spaces, punctuation
-// and backslash escapes are left alone, and the character AFTER a backslash is
-// never touched, so `\n` stays a newline escape instead of becoming `\x`. The
-// result has exactly the codepoint count of the input, which is what the
-// engine's `cw()` measures — so the layout sees an identical width.
+// SAME-WIDTH TEXT SUBSTITUTION, escape-safe.
+// Each ASCII letter or digit becomes ANOTHER one with the same advance in the
+// engine's own table (taken through the shared text model, never restated);
+// spaces, punctuation and backslash escapes are left alone, and the character
+// AFTER a backslash is never touched, so `\n` stays a newline escape instead of
+// becoming `\x`. The result has the codepoint count AND the measured width of
+// the input, so the layout sees an identical width. (The engine measures per
+// glyph; a substitution that kept only the count would change the width.)
+const SAME_POOL = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 function sameLengthText(s) {
+  const E = require('../lib/text-model.js').engineText();
+  const swap = c => {
+    if (!/[A-Za-z0-9]/.test(c)) return c;
+    const w = E.glyphW(c.codePointAt(0), false);
+    for (const d of SAME_POOL) if (d !== c && E.glyphW(d.codePointAt(0), false) === w) return d;
+    return c;
+  };
   let out = '';
   for (let i = 0; i < s.length; i++) {
     const c = s[i];
     if (c === '\\') { out += c; if (i + 1 < s.length) { out += s[i + 1]; i++; } continue; }
-    if (c >= 'a' && c <= 'z') out += 'x';
-    else if (c >= 'A' && c <= 'Z') out += 'X';
-    else if (c >= '0' && c <= '9') out += '7';
-    else out += c;
+    out += swap(c);
   }
   return out;
 }

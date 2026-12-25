@@ -227,6 +227,15 @@ cell can no longer overwrite its neighbour's boundary and two adjacent marks
 both survive. A merged cell has no interior lines at all: both sides of every
 boundary it spans have the same owner, so nothing is emitted there.
 
+**Rule weights.** The rule under the last header tier is a 2 px
+stroke in a darker grey than the grid; the horizontal rules keep the grid colour
+at one pixel. A table of four columns or fewer draws its inner vertical rules
+in a lighter grey (its two outer sides keep the grid colour); a table of five or
+more columns, such as a state by event matrix or a row of frame fields, keeps the
+full grid at one weight. A table that carries its own `stroke=` keeps one weight
+and colour everywhere. A marked cell's ring is unchanged: it is drawn inside the
+cell, after the rules.
+
 Retired language-wide (`COLOUR-KEY-STATUS`): `color=`. It set the FILL
 in one era and the LABEL in another, and no engine can tell the
 two source files apart — so its diagnostic names BOTH eras and hands the
@@ -497,7 +506,7 @@ like data cells. **Not done:** punctuation line-breaking rules (kinsoku), hyphen
 and any limit on an `auto` column. **Rejected:** a `wrap` option (spends an
 option key for a thing `width` already says); wrapping `auto` columns at a
 maximum (changes documents that stated no width). The estimate is the engine's
-(see the glyph-width record in DECISIONS), so a wrap can come a little early in a
+(see `GLYPH-WIDTH-GROUND-TRUTH` in core section 9), so a wrap can come a little early in a
 narrow real font. Reopen if the real tables a downstream user supplies show `auto`
 columns that also need a limit.
 

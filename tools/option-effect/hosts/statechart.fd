@@ -1,0 +1,11 @@
+figdown 0.7 statechart
+title "T" # probe
+class k1 "K one" fill=#ff0000 stroke=#ff0000 style=dashed weight=thin
+class k2 "K two" fill=#00ff00 stroke=#0000ff style=dotted weight=thick
+class k3 "K three" # probe
+state i "IDLE" # probe
+state r "RUN" class=k1
+state w "WAIT" class=k2
+transition i -> r # probe
+transition r -> w class=k1
+transition w -> i class=k2

@@ -1,0 +1,7 @@
+# A node's description= is prose for the machine: the model must carry it.
+figdown 0.6 block
+node a "Parser" description="drops frames with bad CRC"
+node b "Lookup" note="drawn" description=""
+node c "Queue"
+edge a -> b
+edge b -> c

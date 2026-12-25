@@ -1,0 +1,200 @@
+# fuzz slow document: P10 render time, report only; dense statechart with every state pinned
+figdown 0.7 statechart
+flow right
+state n0 "a]]>b" shape=circle
+state n1 "&amp; & &lt;"
+state n2 "javascript:x" shape=cylinder
+state n3 "url(http://x)"
+state n4 shape=cylinder
+state n5 "&amp; & &lt;"
+state n6 "Short" shape=rounded
+state n7
+state n8
+state n9 shape=circle
+state n10 "javascript:x"
+state n11 "<script>alert(1)</script>"
+state n12 "é́́"
+state n13 "Short" shape=diamond
+state n14 ""
+state n15 "&amp; & &lt;"
+state n16 shape=diamond
+state n17 "中文標籤"
+state n18 "Short" shape=box
+state n19 "&amp; & &lt;"
+state n20 ""
+state n21 "tab	here"
+state n22 "😀😀"
+state n23 "A"
+state n24 "A"
+state n25 "中文標籤"
+state n26 "#hash"
+state n27 "Short" shape=cylinder
+state n28 "é́́"
+state n29 "" shape=cylinder
+state n30 "中文標籤"
+state n31
+state n32 "Short" shape=box
+state n33 "a]]>b"
+state n34 "javascript:x"
+state n35
+state n36 "tab	here"
+state n37
+state n38 "a]]>b" shape=ellipse
+state n39 "#hash" shape=ellipse
+state n40
+state n41 "a]]>b"
+state n42 "url(http://x)" shape=diamond
+state n43
+state n44 "#hash" shape=circle
+state n45 "😀😀"
+state n46
+state n47 "tab	here"
+state n48
+state n49 "A much longer label that keeps going past a node width"
+state n50 "\"quote"
+state n51 "url(http://x)"
+state n52 shape=box
+state n53 "url(http://x)"
+state n54 "中文標籤" shape=diamond
+state n55 "\"quote" shape=rounded
+state n56 "&amp; & &lt;"
+state n57
+state n58 shape=diamond
+transition n15 <-> n34 style=dashed
+transition n58 <- n32
+transition n34 <-[quote]- n5
+transition n5 <- n4
+transition n36 <-> n9
+transition n47 <- n17
+transition n7 -> n18
+transition n9 -- n45
+transition n8 -- n36
+transition n21 -[url(http://x)]-> n32
+transition n24 <-[中文標籤]-> n29
+transition n24 -[javascript:x]-> n16
+transition n30 <-[#hash]- n3
+transition n34 <-[#hash]-> n2
+transition n58 <-[quote]- n51 style=dashed
+transition n42 <-> n34
+transition n21 <- n31
+transition n10 -> n57
+transition n49 <-[<script>alert(1)</script>]-> n53
+transition n31 -> n0
+transition n28 <- n9
+transition n27 <- n31
+transition n58 <-[a>b]- n55 style=dashed
+transition n40 <-[Short]-> n17
+transition n10 -> n36
+transition n50 -> n28
+transition n47 -[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]- n52
+transition n8 -[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]-> n52
+transition n42 <-[Short]-> n56
+transition n14 <-> n0
+transition n32 <-[tab	here]-> n27
+transition n27 <- n0
+transition n57 <- n55
+transition n54 <- n4 style=dashed
+transition n56 -> n32 style=dashed
+transition n30 -[é́́]-> n38 style=dashed
+transition n2 -[Short]- n1
+transition n34 -> n42
+transition n51 -[javascript:x]-> n5 style=dashed
+transition n21 -[url(http://x)]- n3
+transition n3 <- n23
+transition n16 -> n15
+transition n27 <- n10
+transition n49 -[tab	here]- n33
+transition n15 -> n30 style=dotted
+transition n3 <-[a>b]- n3
+transition n28 -> n28 style=dotted
+transition n23 <-> n23 style=dotted
+transition n24 <-[tab	here]-> n23
+transition n12 <-> n38
+transition n28 -[url(http://x)]-> n33
+transition n17 -[&amp; & &lt;]- n42 style=dotted
+transition n24 <-[A much longer label that keeps going past a node width]- n27 style=dotted
+transition n24 <-[é́́]- n28
+transition n27 -> n25 style=dashed
+transition n22 -[quote]- n5
+transition n28 <-[A]-> n6 style=dashed
+transition n57 -[&amp; & &lt;]-> n9
+transition n35 <- n23
+transition n11 <- n38
+transition n22 -> n45
+transition n34 -> n40
+transition n34 <-> n34
+transition n48 -[tab	here]- n51 style=dotted
+transition n22 <-[two lines]- n46
+transition n49 <-[Short]-> n55
+transition n47 -[<script>alert(1)</script>]- n8
+transition n48 -- n8
+transition n47 <-[A much longer label that keeps going past a node width]- n13
+transition n7 <-[#hash]-> n52
+transition n40 <- n18
+transition n18 -- n55
+transition n24 -[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]-> n10 style=dashed
+transition n50 <-[<script>alert(1)</script>]- n29 style=dashed
+transition n19 <-[quote]- n33
+transition n39 -- n24
+transition n37 -> n22 style=dashed
+transition n29 -- n31
+layout
+pin n0 at=(84,219)
+pin n1 at=(34,282) width=92
+pin n2 at=(536,370)
+pin n3 at=(421,324) width=54
+pin n4 at=(257,503)
+pin n5 at=(109,344)
+pin n6 at=(87,284)
+pin n7 at=(500,388)
+pin n8 at=(585,431) width=60
+pin n9 at=(225,232)
+pin n10 at=(529,56)
+pin n11 at=(740,556)
+pin n12 at=(765,218)
+pin n13 at=(425,183)
+pin n14 at=(422,145)
+pin n15 at=(207,199)
+pin n16 at=(395,111) width=119
+pin n17 at=(565,382)
+pin n18 at=(632,424) width=115
+pin n19 at=(396,378) width=123
+pin n20 at=(676,183)
+pin n21 at=(658,56)
+pin n22 at=(318,292)
+pin n23 at=(470,320)
+pin n24 at=(80,387)
+pin n25 at=(12,144)
+pin n26 at=(145,247) width=104
+pin n27 at=(369,89)
+pin n28 at=(344,36)
+pin n29 at=(570,349)
+pin n30 at=(280,113)
+pin n31 at=(186,548)
+pin n32 at=(669,488)
+pin n33 at=(357,506)
+pin n34 at=(476,497)
+pin n35 at=(243,421)
+pin n36 at=(706,101)
+pin n37 at=(260,576)
+pin n38 at=(357,558)
+pin n39 at=(248,410) width=140
+pin n40 at=(173,115)
+pin n41 at=(381,277) width=44
+pin n42 at=(418,84)
+pin n43 at=(300,527)
+pin n44 at=(722,443)
+pin n45 at=(616,447)
+pin n46 at=(605,197)
+pin n47 at=(181,440) width=106
+pin n48 at=(699,479)
+pin n49 at=(760,201)
+pin n50 at=(705,331) width=181
+pin n51 at=(236,348)
+pin n52 at=(218,26)
+pin n53 at=(113,301)
+pin n54 at=(488,459)
+pin n55 at=(560,24)
+pin n56 at=(172,500)
+pin n57 at=(623,589)
+pin n58 at=(142,63)

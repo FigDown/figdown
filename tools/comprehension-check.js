@@ -584,7 +584,7 @@ function runFigure(qset, condition, readers, model, budget) {
         // The honest half. The room removes what the room can remove; the
         // harness still supplies environment facts to the model that nothing
         // here can strip, and item 50 proved one of them concretely.
-        harness_supplied_not_removed: 'the harness injects environment facts this room cannot strip — a running account identity was demonstrated by tools/genre-probe (design/engine-backlog.md item 50). Reader output is scrubbed at capture time; see `scrub`.',
+        harness_supplied_not_removed: 'the harness injects environment facts this room cannot strip — a running account identity was demonstrated by tools/genre-probe. Reader output is scrubbed at capture time; see `scrub`.',
       },
       integrity: {
         turns: res.num_turns,

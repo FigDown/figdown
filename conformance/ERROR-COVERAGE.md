@@ -48,14 +48,19 @@ rather than as prose: `err(<expr>, '<literal>')` call sites whose message
 is a single quoted string with no concatenation or interpolation, matched
 against the concatenated goldens. It is approximate in one known direction
 — stem matching can miss messages containing special characters — so treat
-a nonzero "uncovered" as a list to read, not a failure. As of 0.1 it
-reports exactly one, the residual item below.
+a nonzero "uncovered" as a list to read: each literal it reports belongs in
+the list below. `tools/error-coverage-check.js` (`gate:error-coverage`) fails
+when the computed set and that list differ.
 
 ## Uncovered / residual
 
 - `duplicate version header` — **effectively dead after multi-section `MULTI-FIGURE-DOCUMENTS`**
   (a second `figdown` opens a new section; it is no longer a line error).
   Keep the engine branch for single-section parseOne safety; no fixture needed.
+- `a keyword is written bare: figdown` — reachable; no fixture yet. A quoted
+  `"figdown"` header line raises it.
+- `z-index must be a number` — reachable; no fixture yet. A `plane` line with a
+  non-numeric `z-index=` in a `figdown 0.2 topology` document raises it.
 
 The audit heuristic previously listed edge form messages that **are** covered
 by `907-errors-edge-form` (stem matching can miss special characters).

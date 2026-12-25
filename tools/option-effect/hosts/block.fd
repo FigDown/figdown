@@ -1,0 +1,27 @@
+figdown 0.7 block
+# values: in=g2,g1
+title "T" # probe
+class k1 "K one" fill=#ff0000 stroke=#ff0000 style=dashed weight=thin
+class k2 "K two" fill=#00ff00 stroke=#0000ff style=dotted weight=thick
+class k3 "K three" # probe
+group g1 "G1" # probe
+group g2 "G2"
+group w1 "W1" class=k1
+group w2 "W2" class=k2
+node a "A"
+node b "B" in=g1
+node b2 "B2" in=g1
+node c "C" in=g2
+node p "P" # probe
+node n1 "N1" class=k1 in=w1
+node n2 "N2" class=k2 in=w2
+external x "X"
+edge a -> p # probe
+edge a -> b class=k1
+edge a -> b2 class=k2
+edge b -> c
+edge a -> n1
+edge a -> n2
+edge x -> a
+threshold "Cap" in=g1 offset=50% # probe
+band "Res" 20% in=g2 # probe

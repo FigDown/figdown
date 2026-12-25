@@ -31,7 +31,7 @@ npm test          # every gate, in order, with a pass/fail line each
 npm run gates:list # the enumeration alone, without running anything
 ```
 
-There are **43 gates**. Each note below is the tool's own
+There are **50 gates**. Each note below is the tool's own
 one-line description of itself, read out of its header comment, so a note cannot
 drift from the tool it describes; 10 are stated here instead, where the
 header's first line does not stand alone:
@@ -39,7 +39,7 @@ header's first line does not stand alone:
 | gate | command | what it asserts |
 |---|---|---|
 | `gate:conformance` | `node conformance/run.js` | FigDown v0.1 parser-conformance runner |
-| `gate:conformance-experimental` | `node conformance/run.js --experimental` | the same runner over `conformance/experimental/`, whose subject sits outside the v0.1 surface |
+| `gate:error-coverage` | `node tools/error-coverage-check.js` | the static error literals no golden contains are exactly the ones conformance/ERROR-COVERAGE.md lists as residual |
 | `gate:comment` | `node tools/comment-check.js --strict` | the gate over `.fd` PROSE, which the engine never reads |
 | `gate:editor` | `node tools/editor-check.js --strict` | the round-trip gate for everything the editor WRITES |
 | `gate:editor-sweep` | `node tools/editor-sweep.js` | every layout control of the editor, applied to every shipped figure and every conformance case, without a browser |
@@ -49,8 +49,11 @@ header's first line does not stand alone:
 | `gate:shape-unit` | `node tools/shape-unit.js` | unit checks of the engine's shape geometry: attach, sideSpan, borderPoint, lineHits |
 | `gate:strip` | `node tools/strip-check.js --strict` | the strip test — removing every layout line must leave a document that still parses, renders, and expresses the identical structure and relationships |
 | `gate:layout` | `node tools/layout-lint.js --strict examples figures tools/layout-lint-fixtures/b66-typed-title` | render-quality linter for FigDown figures |
+| `gate:strike` | `node tools/strike-check.js --strict` | the strike test: the set of outlined labels that a line crosses, that straddle a box border or that overlap another label, compared per figure |
+| `gate:ab-selftest` | `node tools/ab-compare.js --selftest` | compares two engine builds figure by figure over generated, directory or tracked .fd sources: identical or changed, and which way each drawing metric moved; the gate form is its selftest |
 | `gate:namespace` | `node tools/namespace-check.js --strict` | the layout NAMESPACE has one membership, and two places state it |
 | `gate:artifact` | `node tools/artifact-check.js --strict` | every `.svg` artifact must agree with the `.fd` it was built from |
+| `gate:render-bytes` | `node tools/build-svg.js --check examples figures` | every committed figure is what this engine draws now — each .fd under examples/ and figures/ is re-rendered with its recorded options and compared byte for byte with its .svg |
 | `gate:dist` | `node tools/dist-check.js --strict` | the gate `dist/` never had |
 | `gate:isolation` | `node tools/isolation-check.js --strict` | the FROZEN set must survive deletion of the EXPERIMENTAL set |
 | `gate:boundary` | `node tools/boundary-check.js --strict` | render-side check for boundary placement in pinned scenes |
@@ -62,6 +65,7 @@ header's first line does not stand alone:
 | `gate:legend` | `node tools/legend-check.js --strict` | FigDown legend gate — the legend must draw exactly the distinctions the figure makes, and no others |
 | `gate:registry` | `node tools/registry-check.js --strict` | the decision registry, checked in BOTH directions |
 | `gate:capability` | `node tools/capability-coverage.js --strict` | does the EXAMPLE CORPUS demonstrate every capability the language has? |
+| `gate:option-effect` | `node tools/option-effect.js --strict` | what is written is honoured or refused (gate:option-effect) |
 | `gate:archive` | `node tools/archive-check.js --strict` | the immutability gate |
 | `gate:standards` | `node tools/standards-check.js --strict` | the external-standard claims gate (gate:standards) |
 | `gate:plugin` | `node tools/plugin-check.js --strict` | the Claude Code plugin wrapper must stay a WRAPPER |
@@ -79,7 +83,10 @@ header's first line does not stand alone:
 | `gate:actor` | `node tools/actor-check.js --strict` | the conformance-class declaration is where CONFORMANCE-CLASS-LIST put it (core §0.2, both languages, all six classes, the closed-list statement, the label sentence and the maintainers-out-of-scope sentence), every party `spec/` calls *conforming* or *conformant* is one of those six classes or a declared label or a declared non-party, and every profile names core §0.2 and the class it binds — and it refuses to decide which class any given normative sentence binds, which is reading and is what the per-section audit core §0.2 schedules |
 | `gate:harness` | `node tools/harness-check.js --strict` | the language-agnostic harness contract is ALIVE: the conformance runner's subprocess mode still feeds a `.fd` on stdin, still compares an external command's stdout against the same goldens the in-process path uses, and still refuses a command that breaks a rule |
 | `gate:semantic` | `node tools/semantic-check.js --strict` | render-side MEANING oracles |
+| `gate:oracle-coverage` | `node tools/oracle-coverage.js --strict` | every drawn reading rule names the meaning oracle that holds it, or is counted as a gap |
+| `gate:fuzz` | `node tools/fuzz-check.js --strict` | seeded generated and hostile documents never break the library's contract or size bounds (gate:fuzz) |
 | `gate:check-mode` | `node tools/check-mode-check.js` | `build-svg.js --check` says what it promises to say |
+| `gate:runner` | `node tools/run-gates.js --selftest` | runs the `gate:*` scripts of package.json and times them; as `gate:runner` it tests itself on a scratch package |
 | `gate:reference` | `node tools/reference-gate.js` | makes tools/reference-coverage.js a GATE |
 
 ## 2. What the language promises, and where that is pinned
@@ -96,16 +103,16 @@ node conformance/run.js                  # the normative surface
 node conformance/run.js --experimental   # the corpus outside it
 ```
 
-- **236 normative fixtures**, 236 passing, 0 failing. This is the number that may
+- **237 normative fixtures**, 237 passing, 0 failing. This is the number that may
   be quoted as "the conformance suite" — `conformance/cases/`.
 - **100 experimental fixtures**, 100 passing, 0 failing (85 by genre, 48 by demoted construct, 33 both). They pin
   reference-engine behaviour and are required to pass, but their subject is
   outside the v0.1 surface, so a second implementation may skip the whole
   directory and still conform. The reason for each is recorded in
   `conformance/STATUS.txt`.
-- **336 fixtures run in total**, 336 passing, 0 failing.
+- **337 fixtures run in total**, 337 passing, 0 failing.
 
-The corpus on disk is **236** `.fd` files under `conformance/cases/` and **100**
+The corpus on disk is **237** `.fd` files under `conformance/cases/` and **100**
 under `conformance/experimental/` — the same counts the runner reports, so no fixture is present and unrun.
 
 Every audited engine-vs-spec deviation is written down in
@@ -174,8 +181,8 @@ The engine is one hand-edited file, `editor/figdown.html`; the other copies are
 generated from it and byte-gated against it. It stamps its own version into every
 artifact it builds, because the reproducibility promise is per-renderer-version.
 
-- `FIGDOWN_VERSION` — **`0.7.1`** (read from `editor/figdown.html`).
-- package version — **`0.7.1`**.
+- `FIGDOWN_VERSION` — **`0.7.2`** (read from `editor/figdown.html`).
+- package version — **`0.7.2`**.
 - engine copies present, each gated against that source copy — **4**: `editor/figdown.html`, `skill/figdown/figdown.html`, `dist/figdown.js`, `dist/figdown.mjs`.
 
 ## 4. What was measured rather than asserted
@@ -273,8 +280,8 @@ of `results.json` rather than restated:
 > ≥ 15 percentage points, OR mean rounds-to-success is lower by ≥ 0.5. Secondary
 > observable (not a criterion): adoption rate of engine-suggested coordinates.
 > If neither criterion is met the envelope is retracted or redesigned; the
-> result is recorded either way. (decisions/registry.md, copied verbatim —
-> UNCHANGED for the floor run.)
+> result is recorded either way. (Copied verbatim from the pre-registered
+> protocol — UNCHANGED for the floor run.)
 
 | floor (C1-C4, compound) | chains | first-round success | mean rounds to success | eventual success |
 |---|---:|---:|---:|---:|
@@ -310,8 +317,8 @@ down before any condition-`B` call; quoted out of `results.json`:
 > by ≥25 percentage points, AND B's normal-task valid-within-3-rounds rate is
 > not lower than A's by more than 10 points (non-inferiority). Otherwise the
 > clauses are retracted or redesigned; the result is recorded either way.
-> (decisions/registry.md, copied verbatim — amended after the aborted one-shot
-> run, before any condition-B call.)
+> (Copied verbatim from the pre-registered protocol — amended after the aborted
+> one-shot run, before any condition-B call.)
 
 | condition | normal tasks valid | mean rounds to valid | trap tasks reported truthfully |
 |---|---:|---:|---:|
@@ -360,7 +367,7 @@ visible to the walk.
 node tools/figdown-diff.js --selftest
 ```
 
-**42/42 selftest cases pass** from the files in the tree alone. A further 3
+**45/45 selftest cases pass** from the files in the tree alone. A further 3
 case(s) diff real revision pairs out of this repository's own history: they run
 where that history is reachable and are **skipped, never failed,** where it is not —
 a shallow CI checkout, or an export. They are excluded from the figure above so that

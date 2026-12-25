@@ -658,7 +658,7 @@ function main() {
   if (write) {
     const out = {
       instrument: 'layout-stability (ADV-9) — locality of a local edit',
-      axiom: 'LAYOUT-STABILITY (design/requirements-notes.md) / core §3 RENDERING-DETERMINISM "a local edit must change only the corresponding local region"',
+      axiom: 'LAYOUT-STABILITY / core §3 RENDERING-DETERMINISM "a local edit must change only the corresponding local region"',
       measured: new Date().toISOString().slice(0, 10),
       engine: path.relative(ROOT, engine.path),
       engine_sha256_12: engine.sha,
@@ -708,8 +708,10 @@ function main() {
     }
     const goneKeys = Object.keys(baseline.pairs).filter(k => !(k in pairs));
     console.log('');
-    console.log('RATCHET vs results.json (measured ' + baseline.measured + ', engine sha256:'
-              + baseline.engine_sha256_12 + ')');
+    console.log('RATCHET vs results.json (measured ' + baseline.measured + ', written against engine sha256:'
+              + baseline.engine_sha256_12 + ')'
+              + (baseline.engine_sha256_12 !== engine.sha
+                 ? ' (engine changed since; the ratchet compares outcomes)' : ''));
     if (regressions.length) {
       console.log('  REGRESSION — ' + regressions.length + ':');
       for (const r of regressions) console.log('    ' + r);

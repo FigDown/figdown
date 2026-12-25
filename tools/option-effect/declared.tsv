@@ -1,0 +1,5 @@
+genre	form	directive	key	allowed	reason	file	anchor
+sequence	-	pin	at	MODEL-ONLY	pin is accepted, parsed and ignored in this genre	spec/genres/experimental/sequence.md	accepted, parsed and IGNORED
+sequence	-	pin	width	MODEL-ONLY	pin is accepted, parsed and ignored in this genre	spec/genres/experimental/sequence.md	accepted, parsed and IGNORED
+sequence	-	pin	height	MODEL-ONLY	pin is accepted, parsed and ignored in this genre	spec/genres/experimental/sequence.md	accepted, parsed and IGNORED
+*	-	chart	type	NO-EFFECT	single legal value, equal to the default	spec/genres/table.md	`type=bar3d` is the only value

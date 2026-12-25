@@ -1,0 +1,14 @@
+genre	form	directive	key	verdict	repair
+sequence	-	lifeline	class	DANGLING-ACCEPTED	sequence class references
+sequence	-	message	class	DANGLING-ACCEPTED	sequence class references
+sequence	-	fragment	class	DANGLING-ACCEPTED	sequence class references
+sequence	-	operand	class	DANGLING-ACCEPTED	sequence class references
+sequence	-	state	class	DANGLING-ACCEPTED	sequence class references
+sequence	first-operand	operand	class	DANGLING-ACCEPTED	sequence class references
+sequence	-	operand	style	MODEL-ONLY	operand dash
+sequence	-	lifeline	in	MODEL-ONLY	scoped lifeline drawing
+sequence	first-operand	operand	stroke	MODEL-ONLY	line keys on a first operand
+sequence	first-operand	operand	style	MODEL-ONLY	line keys on a first operand
+sequence	first-operand	operand	class	MODEL-ONLY	line keys on a first operand
+timing	-	class	style	VALUES-SAME	class line keys on a waveform
+timing	-	class	weight	VALUES-SAME	class line keys on a waveform

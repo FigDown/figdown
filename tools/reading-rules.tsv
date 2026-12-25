@@ -1,0 +1,134 @@
+# Reading-rule registry: one row per normative reading sentence; see tools/README.md
+#gaps 44
+rule	genre	kind	source	ref	oracle	statement
+block.node.names-part	block	MODEL	spec/genres/block.md	SM.1	none	a node names a part; its label says what the part is and its shape carries no domain meaning
+block.edge.relation	block	MODEL	spec/genres/block.md	SM.2	none	an edge names a relation; operator and endpoint order are kept as written
+block.group.containment	block	MODEL	spec/genres/block.md	SM.3	none	containment is declared with `in=` and never inferred from geometry
+block.flow-rank.content	block	MODEL	spec/genres/block.md	SM.4	none	`flow` and `rank` are content; every layout-zone member carries no meaning
+block.position.meaningless	block	PROSE	spec/genres/block.md	SM.5	none	nothing means anything by virtue of where it was drawn
+block.flow.default	block	DRAWN	spec/genres/block.md	DEF.1	none	with no `flow` line, the source is drawn left of its target
+block.shape.default	block	DRAWN	spec/genres/block.md	DEF.2	none	a node with no `shape=` is drawn as a square-cornered box
+bitfield.break.sequence	bitfield	MODEL	spec/genres/bitfield.md	SM.1a	none	`break` adds, skips and reorders no bits
+bitfield.break	bitfield	DRAWN	spec/genres/bitfield.md	SM.1b	none	after `break` the next field starts at the left of a new row
+bitfield.numbering.placement	bitfield	DRAWN	spec/genres/bitfield.md	SM.2	none	`numbering=` never changes placement: under `lsb0` the first declared field is still drawn left
+bitfield.present.branch	bitfield	PROSE	spec/genres/bitfield.md	SM.3	none	offsets across a `present=` field are reported conditionally, never as one number
+bitfield.present.absent	bitfield	PROSE	spec/genres/bitfield.md	SM.4	none	an absent `present=` is no presence claim
+bitfield.fields.not-exhaustive	bitfield	PROSE	spec/genres/bitfield.md	SM.5	none	a field list that indicates repetition is not assumed complete
+bitfield.index.count	bitfield	MODEL	spec/genres/bitfield.md	SM.6a	none	`index=` with two literal ends states the element count; with one prose end the count is not in the document
+bitfield.index	bitfield	DRAWN	spec/genres/bitfield.md	SM.6b	none	`index=` draws at most two occurrences, the first and the last, with an elision mark between them when elements are skipped
+bitfield.star.length	bitfield	MODEL	spec/genres/bitfield.md	SM.7a	none	the length of a `*` field is not in the document
+bitfield.star	bitfield	DRAWN	spec/genres/bitfield.md	SM.7b	none	a `*` field is drawn to the end of its current word, and drawing resumes on the next row
+bitfield.span.one-field	bitfield	MODEL	spec/genres/bitfield.md	SM.8a	none	a field that spans rows is one field
+bitfield.span	bitfield	DRAWN	spec/genres/bitfield.md	SM.8b	none	a field wider than the row space left continues on the following rows, with its name written once
+bitfield.derive-from-model	bitfield	PROSE	spec/genres/bitfield.md	SM.9	none	bit quantities are derived from the model, never from the drawing
+bitfield.word.default	bitfield	DRAWN	spec/genres/bitfield.md	DEF.1	none	with no `word=`, a row is 32 bits wide
+bitfield.numbering.required	bitfield	MODEL	spec/genres/bitfield.md	DEF.2	none	`numbering=` has no default; a `bitfield` line without it is a line error
+table.mark.annotation	table	MODEL	spec/genres/table.md	SM.1	none	cell marks and the row highlight are annotations on grid addresses; the colour is presentation
+table.width-align.presentation	table	MODEL	spec/genres/table.md	SM.2	none	column width and alignment never change the grid
+table.grid.from-source	table	PROSE	spec/genres/table.md	SM.3	none	the grid is derived from the declared rows and span markers, not from the drawing
+table.align.data	table	DRAWN	spec/genres/table.md	DEF.1	none	data cells are left-aligned by default
+table.align.header	table	DRAWN	spec/genres/table.md	DEF.2	none	header cells are centred by default
+table.width.default	table	DRAWN	spec/genres/table.md	DEF.3	none	with no `width` line, every column is as wide as its own content needs
+flowchart.node.step	flowchart	MODEL	spec/genres/experimental/flowchart.md	SM.1	none	a node names one step
+flowchart.role	flowchart	MODEL	spec/genres/experimental/flowchart.md	SM.2	none	a role is a claim about the step, and an absent role is absent
+flowchart.flowline.transition	flowchart	MODEL	spec/genres/experimental/flowchart.md	SM.3	none	a flowline names one transition; operator and endpoint order are kept as written
+flowchart.branch.by-label	flowchart	PROSE	spec/genres/experimental/flowchart.md	SM.4	none	which branch fires is stated by the flowline labels and by nothing else
+flowchart.fanout.unstated	flowchart	PROSE	spec/genres/experimental/flowchart.md	SM.5	none	all-fire or one-fires is not assumed for a node with no role; a `decision` takes exactly one exit
+flowchart.layout.meaningless	flowchart	PROSE	spec/genres/experimental/flowchart.md	SM.6	none	`flow` and `rank` express reading order; the layout zone carries no meaning
+flowchart.flow.default	flowchart	DRAWN	spec/genres/experimental/flowchart.md	DEF.1	none	with no `flow` line, the source is drawn above its target
+flowchart.shape.default	flowchart	DRAWN	spec/genres/experimental/flowchart.md	DEF.2	none	a node with no role and no `shape=` is drawn as a square-cornered box
+sequence.lifeline.closed-set	sequence	MODEL	spec/genres/experimental/sequence.md	SM.1	none	every lifeline is a participant and the set is closed as drawn (the column order is DEF.1)
+sequence.message.occurrence	sequence	MODEL	spec/genres/experimental/sequence.md	SM.2a	none	every message is one occurrence, ordered by its source position (the drawn row order is DEF.2a)
+sequence.op.direction	sequence	DRAWN	spec/genres/experimental/sequence.md	SM.2b	sequence: `c -> s` points at the server lifeline, `c <- s` at the client	the arrowhead of `->` or `<-` is on the lifeline the message travels to
+sequence.op.bidirectional.one	sequence	MODEL	spec/genres/experimental/sequence.md	SM.3a	none	`<->` is one message, not two
+sequence.op.bidirectional	sequence	DRAWN	spec/genres/experimental/sequence.md	SM.3b	none	`<->` is drawn as one shaft with two heads
+sequence.op.undirected.refused	sequence	MODEL	spec/genres/experimental/sequence.md	SM.4	none	`--` is a line error
+sequence.state.free-text	sequence	PROSE	spec/genres/experimental/sequence.md	SM.5	none	a `state` name is quotable free text and never parsable
+sequence.fragment.kind	sequence	MODEL	spec/genres/experimental/sequence.md	SM.6a	none	`type=` states what kind of run the members are
+sequence.operand.guard	sequence	DRAWN	spec/genres/experimental/sequence.md	SM.6b	none	an operand's guard is drawn inside its fragment's frame, in its own compartment
+sequence.order.total	sequence	MODEL	spec/genres/experimental/sequence.md	SM.7	none	the order of occurrences is total
+sequence.no-elapsed-time	sequence	PROSE	spec/genres/experimental/sequence.md	SM.8	none	vertical distance states no duration
+sequence.no-implicit-concurrency	sequence	PROSE	spec/genres/experimental/sequence.md	SM.9	none	adjacent messages are ordered, not simultaneous, unless a `par` fragment says so
+sequence.no-failure-claim	sequence	PROSE	spec/genres/experimental/sequence.md	SM.10	none	failure, loss and retransmission are never concluded from the model
+sequence.no-activation-claim	sequence	PROSE	spec/genres/experimental/sequence.md	SM.11	none	no activation is concluded from adjacency (that none is drawn is DEF.6)
+sequence.no-identity	sequence	PROSE	spec/genres/experimental/sequence.md	SM.12	none	identical labels state no identity
+sequence.layout.meaningless	sequence	PROSE	spec/genres/experimental/sequence.md	SM.13a	none	nothing is concluded from the layout zone
+sequence.pin.inert	sequence	DRAWN	spec/genres/experimental/sequence.md	SM.13b	none	a `pin` line changes no coordinate of the drawing
+sequence.lifeline.order	sequence	DRAWN	spec/genres/experimental/sequence.md	DEF.1	sequence: the lifeline listed first is drawn left	the lifeline declared first is drawn leftmost
+sequence.message.order	sequence	DRAWN	spec/genres/experimental/sequence.md	DEF.2a	sequence: a later message is drawn lower	a message declared later is drawn lower
+sequence.state.row	sequence	DRAWN	spec/genres/experimental/sequence.md	DEF.2b	none	a `state` is drawn on its lifeline, in the row its position among messages and states gives it
+sequence.flow.refused	sequence	MODEL	spec/genres/experimental/sequence.md	DEF.3	none	`flow` is not a keyword of this genre
+sequence.rank.refused	sequence	MODEL	spec/genres/experimental/sequence.md	DEF.4	none	`rank` is not a keyword of this genre
+sequence.fragment-type.required	sequence	MODEL	spec/genres/experimental/sequence.md	DEF.5	none	`type=` on `fragment` is mandatory
+sequence.activation.none	sequence	DRAWN	spec/genres/experimental/sequence.md	DEF.6	none	no activation bar is drawn
+statechart.state.mode	statechart	MODEL	spec/genres/experimental/statechart.md	SM.1	none	every top-level `state` is a state
+statechart.transition.direction	statechart	MODEL	spec/genres/experimental/statechart.md	SM.2	none	the operator gives the direction of the state change; `--` states no transition reading
+statechart.inscription.free-text	statechart	PROSE	spec/genres/experimental/statechart.md	SM.3	none	a mid label is free text and never parsable
+statechart.self-transition.reading	statechart	PROSE	spec/genres/experimental/statechart.md	SM.4a	none	a self-transition means the event occurs and the machine stays
+statechart.self-loop	statechart	DRAWN	spec/genres/experimental/statechart.md	SM.4b	none	a self-transition is drawn as a loop that leaves and re-enters the same state
+statechart.closed-set	statechart	PROSE	spec/genres/experimental/statechart.md	SM.5	none	the state set is closed as drawn; an undrawn transition is not stated to be forbidden
+statechart.no-current-state	statechart	PROSE	spec/genres/experimental/statechart.md	SM.6	none	no current state is concluded
+statechart.no-initial-final	statechart	PROSE	spec/genres/experimental/statechart.md	SM.7	none	no initial or final state is concluded
+statechart.no-order	statechart	PROSE	spec/genres/experimental/statechart.md	SM.8	none	peer transitions have no order
+statechart.no-hierarchy	statechart	PROSE	spec/genres/experimental/statechart.md	SM.9	none	no hierarchy, region or history is concluded
+statechart.layout.meaningless	statechart	PROSE	spec/genres/experimental/statechart.md	SM.10	none	nothing is concluded from the layout zone
+statechart.no-identity	statechart	PROSE	spec/genres/experimental/statechart.md	SM.11	none	two `state` lines are two states, however identical their labels
+statechart.flow.default	statechart	DRAWN	spec/genres/experimental/statechart.md	DEF.1	none	with no `flow` line, the source is drawn left of its target
+statechart.shape.default	statechart	DRAWN	spec/genres/experimental/statechart.md	DEF.2	none	a `state` with no `shape=` is drawn rounded
+timing.gap.cycles	timing	MODEL	spec/genres/experimental/timing.md	SM.1a	none	`gap` removes and renumbers no cycle
+timing.gap	timing	DRAWN	spec/genres/experimental/timing.md	SM.1b	none	`gap <cycle>` draws a break marker at that cycle and omits no lane character
+timing.data.order	timing	DRAWN	spec/genres/experimental/timing.md	SM.2	timing: `=` data cells carry their `data=` names in order	`data=` names the `=` cells in order of appearance
+timing.values-from-source	timing	PROSE	spec/genres/experimental/timing.md	SM.3	none	signal values are read from the lane string, never from the waveform
+timing.alignment	timing	DRAWN	spec/genres/experimental/timing.md	DEF.1	none	cycle k of every signal is drawn at the same x
+topology.node.device	topology	MODEL	spec/genres/experimental/topology.md	SM.1	none	a node names a device or endpoint; its shape never encodes a device class
+topology.edge.link	topology	MODEL	spec/genres/experimental/topology.md	SM.2	none	an edge names a link; operator and endpoint order are kept as written
+topology.bundle.logical-link	topology	MODEL	spec/genres/experimental/topology.md	SM.3a	none	a `bundle` names one logical link over its members and states no traffic distribution
+topology.bundle.lasso	topology	DRAWN	spec/genres/experimental/topology.md	SM.3b	none	a `bundle` draws one mark enclosing exactly its member links
+topology.external.scope	topology	MODEL	spec/genres/experimental/topology.md	SM.4a	none	an `external` names something outside the figure's scope
+topology.external.undrawn	topology	DRAWN	spec/genres/experimental/topology.md	SM.4b	none	an `external` has no box; its label is drawn beside the open end of its edge
+topology.adjacency.meaningless	topology	PROSE	spec/genres/experimental/topology.md	SM.5	none	adjacency in the picture is not connectivity
+topology.flow.default	topology	DRAWN	spec/genres/experimental/topology.md	DEF.1	none	with no `flow` line, the source is drawn left of its target
+topology.shape.default	topology	DRAWN	spec/genres/experimental/topology.md	DEF.2	none	a node with no `shape=` is drawn as a square-cornered box
+scene.flow.right	scene	DRAWN	read/0.7/scene.md#The vocabulary, in one figure	-	block: `flow right` puts the source left of its target	`flow right` puts the source left of its target
+scene.flow.down	scene	DRAWN	read/0.7/scene.md#The vocabulary, in one figure	-	block: `flow down` puts the source above its target	`flow down` puts the source above its target
+scene.flow.left	scene	DRAWN	read/0.7/scene.md#The vocabulary, in one figure	-	block: `flow left` puts the source right of its target	`flow left` puts the source right of its target
+scene.flow.up	scene	DRAWN	read/0.7/scene.md#The vocabulary, in one figure	-	none	`flow up` puts the source below its target
+scene.op.direction	scene	DRAWN	read/0.7/reading.md#What you MAY conclude	-	block: `a -> b` ends its arrowhead on b, `c <- b` on c	`->` ends its arrowhead on the second endpoint and `<-` on the first
+scene.op.bidirectional	scene	DRAWN	read/0.7/reading.md#What you MAY conclude	-	none	`<->` draws an arrowhead at both ends
+scene.op.undirected	scene	DRAWN	read/0.7/reading.md#What you MAY conclude	-	none	`--` draws no arrowhead
+scene.label.ends	scene	DRAWN	read/0.7/scene.md#The vocabulary, in one figure	-	none	a `[tail]` label is drawn at the tail end and a `[head]` label at the head end
+scene.label.mid	scene	DRAWN	spec/core.md#14.3 F5	-	none	a mid label is nearer its own edge than any other edge (the layout gate measures a margin on the corpus, not on a constructed case)
+scene.style.dashed	scene	DRAWN	spec/core.md#5. Presentation attributes	-	block: `style=dotted` draws a dash, a plain edge does not	a `style=dotted` edge carries a dash pattern and a plain edge carries none
+scene.style.kinds	scene	DRAWN	spec/core.md#5. Presentation attributes	-	none	`dashed` and `dotted` draw two different dash patterns
+scene.fill.node	scene	DRAWN	read/0.7/scene.md#The vocabulary, in one figure	-	block: a node's own `fill=` paints that node only	a node's own `fill=` paints that node only
+scene.class.fill	scene	DRAWN	spec/genres/block.md#2.7 Semantic classes	-	block: a class fill paints its members and not the others	a class `fill=` paints its members and no other node
+scene.class.stroke	scene	DRAWN	read/0.7/scene.md#Field-tested pitfalls	-	none	a class `stroke=` paints its member edges and no other edge
+scene.class.weight	scene	DRAWN	read/0.7/scene.md#Field-tested pitfalls	-	none	`weight=thick` draws twice the default line of the member, `thin` half
+scene.class.legend	scene	DRAWN	spec/genres/block.md#2.7 Semantic classes	-	block: a class meaning is listed once in the legend, beside a swatch of the class fill	a class meaning is listed once in the legend, beside a swatch of the class paint
+scene.class.legend-line	scene	DRAWN	spec/genres/block.md#2.7 Semantic classes	-	legend: a line sample has the width and the dash of the line it stands for, in every genre	the line sample of a class has the stroke width and the dash of the line the class is drawn on
+scene.group.encloses	scene	DRAWN	spec/genres/block.md#2.2 Containment	-	block: a group's box encloses its members and not a node outside it	a group's box encloses its members and no other node
+scene.external.undrawn	scene	DRAWN	read/0.7/scene.md#What `group` and `external` claim here	-	none	an `external` draws no shape; its edge ends open
+scene.note.draws	scene	DRAWN	read/0.7/scene.md#The drawn annotation	-	none	`note=` draws its text, attributed to its carrier
+scene.description.no-ink	scene	DRAWN	spec/genres/block.md#A node may carry `description=`	-	block: a node description is a <title> in the node and draws no ink; it needs figdown 0.6; an edge refuses it	`description=` is a tooltip title in the node and draws no ink
+scene.rank.peers	scene	DRAWN	read/0.7/reading.md#What you MAY conclude	-	none	`rank a,b` puts a and b in one layer
+scene.edge.group-end	scene	DRAWN	read/0.7/scene.md#Field-tested pitfalls	-	none	an edge that names a group ends on the group's band, as one line
+scene.shape.outline	scene	DRAWN	read/0.7/scene.md#The vocabulary, in one figure	-	none	each `shape=` value draws its own outline
+scene.shape.cylinder	scene	DRAWN	read/0.7/scene.md#The vocabulary, in one figure	-	block: a cylinder is a filled outline path plus an open lid arc, both in the node stroke and dash; its label sits on the body under the cap	a cylinder is a body with an open lid, and its label sits under the cap
+scene.list.grid	scene	DRAWN	spec/genres/block.md#An edgeless list is drawn as a grid	-	block: a list of nodes with no edges is dealt into a grid, and a short list stays one lane	a long list with no edges is dealt into a grid and a short one stays one lane
+scene.node.width-wraps	scene	DRAWN	spec/genres/block.md#A node with an explicit width wraps its label	-	block: a node with an explicit width wraps its label inside it and grows; with no width it stays one line	an explicit node width wraps the label inside it
+topology.port.marker	topology	DRAWN	spec/genres/experimental/topology.md#Interface labels are drawn as PORT MARKERS	-	none	`[tail]` and `[head]` labels are drawn inside the device box, where the link crosses its border
+sequence.fragment.encloses	sequence	DRAWN	spec/genres/experimental/sequence.md#`fragment` is a PARTIAL borrow	-	sequence: a fragment frame encloses the messages inside it and not those before or after	a fragment frame encloses its own messages and no other
+sequence.note.column	sequence	DRAWN	spec/genres/experimental/sequence.md#`note=` draws in a note column	-	none	an element's `note=` is drawn in the note column, right of all other ink, in its element's row
+bitfield.numbering.ruler	bitfield	DRAWN	spec/genres/bitfield.md#Semantic model (normative	-	bitfield: `msb0` numbers the ruler 0 up from the left, `lsb0` counts down to 0	the ruler ascends from 0 under `msb0` and descends to 0 under `lsb0`
+bitfield.field.order	bitfield	DRAWN	spec/genres/bitfield.md#Semantic model (normative	-	bitfield: the first field is drawn left of the second, and width follows the bit count	fields are drawn left to right in declaration order, with width proportional to the bit count
+bitfield.present	bitfield	DRAWN	spec/genres/bitfield.md#Conditional presence: `present=`	-	none	a field with `present=` is drawn dashed with its caption
+table.highlight.row	table	DRAWN	spec/genres/table.md#The row mark is `mark=highlight`	-	table: `mark=highlight` tints the marked row and no other	`mark=highlight` tints the marked row and no other
+table.merge.left	table	DRAWN	spec/genres/table.md#The colspan is the token `<<`	-	table: `<<` merges the cell into the one on its left	`<<` merges the cell into the one on its left
+table.header.tier	table	DRAWN	spec/genres/table.md#Row types	-	table: header tier is drawn above the body	the header tier looks different from the body
+table.width.wrap	table	DRAWN	spec/genres/table.md#Complete vocabulary (normative)	-	table: an explicit column width wraps its text inside the column, an `auto` column does not	an explicit column width wraps its text inside the column and an `auto` column does not
+timing.clock.phase	timing	DRAWN	spec/genres/experimental/timing.md#Lane alphabet	-	timing: `p` is high first and low second, `n` is the mirror	`p` is high first and low second, and `n` is the mirror
+timing.level	timing	DRAWN	spec/genres/experimental/timing.md#Lane alphabet	-	timing: level `1` is drawn above level `0`	level `1` is drawn above level `0`
+timing.class.stroke	timing	DRAWN	spec/genres/experimental/timing.md#The `timing` genre's own vocabulary	-	timing: a class stroke paints the wave of the signal that joins it, not its neighbour	a class `stroke=` paints the wave of its member signal only
+chart.axes	chart	DRAWN	spec/genres/table.md#Complete vocabulary (normative)	-	none	a chart reads table rows as X, columns as Y and numeric cells as Z
+diagnostics.overlap	diagnostics	DRAWN	spec/core.md#8. Error model	-	block: pinned boxes that intersect warn, boxes that are clear do not, and the figure is drawn either way	pinned boxes that intersect give one warning and the figure is still drawn
+diagnostics.suggestion	diagnostics	DRAWN	spec/core.md#8. Error model	-	diagnostics: a mistyped id names the one nearest id, a tie or a one-letter id names none	a mistyped id names the one nearest id, and a tie or a one-letter id names none

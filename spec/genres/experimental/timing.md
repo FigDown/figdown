@@ -147,6 +147,17 @@ boundary, and no edge is drawn on either side of one. Until 0.5 a
 `p` or `n` cell drew an edge after any cell, and a `0` or `1` cell drew
 none after `p` or `n`.
 
+**Time grid, gap and unknown spans.** A dotted hairline in the
+group-outline grey marks every cycle boundary, from the top of the first lane to
+the bottom of the last, behind every wave and box. A run of `x` cells (an `x`
+and any `.` after it) is one hatched box with one outline, not one box per
+cycle. A `gap` is drawn per lane, on its cycle boundary: the lane is empty over a
+slot 10 px wide, a wave stops at the slot's two edges (a level step inside the
+slot is not drawn), a box that crosses it is two boxes (a data label sits in the
+wider piece), and two short slanted strokes 4 px apart mark the cut. A lane
+that ends before the gap has no mark. None of this changes what a cycle means:
+cycle positions, edges and the model are as above.
+
 **`2`–`9` were RETIRED (`TIMING-LANE-ALPHABET`).** WaveDrom's schema defines `2`
 as "value with color 2" … `9` as "value with color 9" and `=` as "value
 (default color 2)" — so `=` and `2` are the SAME brick differing only in a

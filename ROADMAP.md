@@ -12,7 +12,7 @@ below binds by virtue of appearing on this page.
 
 ## Where the language is
 
-`figdown 0.5` — a preview, and it says so in normative text (core §13.1).
+A preview, and it says so in normative text (core §13.1).
 Three genres are **NORMATIVE**, inside the v0.1 conformance surface and the
 compatibility promise: `block`, `bitfield`, `table`. Five are **EXPERIMENTAL**
 and may still change or be withdrawn: `topology`, `flowchart`, `timing`,
@@ -27,7 +27,7 @@ experimental genre with a completed vocabulary-source survey and a verdict
 
 ## The road to 1.0
 
-The gate is 23 criteria across five groups, each separately rulable, written
+The gate is a list of criteria in five groups, each separately rulable, written
 down in decisions/registry.md. That
 document is the authority; this page does not restate its scoreboard as a
 number, because a number copied here is a number that can go stale where

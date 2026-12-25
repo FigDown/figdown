@@ -93,7 +93,7 @@ const ROOT = path.join(__dirname, '..');
 const STRICT = process.argv.includes('--strict');
 const VERBOSE = process.argv.includes('--verbose');
 const badOpt = process.argv.slice(2).find(a => a.startsWith('-') && !['--strict', '--verbose'].includes(a));
-if (badOpt) { console.error('safe-svg-check: unknown option ' + badOpt + '\nusage: node tools/safe-svg-check.js [--strict] [--verbose]'); process.exit(2); }
+if (require.main === module && badOpt) { console.error('safe-svg-check: unknown option ' + badOpt + '\nusage: node tools/safe-svg-check.js [--strict] [--verbose]'); process.exit(2); }
 
 // ── the closed output vocabulary ─────────────────────────────────────────────
 // THIS IS THE MEASURED SET, NOT A WISH LIST — but the two halves of the
@@ -386,6 +386,10 @@ function walk(dir, ext, acc) {
 }
 const rel = p => path.relative(ROOT, p);
 
+// Everything below runs only as a command; `require` gets the scanner and the
+// assertions above, exported at the end, and prints nothing.
+if (require.main === module) {
+
 console.log('safe-svg-check — the Safe SVG profile (core §15)');
 console.log('  A scannable  B elements  C attributes  D no fetch  E one URI  F roundtrip');
 console.log('');
@@ -399,18 +403,17 @@ const fail = m => { failures++; console.log('  FAIL  ' + m); };
 //
 // Until this entry the corpus was `examples/` + `figures/` — 60 artifacts —
 // and that is exactly the shape of a gate that measures where it already
-// knows the answer. `decisions/registry.md` measured what
+// knows the answer. A measurement then showed what
 // the two-directory scope could not see: a 21st `data-*` name, `data-message`,
-// on 39 `<line>` elements across 4 COMMITTED artifacts in
-// `design/sequence-poc/`, written by a fork of the reference engine and
+// on 39 `<line>` elements across 4 COMMITTED prototype
+// artifacts, written by a fork of the reference engine and
 // policed by nothing. The tree was failing a rule the project believed it
 // held, and the reason nobody knew is that no gate had ever looked.
 //
 // The corpus is now `git ls-files '*.svg'`: everything this repository
 // COMMITS, which is the honest scope for a claim about what the project
 // ships. Tracked-ness is the test rather than a directory list because
-// untracked working material (`design/prototypes/bench/`, the ignored
-// private exchange areas `.gitignore` names) is not something this
+// untracked working material (whatever `.gitignore` names) is not something this
 // repository publishes, and a filesystem walk would have to re-encode
 // `.gitignore` by hand to say so. If `git` cannot answer, the gate exits 2
 // rather than falling back to a smaller corpus — a gate that silently
@@ -433,8 +436,8 @@ const fail = m => { failures++; console.log('  FAIL  ' + m); };
 //   counter-example. The `.valid.svg` fixtures are ordinary renderer output
 //   and stay IN the corpus.
 //
-//   RULED_DERIVED — the four artifacts §8.3 found, now RULED (UNREPRODUCIBLE-ARTIFACT-DISPOSITION,
-//   2026-08-23; decisions/registry.md): each row pins the file, the
+//   RULED_DERIVED — the four artifacts that measurement found, now RULED
+//   (UNREPRODUCIBLE-ARTIFACT-DISPOSITION, 2026-08-23): each row pins the file, the
 //   single foreign attribute name, and its exact occurrence count, and the
 //   gate FAILS if a row's file is missing, if its count moves, or if the file
 //   carries any finding other than that one name. So the exclusion cannot
@@ -442,9 +445,8 @@ const fail = m => { failures++; console.log('  FAIL  ' + m); };
 //   category with its ground stated, the same protection the quarantine it
 //   replaces had, not a wider one. It is BY EXPLICIT FILE PATH, never a
 //   directory glob, because a glob would silently absorb a future defect
-//   placed anywhere under `design/sequence-poc/`. The ground: the four
-//   artifacts were built by a FORKED engine (`design/sequence-poc/
-//   make-poc-engine.py`, `0.3+sequence-poc`), the reference engine
+//   placed anywhere beside them. The ground: the four artifacts were built
+//   by a FORKED engine (`0.3+sequence-poc`), the reference engine
 //   emits no `data-message` and the `sequence` genre still has no renderer at
 //   all, so `data-message` is NOT a FigDown emission and MUST NOT be added to
 //   `ATTRS`. Under spec/host-profile.md §5 (LAYER-EXTENSION-DOORS) a party that ADDS to the
@@ -459,7 +461,7 @@ const fail = m => { failures++; console.log('  FAIL  ' + m); };
 //
 //   A ROW WHOSE WHOLE DIRECTORY IS ABSENT IS INAPPLICABLE, NOT DRIFT
 //   (2026-08-28). "The row's file is missing" was one question, and it has
-//   two different answers. `design/` is a SOURCE-ONLY directory: the publish
+//   two different answers. Their directory is a SOURCE-ONLY one: the publish
 //   pipeline does not carry it, so in the published tree the four rows name
 //   files that are absent BY CONSTRUCTION, and the gate failed there four
 //   times for a tree that had removed nothing. So when a row's file is not in
@@ -473,7 +475,7 @@ const fail = m => { failures++; console.log('  FAIL  ' + m); };
 //   it did before.
 //
 //   THIS IS WHY THE NEW BRANCH IS SAFE: the row still fails whenever its
-//   directory is present, and in the SOURCE repository `design/` always is —
+//   directory is present, and in the SOURCE repository it always is —
 //   so deleting one of the four artifacts fails there exactly as it always
 //   has, and the only thing this branch can excuse is a tree that never
 //   carried the directory at all. The alternative, a published-only variant
@@ -488,16 +490,17 @@ const NOT_RENDERER_OUTPUT = [
          'tools/a11y-check.js has invalid input to reject (core §15.2 — the ' +
          'profile binds the RENDERER, not every file claiming to be an artifact)' },
 ];
+const POC = 'design/sequence-poc/';
 const RULED_DERIVED = [
-  { file: 'design/sequence-poc/1-bfd-handshake.svg',  attr: 'data-message', n: 6 },
-  { file: 'design/sequence-poc/2-widevine-cdm.svg',   attr: 'data-message', n: 13 },
-  { file: 'design/sequence-poc/3-two-cdms.svg',       attr: 'data-message', n: 16 },
-  { file: 'design/sequence-poc/4-tls13-handshake.svg', attr: 'data-message', n: 4 },
+  { file: POC + '1-bfd-handshake.svg',  attr: 'data-message', n: 6 },
+  { file: POC + '2-widevine-cdm.svg',   attr: 'data-message', n: 13 },
+  { file: POC + '3-two-cdms.svg',       attr: 'data-message', n: 16 },
+  { file: POC + '4-tls13-handshake.svg', attr: 'data-message', n: 4 },
 ];
 const RULED_DERIVED_WHY =
   'foreign data-* written by a FORK of the reference engine ' +
-  '(design/sequence-poc/make-poc-engine.py, 0.3+sequence-poc). RULED ' +
-  '(LAYER-EXTENSION-DOORS, UNREPRODUCIBLE-ARTIFACT-DISPOSITION; design/sequence-poc/README.md): a party that ADDS to the ' +
+  '(0.3+sequence-poc). RULED ' +
+  '(LAYER-EXTENSION-DOORS, UNREPRODUCIBLE-ARTIFACT-DISPOSITION): a party that ADDS to the ' +
   'artifact data-* namespace has produced a DERIVED FILE, not a publishable ' +
   'FigDown artifact — kept as the sequence PoC\'s only visual evidence, ' +
   'excluded from the profile the way core §15.2 says an .svg written by ' +
@@ -522,7 +525,7 @@ if (!committed.length) {
 // Does this tree track ANY file under `dir`? Asked with the SAME authority
 // the corpus is built from — `git ls-files`, never a filesystem stat — so
 // the answer means "tracked in THIS tree" and untracked working material
-// (`design/prototypes/bench/`, the ignored private exchange areas) cannot
+// cannot
 // forge a directory into existence. If git cannot answer, the gate exits 2
 // for the same reason the corpus query does: guessing here would either
 // excuse a real deletion or fail a tree that never had the directory.
@@ -743,3 +746,7 @@ if (failures) {
 console.log('CLEAN — no script, no event handler, no foreignObject, no external reference.');
 if (!STRICT && VERBOSE) console.log('(--strict changes nothing here: every assertion is fatal.)');
 process.exit(0);
+
+} // require.main === module
+
+module.exports = { judge, scan, ELEMENTS, ATTRS };

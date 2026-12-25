@@ -30,7 +30,7 @@
 // The subprocess path covers the PARSER class only — model goldens and error
 // goldens. Geometry goldens are the RENDERER's (core §8's geometry-time
 // errors, raised by render(), not parse()), and the determinism self-check and
-// the five engine property tests below all need in-process access to the
+// the engine property tests below all need in-process access to the
 // reference engine, so all of them are skipped and the skip is REPORTED rather
 // than absorbed. `--update` is refused in subprocess mode: goldens are minted
 // by the reference engine and by nothing else.
@@ -114,7 +114,7 @@ function loadEngine() {
   const end = h.indexOf('// 3. UI');
   if (start < 0 || end < 0) throw new Error('cannot locate engine in ' + ENGINE);
   const factory = new Function(h.slice(start, end) +
-    '\nreturn {parse, render, stackSectionSvgs, normaliseNumbers, tokenize, findComment, OPT_KEYS, LANE_RE:/^[01pnx=.]+$/, TK};');
+    '\nreturn {parse, render, stackSectionSvgs, normaliseNumbers, tokenize, findComment, OPT_KEYS, LANE_RE:/^[01pnx=.]+$/, TK, glyphW, textW, textWMax, fitW, wrapToPx, inkBoxOf, lineH, contrastRatio, textEl};');
   return factory();
 }
 
@@ -329,14 +329,30 @@ function assertGroupEndpointEdge(engine) {
       const m = svg.match(new RegExp('<g data-node="' + id + '"[^>]*>\\s*<rect x="([-\\d.]+)" y="([-\\d.]+)" width="([-\\d.]+)" height="([-\\d.]+)"'));
       return m ? { x0: +m[1], y0: +m[2], x1: +m[1] + +m[3], y1: +m[2] + +m[4] } : null;
     };
+    // A shaft stops inside its arrowhead, so the point on the border is the head's
+    // tip: an end that a head covers (within the head's length of its tip, on the
+    // head's axis) is read as that tip.
+    const headList = [...svg.matchAll(/<path d="M(-?[\d.]+) (-?[\d.]+) L(-?[\d.]+) (-?[\d.]+) L(-?[\d.]+) (-?[\d.]+) z"/g)].map(h => {
+      const v = h.slice(1, 7).map(Number), bx = (v[2] + v[4]) / 2, by = (v[3] + v[5]) / 2, len = Math.hypot(bx - v[0], by - v[1]);
+      return { tip: [v[0], v[1]], len, ux: (bx - v[0]) / len, uy: (by - v[1]) / len };
+    });
+    const tipOf = (p, next) => {
+      const sx = next[0] - p[0], sy = next[1] - p[1], sl = Math.hypot(sx, sy) || 1;
+      for (const h of headList) {
+        const dx = p[0] - h.tip[0], dy = p[1] - h.tip[1], t = dx * h.ux + dy * h.uy;
+        if (t >= -0.05 && t <= h.len + 1.5 && Math.abs(dx * h.uy - dy * h.ux) <= 0.6 && (sx * h.ux + sy * h.uy) / sl >= 0.99) return h.tip;
+      }
+      return p;
+    };
+    const withTips = r => r.length < 2 ? r : [tipOf(r[0], r[1])].concat(r.slice(1, -1), [tipOf(r[r.length - 1], r[r.length - 2])]);
     const pts = line => {
       let m = svg.match(new RegExp('<line data-edge="' + line + '" x1="([-\\d.]+)" y1="([-\\d.]+)" x2="([-\\d.]+)" y2="([-\\d.]+)"'));
-      if (m) return [[+m[1], +m[2]], [+m[3], +m[4]]];
+      if (m) return withTips([[+m[1], +m[2]], [+m[3], +m[4]]]);
       m = svg.match(new RegExp('<path data-edge="' + line + '" d="([^"]+)"'));
       if (!m) return null;
       const n = m[1].match(/-?\d+(\.\d+)?/g).map(Number), r = [];
       for (let i = 0; i + 1 < n.length; i += 2) r.push([n[i], n[i + 1]]);
-      return r;
+      return withTips(r);
     };
     const G = band('g'), H = band('h');
     if (!G || !H) { bad.push(flow + ': a band is not drawn'); continue; }
@@ -401,8 +417,8 @@ function assertGroupEndpointEdge(engine) {
 // so a `.geometry.txt` golden would be absent, and the model is unchanged.
 //
 // THE PROPERTY. Under `flow down`, in topology, flowchart and statechart, the
-// gap between the two boxes is at least the label's drawn width (5.5 px per
-// character at 11 px is below any width the engine draws) and the label's
+// gap between the two boxes is at least the label's drawn width (the engine's
+// own measured width of the label at the label size) and the label's
 // centre lies inside the gap. One control: the same figure with no label
 // keeps its old 56 px gap, so the room is asked for by the label alone.
 function assertSameRankLabelClear(engine) {
@@ -429,7 +445,7 @@ function assertSameRankLabelClear(engine) {
   for (const g of ['topology', 'flowchart', 'statechart']) {
     const w = gapOf(fig(g, LBL)), c = gapOf(fig(g, null));
     if (w.err || c.err) { bad.push(g + ': the property figure no longer parses: ' + (w.err || c.err)); continue; }
-    const need = LBL.length * 5.5;
+    const need = engine.textW(LBL, engine.TK.fsLabel, false);
     if (!(w.hi - w.lo >= need)) bad.push(g + ': gap ' + (w.hi - w.lo).toFixed(1) + ' px under a label of at least ' + need + ' px');
     if (w.lx === null || !(w.lx > w.lo && w.lx < w.hi)) bad.push(g + ': the label is not centred in the gap (x ' + w.lx + ')');
     if (Math.abs((c.hi - c.lo) - 56) > 0.01) bad.push(g + ': the unlabelled control moved, gap ' + (c.hi - c.lo).toFixed(1) + ' px (want 56)');
@@ -453,7 +469,7 @@ function assertSameRankLabelClear(engine) {
 // takes its own slot along the run.
 //
 // THE PROPERTY. With three and with five such links, no two label boxes
-// overlap (5.5 px per character, 11 px line box: smaller than drawn), and
+// overlap (measured label width, 11 px line box), and
 // every label lies between the two node boxes. One or two links keep the
 // default placement and are not asserted here.
 // 0.5 — the header is required (core §1), including in a text with
@@ -473,6 +489,39 @@ function assertHeaderRequired(engine) {
   if (errs && errs.length) bad.push('comments before a header must stay legal: ' + JSON.stringify(errs));
   if (bad.length) {
     console.error('HEADER-REQUIRED VIOLATION (core §1):\n  ' + bad.join('\n  '));
+    process.exit(1);
+  }
+}
+
+// Measured text: the engine sizes every box from a per-glyph advance table of the
+// Helvetica/Arial metric class, in 1/1000 em. The conformance suite has model and
+// error goldens only, so the table is pinned here as an engine property test: a
+// regeneration of the table, or a change to a fallback class, moves these numbers.
+function assertMeasuredText(engine) {
+  const bad = [];
+  const w = (s, fs, b) => engine.textW(s, fs, !!b);
+  const vec = [
+    ['ADMINDOWN', 13, 0, 83.04], ['Read the L2 header', 13, 0, 114.91],
+    ['IPv4 checksum OK?', 13, 0, 117.77], ['Check IPv4 header', 12, 1, 106.72],
+    ['0x0800 IPv4', 11, 0, 61.15], ['rx Init, rx Up', 11, 0, 59.29],
+    ['State catalog', 13, 1, 80.91], ['illicit', 13, 0, 24.54], ['WWW', 13, 0, 36.82],
+    ['\u5c01\u5305', 13, 0, 26.00], ['a\u0301', 13, 0, 7.23]];
+  for (const [s, fs, b, want] of vec)
+    if (Math.abs(w(s, fs, b) - want) > 0.005) bad.push(JSON.stringify(s) + ' at ' + fs + (b ? ' bold' : '') + ': ' + w(s, fs, b) + ' (want ' + want + ')');
+  // classes outside the table: emoji 1.245 em, ideograph 1.000 em, symbol range 1.000 em, other letters 0.600 / 0.640 em
+  if (engine.glyphW(0x1F600, false) !== 1245) bad.push('emoji advance');
+  if (engine.glyphW(0x5C01, false) !== 1000) bad.push('ideograph advance');
+  if (engine.glyphW(0x2B50, false) !== 1000) bad.push('symbol-range advance');
+  if (engine.glyphW(0x0531, false) !== 600 || engine.glyphW(0x0531, true) !== 640) bad.push('default advance');
+  if (engine.glyphW(0x0301, false) !== 0) bad.push('combining mark advance');
+  // a container carries the margin once, a collision box never
+  if (Math.abs(engine.fitW('ADMINDOWN', 13, false) - 84.7) > 0.005) bad.push('fitW margin: ' + engine.fitW('ADMINDOWN', 13, false));
+  if (engine.textWMax('ab\nWWW', 13, false) !== w('WWW', 13)) bad.push('textWMax is not the widest line');
+  // wrapping measures in pixels and never loses text
+  const wrapped = engine.wrapToPx('alpha beta gamma delta', 60, 13, false).split('\n');
+  if (wrapped.length < 2 || wrapped.join(' ') !== 'alpha beta gamma delta') bad.push('wrapToPx: ' + JSON.stringify(wrapped));
+  if (bad.length) {
+    console.error('MEASURED TEXT VIOLATION:\n  ' + bad.join('\n  '));
     process.exit(1);
   }
 }
@@ -573,7 +622,7 @@ function assertBareCr(engine) {
 }
 
 function assertSequenceNotes(engine) {
-  // sequence (DQ): note= on each of the five elements draws in
+  // sequence: note= on each of the five elements draws in
   // the note column, naming its kind and target, inside the canvas; a
   // self-message `<->` has two heads like any `<->`; `[tail]`/`[head]` are a
   // line error.
@@ -608,7 +657,7 @@ function assertSequenceNotes(engine) {
 }
 
 function assertSequenceMargin(engine) {
-  // sequence (DR): the canvas ends a margin past the rightmost
+  // sequence: the canvas ends a margin past the rightmost
   // ink. A last-column self-message label and a one-column fragment caption
   // are both counted in that ink; until this version their room was also
   // reserved a second time, and the right margin grew by the label's width.
@@ -653,7 +702,7 @@ function assertGroupRankHint(engine) {
 }
 
 function assertStatePillClears(engine) {
-  // sequence (GJ): a `state` pill is centred on its lifeline and
+  // sequence: a `state` pill is centred on its lifeline and
   // as wide as its name, so the lifelines beside it must sit at least half a
   // pill away; until this version a long state on the middle of three
   // lifelines painted over both neighbours. Lifelines are the dashed <line>s.
@@ -690,7 +739,7 @@ function assertLabelsInside(engine) {
   const arrows = [...seq.matchAll(/<line data-edge="\d+" x1="[\d.]+" y1="([\d.]+)"/g)].map(m => parseFloat(m[1]));
   const labels = [...seq.matchAll(new RegExp('<text x="[\\d.]+" y="([\\d.]+)" font-size="' + reNum(engine.TK.fsLabel) + '" text-anchor="middle" fill="' + engine.TK.text + '"', 'g'))].map(m => parseFloat(m[1]));
   if (!(labels[1] - engine.TK.fsLabel * 0.8 > arrows[0] + 2)) bad.push('four-line message label (top ' + labels[1] + ') reaches the arrow above (' + arrows[0] + ')');
-  const pillH = num(new RegExp('<rect [^>]*height="([\\d.]+)" rx="' + engine.TK.seq.rPill + '"'), seq);
+  const pillH = num(new RegExp('<rect [^>]*height="([\\d.]+)" rx="[\\d.]+" fill="' + engine.TK.seq.pillFill + '"'), seq);
   if (!(pillH >= 2 * engine.TK.fsLabel * 1.3)) bad.push('two-line state pill is ' + pillH + ' px tall');
   const frameY = num(new RegExp('<rect x="[\\d.]+" y="([\\d.]+)" width="[\\d.]+" height="[\\d.]+" fill="none" stroke="' + engine.TK.seq.frame + '"'), seq);
   const capY = num(new RegExp('<text x="[\\d.]+" y="([\\d.]+)" font-size="' + reNum(engine.TK.fsGuard) + '" text-anchor="start" fill="' + engine.TK.seq.guard + '"'), seq);
@@ -732,7 +781,7 @@ function assertStackKeepsText(engine) {
 }
 
 function assertGroupPushNoCover(engine) {
-  // group push (BP): two non-members inside one band used to be
+  // group push: two non-members inside one band used to be
   // pushed onto each other — refused as "completely over" under flow down/up,
   // drawn overlapping under right/left. Every flow must draw, with no two
   // node boxes overlapping.
@@ -869,15 +918,15 @@ function assertGroupBandCorners(engine) {
   // block genre: a band that meets its group's
   // edge must not show square corners outside the group's rounded corner. The
   // Safe SVG profile has no clipping, so the corners on that edge are rounded
-  // with r = min(10, band thickness) in a <path>; a band that touches no edge
+  // with r = min(the group's own radius, band thickness) in a <path>; a band that touches no edge
   // of the group stays a plain <rect>.
   const bad = [];
   const cases = [
-    ['up 0..15 -> two arcs, r 10', 'band "B" 15% in=pool extend=up', 2, 10],
-    ['down 0..15 -> two arcs at the top', 'band "B" 15% in=pool extend=down', 2, 10],
+    ['up 0..15 -> two arcs, the group radius', 'band "B" 15% in=pool extend=up', 2, engine.TK.rGroup],
+    ['down 0..15 -> two arcs at the top', 'band "B" 15% in=pool extend=down', 2, engine.TK.rGroup],
     ['right 0..2 -> two arcs, r = thickness', 'band "B" 0..2% in=pool extend=right', 2, null],
-    ['left 85..100 -> two arcs', 'band "B" 85..100% in=pool extend=left', 2, 10],
-    ['up 0..100 -> four arcs', 'band "B" 0..100% in=pool extend=up', 4, 10],
+    ['left 85..100 -> two arcs', 'band "B" 85..100% in=pool extend=left', 2, engine.TK.rGroup],
+    ['up 0..100 -> four arcs', 'band "B" 0..100% in=pool extend=up', 4, engine.TK.rGroup],
     ['up 30..60 -> a plain rect', 'band "B" 30..60% in=pool extend=up', 0, null],
   ];
   for (const [name, line, arcs, r] of cases) {
@@ -1044,6 +1093,263 @@ function assertCorridorEndsApart(engine) {
   if (crossings) fail('the two corridor lines cross ' + crossings + ' time(s)');
 }
 
+// 0.7 (the channel router). TWO RETURNS THAT LEAVE ONE BOX DO NOT SHARE A POINT.
+// `e -> b` and `e -> c` run back up the right-hand margin in two lanes. Each
+// was planned alone and took the middle of the side it leaves, so both left
+// `e` at one point and ran together for the length of the stub. They now take
+// slots: the two tails are at least 10 px apart on the same side, and both
+// returns are still drawn as three-corner routes into their own targets.
+function assertChannelEndsApart(engine) {
+  const src = ['figdown 0.5 block', 'flow down', 'node a "Alpha"', 'node b "Beta"', 'node c "Gamma"', 'node d "Delta"', 'node e "Epsilon"',
+    'edge a -> b', 'edge b -> c', 'edge c -> d', 'edge d -> e', 'edge e -> b', 'edge e -[second]-> c'].join('\n');
+  const fail = msg => { console.error('CHANNEL END PROPERTY FAILED: ' + msg); process.exit(1); };
+  const { doc, errs } = engine.parse(src);
+  if (errs && errs.length) fail('the property figure no longer parses: ' + errs.join('; '));
+  const out = engine.render(doc, {});
+  const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
+  const ends = {};
+  for (const x of svg.matchAll(/<path data-edge="(\d+)" d="([^"]*)"/g)) {
+    const n = x[2].match(/-?\d+(?:\.\d+)?/g).map(Number);
+    ends[x[1]] = { x1: n[0], y1: n[1], x2: n[n.length - 2], y2: n[n.length - 1], corners: (x[2].match(/Q/g) || []).length };
+  }
+  const p = ends['12'], q = ends['13'];
+  if (!p || !q) fail('the two returns (lines 12 and 13) are no longer drawn as routed paths: ' + JSON.stringify(ends));
+  if (Math.abs(p.x1 - q.x1) > 0.5) fail('the two returns no longer leave the same side of the box: ' + JSON.stringify([p, q]));
+  if (Math.abs(p.y1 - q.y1) < 10) fail('two returns leave one box closer than 10 px (' + Math.abs(p.y1 - q.y1).toFixed(1) + ')');
+  if (p.corners !== 2 || q.corners !== 2) fail('the two returns are no longer channel routes with two corners each: ' + JSON.stringify([p, q]));
+}
+
+// A NEARLY STRAIGHT LINE BETWEEN OPPOSITE SIDES RUNS ON THE AXIS.
+// A box and an ellipse pinned 6 px out of line were joined by a line 0.34 degrees off
+// the horizontal, which reads as a slip. The two ends now take one lateral
+// coordinate (the ellipse's axis point), so the line is exactly horizontal; a line
+// that is already straight is left as it is.
+function assertAxisSnap(engine) {
+  const src = ['figdown 0.1 block', 'node svg "ingress.svg\\n(artifact)" shape=rounded', 'node human "human reader" shape=ellipse', 'node rend "Renderer"',
+    'flow right', 'rank svg,human', 'edge svg -[reads visually]-> human', 'edge rend -> svg', 'layout',
+    'pin rend at=(10,20)', 'pin svg at=(150,20)', 'pin human at=(400,26)'].join('\n');
+  const fail = msg => { console.error('AXIS SNAP PROPERTY FAILED: ' + msg); process.exit(1); };
+  const { doc, errs } = engine.parse(src);
+  if (errs && errs.length) fail('the property figure no longer parses: ' + errs.join('; '));
+  const out = engine.render(doc, {});
+  const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
+  const L = [...svg.matchAll(/<line data-edge="(\d+)" x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)]
+    .map(m => ({ id: m[1], x1: +m[2], y1: +m[3], x2: +m[4], y2: +m[5] }));
+  if (L.length !== 2) fail('expected two straight lines, found ' + L.length);
+  for (const l of L) if (Math.abs(l.y1 - l.y2) > 0.01) fail('line ' + l.id + ' runs ' + Math.abs(l.y1 - l.y2).toFixed(2) + ' px off the horizontal over ' + Math.abs(l.x2 - l.x1).toFixed(0) + ' px');
+}
+
+// A PORT NAME KEEPS OFF ITS NODE'S TEXT WHERE A CLEAN PLACE EXISTS.
+// The square of `e1/12.24` has another line and its label on one flank and its own
+// line on the other, so the name used to be written across the node's last text
+// line. It now stands at the free right side of the node, tied to its square by a
+// leader that runs along the lower border.
+function assertPortNameClearsNodeText(engine) {
+  const src = ['figdown 0.7 topology',
+    'group leaf "LEAF"', 'pin leaf at=(90,235)',
+    'node bd "BD2\\nRD41/RT2\\nVNI2" in=leaf', 'pin bd at=(0,85)',
+    'node bx "BD24\\nRD22/RT24\\nVNI24" in=leaf', 'pin bx at=(160,85)',
+    'node ce "CE"', 'pin ce at=(0,430)', 'node h "HOST"', 'pin h at=(180,500)',
+    'edge bd -- [peer] ce', 'edge bd [e1/12.24] -- h'].join('\n');
+  const fail = msg => { console.error('PORT NAME PROPERTY FAILED: ' + msg); process.exit(1); };
+  const { doc, errs } = engine.parse(src);
+  if (errs && errs.length) fail('the property figure no longer parses: ' + errs.join('; '));
+  const out = engine.render(doc, {});
+  const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
+  const attrs = t => Object.fromEntries([...t.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+  const name = [...svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)]
+    .find(m => m[2] === 'e1/12.24' && m[1].includes('data-port-sq') && !m[1].includes('stroke='));
+  const text = /<g data-node="bd"[^]*?<text x="([\d.]+)" y="([\d.]+)" font-size="([\d.]+)"/.exec(svg);
+  if (!name || !text) fail('the port name or the node\'s text is not drawn');
+  const a = attrs(name[1]), fs = +text[3];
+  const p = engine.inkBoxOf(+a.x, +a.y, +a['font-size'], a['text-anchor'], name[2]);
+  // the first of three baselines; the ink box takes the middle one
+  const t = engine.inkBoxOf(+text[1], +text[2] + engine.lineH(fs), fs, 'middle', 'BD2\nRD41/RT2\nVNI2');
+  const gap = Math.hypot(Math.max(0, p.x - (t.x + t.w), t.x - (p.x + p.w)), Math.max(0, p.y - (t.y + t.h), t.y - (p.y + p.h)));
+  if (gap < 2) fail('the port name stands ' + gap.toFixed(2) + ' px from the node\'s text');
+  const lead = [...svg.matchAll(/<line ([^>]*opacity="0\.6"[^>]*)>/g)].map(m => attrs(m[1]));
+  if (lead.length !== 1) fail('expected one leader, found ' + lead.length);
+  if (Math.abs(+lead[0].y1 - +lead[0].y2) > 6) fail('the leader leaves the lower border by ' + Math.abs(+lead[0].y1 - +lead[0].y2).toFixed(1) + ' px');
+}
+
+// TWO LABELS ON ONE TEXT LINE KEEP A WORD GAP.
+// Four transitions fan out of one state; the labels of the inner two used to stand
+// 2 px apart on one line and read as the single word "cond2cond3".
+function assertLabelWordGap(engine) {
+  const src = ['figdown 0.7 statechart', 'state idle "IDLE"', 'state a "STATE_A"', 'state b "STATE_B"', 'state c "STATE_C"', 'state d "STATE_D"',
+    'transition idle -[cond1]-> a', 'transition idle -[cond2]-> b', 'transition idle -[cond3]-> c', 'transition idle -[cond4]-> d',
+    'flow down', 'rank a,b,c,d'].join('\n');
+  const fail = msg => { console.error('LABEL WORD GAP PROPERTY FAILED: ' + msg); process.exit(1); };
+  const { doc, errs } = engine.parse(src);
+  if (errs && errs.length) fail('the property figure no longer parses: ' + errs.join('; '));
+  const out = engine.render(doc, {});
+  const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
+  const L = [...svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)" font-size="([\d.]+)" text-anchor="(\w+)" fill="[^"]*">(cond\d)</g)]
+    .map(m => Object.assign(engine.inkBoxOf(+m[1], +m[2], +m[3], m[4], m[5]), { t: m[5] }));
+  if (L.length !== 4) fail('expected four labels, found ' + L.length);
+  for (const p of L) for (const q of L) {
+    if (p === q || p.x > q.x || Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) <= 0.5 * p.h) continue;
+    const gap = q.x - (p.x + p.w);
+    if (gap < 6) fail(p.t + ' and ' + q.t + ' stand ' + gap.toFixed(1) + ' px apart on one text line');
+  }
+}
+
+// Four drawings an independent review found wrong; one assertion each.
+function propertySvg(engine, what, lines, opts) {
+  const fail = msg => { console.error(what + ' PROPERTY FAILED: ' + msg); process.exit(1); };
+  const { doc, errs } = engine.parse(lines.join('\n'));
+  if (errs && errs.length) fail('the property figure no longer parses: ' + errs.join('; '));
+  const out = engine.render(doc, opts || {});
+  return { fail, svg: (out && typeof out === 'object') ? (out.svg || '') : String(out || '') };
+}
+
+// A LABEL KEEPS A WHITE OUTLINE WHERE ITS INK CANNOT BE READ ON THE GROUND.
+// The outline takes the ground's colour, but the ink stays the line's: dark grey on a
+// navy group was written at 1.7:1. A pale ink still keeps the dark ground.
+function assertLabelReadableOnGround(engine) {
+  const twin = (fill, stroke) => {
+    const { fail, svg } = propertySvg(engine, 'LABEL ON A DARK GROUND', ['figdown 0.7 block', 'group g "G" fill=' + fill,
+      'node a "A" in=g', 'node b "B" in=g', 'edge a -[label]-> b' + (stroke ? ' stroke=' + stroke : ''), 'flow right']);
+    const m = /<text [^>]*fill="([^"]*)" stroke="([^"]*)"[^>]*stroke-linejoin="round">label</.exec(svg);
+    if (!m) fail('the label has no outline');
+    return { fail, c: m[2] };
+  };
+  for (const [fill, stroke, want] of [['#1e3a5f', '', '#fff'], ['#1e3a5f', '#1d4ed8', '#fff'], ['#7f8c8d', '#dc2626', '#fff'],
+    ['#1e3a5f', '#fde047', '#1e3a5f'], ['#dbeafe', '', '#dbeafe']]) {
+    const t = twin(fill, stroke);
+    if (t.c !== want) t.fail('ink ' + (stroke || 'default') + ' on ' + fill + ' is outlined in ' + t.c + ', not ' + want);
+  }
+}
+
+// A PALE LABEL ON A MID-TONE GROUND IS OUTLINED IN THE GROUND'S SHADE.
+// White does nothing for yellow (1.3:1) and the ground itself is 2.6:1, so the outline
+// is the ground mixed half and half with the text ink. A label crossed by a line keeps
+// its translucent ground in the ground's own colour, so the line stays visible.
+function assertPaleLabelOutlined(engine) {
+  const twin = (fill, stroke) => {
+    const { fail, svg } = propertySvg(engine, 'PALE LABEL ON A MID-TONE GROUND', ['figdown 0.7 block', 'group g "G" fill=' + fill,
+      'node a "A" in=g', 'node b "B" in=g', 'edge a -[label]-> b stroke=' + stroke, 'flow right']);
+    const m = /<text [^>]*fill="([^"]*)" stroke="([^"]*)"[^>]*stroke-linejoin="round">label</.exec(svg);
+    if (!m) fail('the label has no outline');
+    return { fail, c: m[2] };
+  };
+  for (const [fill, stroke] of [['#7f8c8d', '#fde047'], ['#2f80ed', '#fde047'], ['#e67e22', '#bfdbfe']]) {
+    const t = twin(fill, stroke), was = engine.contrastRatio(stroke, fill), is = engine.contrastRatio(stroke, t.c);
+    if (!(is >= 1.25 * was) || !(is >= 4)) t.fail(stroke + ' on ' + fill + ' is outlined in ' + t.c + ', ' + is.toFixed(2) + ':1 against ' + was.toFixed(2) + ':1 without');
+  }
+  for (const [fill, stroke] of [['#ffffff', '#fde047'], ['#f6f5ef', '#fde047'], ['#1e3a5f', '#fde047']]) {
+    const t = twin(fill, stroke);
+    if (engine.contrastRatio(t.c, fill) > 1.01) t.fail(stroke + ' on ' + fill + ' is outlined in ' + t.c + ', not in the ground');
+  }
+  const veiled = engine.textEl(0, 0, 11, 'middle', '#fde047', 'x', ' paint-order="stroke" stroke="' + engine.TK.halo + '" stroke-width="' + engine.TK.swHalo + '"', '#7f8c8d', '#7f8c8d');
+  if (!/<rect [^>]*fill="#7f8c8d"/.test(veiled)) { console.error('PALE LABEL ON A MID-TONE GROUND PROPERTY FAILED: the translucent ground left the ground\'s colour'); process.exit(1); }
+}
+
+// A GROUP'S TITLE CAN BE READ ON THE GROUP'S FILL. The muted grey was
+// written at 1.5:1 on a mid grey. Pale fills keep it, dark ones keep the light ink.
+function assertGroupTitleReadable(engine) {
+  for (const [fill, want] of [['', engine.TK.textMuted], ['#dbeafe', engine.TK.textMuted], ['#e5e7eb', engine.TK.textMuted],
+    ['#7f8c8d', engine.TK.text], ['#2f80ed', engine.TK.text], ['#e67e22', engine.TK.text], ['#1e3a5f', '#ffffff'], ['transparent', engine.TK.textMuted]]) {
+    const { fail, svg } = propertySvg(engine, 'GROUP TITLE INK', ['figdown 0.7 block', 'group g "Title"' + (fill && ' fill=' + fill), 'node a "A" in=g']);
+    const m = /<text [^>]*fill="([^"]*)"[^>]*>Title</.exec(svg);
+    if (!m) fail('no title is drawn');
+    if (m[1] !== want) fail('the title on ' + (fill || 'the default fill') + ' is ' + m[1] + ', not ' + want);
+  }
+}
+
+// A LINE BREAK IN A MEANING, A TITLE OR A CONDITION IS DRAWN AS ONE. The width was
+// measured on the widest line and the text drawn on one, "one" and "two" joined.
+function assertLineBreaksDrawn(engine) {
+  const at = (svg, t) => {
+    const m = new RegExp('<text x="[-\\d.]+" y="([-\\d.]+)"[^>]*>(?:(?!</text>).)*?>?' + t + '<').exec(svg);
+    return m && { y: +m[1], own: !/<tspan/.test(m[0]) };
+  };
+  for (const [what, lines, opts] of [
+    ['CLASS MEANING LINES', ['figdown 0.7 block', 'class k "first\\nsecond" fill=#eee', 'node a "A" class=k'], {}],
+    ['TITLE LINES', ['figdown 0.7 block', 'title "first\\nsecond"', 'node a "A"'], { title: true }],
+    ['CONDITION LINES', ['figdown 0.7 bitfield', 'bitfield b "B" word=8 numbering=msb0', 'field "F" 8 present="first\\nsecond"'], {}]]) {
+    const { fail, svg } = propertySvg(engine, what, lines, opts);
+    const p = at(svg, 'first'), q = at(svg, 'second');
+    if (/first\s*second/.test(svg)) fail('the two lines are drawn as one');
+    if (!p || !q) fail('a line is not drawn');
+    if (!(q.own ? q.y > p.y : /<tspan x="[-\d.]+" dy="[1-9]\d*">second</.test(svg))) fail('the second line is not below the first');
+  }
+}
+
+// NO TEXT IN ANY GENRE GLUES TWO LINES TOGETHER. `\n` goes into every
+// label-bearing construct: each text element must hold one line (a site with room
+// draws the lines, one without writes a space), and no text may leave the canvas.
+const TWO_LINE_HOSTS = [
+  ['block', ['title T note=T', 'class k T fill=#eee', 'group g T note=T', 'node a T in=g class=k note=T', 'node b T in=g', 'external x T',
+    'edge a [T] -[T]-> [T] b note=T', 'edge b -> x', 'threshold T in=a offset=50%', 'band T 40% in=b fill=#fecaca',
+    'bitfield f T word=8 numbering=msb0', 'field T 8 present=T', 'threshold T in=f offset=50%', 'band T 40% in=f fill=#fecaca']],
+  ['topology', ['group g T', 'node a T in=g', 'node b T', 'edge a [T] -- [T] b id=e1', 'edge a -- b id=e2', 'bundle z T e1,e2']],
+  ['flowchart', ['terminator s T', 'decision d T', 'process p T', 'flowline s -> d', 'flowline d -[T]-> p']],
+  ['statechart', ['state s T', 'state t T', 'transition s -[T]-> t', 'transition t -[T]-> t']],
+  ['sequence', ['class k T stroke=#f00', 'lifeline a T', 'lifeline b T', 'message a -> b T class=k note=T', 'message a -> a T', 'state a T',
+    'fragment f T type=alt', 'operand o T in=f', 'message a -> b T in=o']],
+  ['bitfield', ['class k T fill=#eee', 'bitfield b T word=8 numbering=msb0', 'field T 8 class=k present=T', 'field T 4', 'field T 1', 'field T 11',
+    'field T 8 index="0..first\\nsecond"']],
+  ['table', ['class k T fill=#eee', 'table t T', '| first<br>second | s |', '|---|---:|', '| first<br>second | 2 |', '| c | 3 |', 'cell (1,1) class=k', 'chart t type=bar3d']],
+  ['timing', ['class k T stroke=#f00', 'timing w T', 'signal T 01==.. data=T,T class=k']],
+];
+function assertNoGluedLines(engine) {
+  for (const [genre, body] of TWO_LINE_HOSTS) {
+    const { fail, svg } = propertySvg(engine, 'TWO-LINE TEXT IN ' + genre.toUpperCase(),
+      ['figdown 0.7 ' + genre].concat(body.map(l => l.replace(/\bT\b/g, '"first\\nsecond"'))), { title: true });
+    const W = +/viewBox="0 0 ([\d.]+)/.exec(svg)[1], tx = +/<g transform="translate\(([-\d.]+),/.exec(svg)[1];
+    const drawn = [...svg.matchAll(/<text x="([-\d.]+)"([^>]*)>([\s\S]*?)<\/text>/g)];
+    if (!drawn.some(m => /first/.test(m[3]))) fail('the texts are not drawn');
+    for (const m of drawn) {
+      const lines = /<tspan/.test(m[3]) ? [...m[3].matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g)].map(t => t[1]) : [m[3]];
+      const fs = +/font-size="([\d.]+)"/.exec(m[2])[1], anchor = (/text-anchor="(\w+)"/.exec(m[2]) || [])[1] || 'start';
+      const bold = /font-weight="600"/.test(m[2]);
+      for (const l of lines) {
+        if (/\n|firstsecond/.test(l)) fail('two lines are written as one text: ' + JSON.stringify(l));
+        const w = engine.textW(l, fs, bold), x = +m[1] + tx - (anchor === 'middle' ? w / 2 : anchor === 'end' ? w : 0);
+        if (x < 0 || x + w > W) fail('"' + l + '" spans ' + x.toFixed(1) + '..' + (x + w).toFixed(1) + ' on a canvas ' + W + ' wide');
+      }
+    }
+  }
+}
+
+// ONE-BIT FLAGS THAT MUST SHRINK SHARE ONE SIZE, AND KEEP OFF THE BORDER.
+// The eight TCP flags came out in three sizes. They share 8 px, the largest size
+// `CWR` allows; the wide neighbour in the row keeps 11.
+function assertFlagRowSize(engine) {
+  const flags = ['CWR', 'ECE', 'URG', 'ACK', 'PSH', 'RST', 'SYN', 'FIN'];
+  const { fail, svg } = propertySvg(engine, 'BIT-FIELD FLAG ROW', ['figdown 0.7 bitfield', 'bitfield b "B" word=32 numbering=msb0',
+    'field "Data Offset" 4', 'field "Reserved" 4'].concat(flags.map(f => 'field "' + f + '" 1'), 'field "Window" 16'));
+  const size = t => { const m = new RegExp('<text [^>]*font-size="([\\d.]+)"[^>]*>' + t + '<').exec(svg); return m ? +m[1] : 0; };
+  const got = flags.map(size);
+  if (new Set(got).size !== 1 || got[0] !== 8) fail('the flags are drawn at ' + got.join(', ') + ' px');
+  if (size('Window') !== 11) fail('a name that fits is drawn at ' + size('Window') + ' px');
+  const cell = 23;
+  for (const f of flags) if (cell - engine.textW(f, 8, false) < 3) fail(f + ' leaves ' + (cell - engine.textW(f, 8, false)).toFixed(1) + ' px in its cell');
+}
+
+// A STATE PILL WIDER THAN ITS LIFELINE HEAD IS INSIDE THE CANVAS.
+function assertStatePillOnCanvas(engine) {
+  const { fail, svg } = propertySvg(engine, 'STATE PILL', ['figdown 0.7 sequence', 'lifeline a "A"', 'state a "Waiting for a very long description of state"']);
+  const w = +/viewBox="0 0 ([\d.]+)/.exec(svg)[1], tx = +/translate\(([-\d.]+),/.exec(svg)[1];
+  const r = new RegExp('<rect x="([-\\d.]+)" y="[-\\d.]+" width="([\\d.]+)"[^>]*fill="' + engine.TK.seq.pillFill + '"').exec(svg);
+  if (!r) fail('no pill is drawn');
+  const x0 = +r[1] + tx, x1 = x0 + +r[2];
+  if (x0 < 8 || x1 > w - 8) fail('the pill spans ' + x0.toFixed(1) + '..' + x1.toFixed(1) + ' on a canvas ' + w + ' wide');
+}
+
+// EVERY MEMBER OF A MERGED BUS ENDS INSIDE THE ONE HEAD. Members other than the one
+// that draws the head ran on to its tip and squared it off.
+function assertBusEndsInsideHead(engine) {
+  const { fail, svg } = propertySvg(engine, 'BUS HEAD', ['figdown 0.7 block', 'flow right', 'node a', 'node b', 'node c', 'node d', 'node t',
+    'edge a -> t', 'edge b -> t', 'edge c -> t', 'edge d -> t']);
+  const ends = [...svg.matchAll(/<path data-edge="\d+" d="([^"]*)"[^>]* data-bus="t"/g)].map(m => m[1].split('L').pop().trim());
+  const tip = /<path d="M([-\d.]+) ([-\d.]+) L[^"]*z"/.exec(svg);
+  if (ends.length !== 4 || !tip) fail('expected four members and a head, found ' + ends.length + (tip ? '' : ' and no head'));
+  if (new Set(ends).size !== 1) fail('the members end at different points: ' + ends.join('; '));
+  if (!(+tip[1] - +ends[0].split(' ')[0] > 1)) fail('the members end at ' + ends[0] + ', the tip is at ' + tip[1]);
+}
+
 function assertParallelLabelsApart(engine) {
   const bad = [];
   for (const n of [3, 5]) {
@@ -1053,8 +1359,8 @@ function assertParallelLabelsApart(engine) {
     if (errs && errs.length) { bad.push(n + ' links: the property figure no longer parses: ' + errs.join('; ')); continue; }
     const out = engine.render(doc, {});
     const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
-    const L = [...svg.matchAll(new RegExp('<text x="([-\\d.]+)" y="([-\\d.]+)" font-size="' + reNum(engine.TK.fsLabel) + '" text-anchor="(\\w+)" fill="(?!' + engine.TK.halo + '")[^"]*">(member \\d link)', 'g'))]
-      .map(m => { const w = m[4].length * 5.5, x = +m[1];
+    const L = [...svg.matchAll(new RegExp('<text x="([-\\d.]+)" y="([-\\d.]+)" font-size="' + reNum(engine.TK.fsLabel) + '" text-anchor="(\\w+)" fill="[^"]*">(member \\d link)', 'g'))]
+      .map(m => { const w = engine.textW(m[4], engine.TK.fsLabel, false), x = +m[1];
         const x0 = m[3] === 'start' ? x : m[3] === 'end' ? x - w : x - w / 2;
         return { t: m[4], x0, x1: x0 + w, y0: +m[2] - 9, y1: +m[2] + 2 }; });
     const R = [...svg.matchAll(new RegExp('<rect x="[-\\d.]+" y="([-\\d.]+)" width="[\\d.]+" height="([\\d.]+)"[^>]*stroke="' + engine.TK.nodeStroke + '"', 'g'))]
@@ -1091,9 +1397,9 @@ function assertParallelLabelsApart(engine) {
     if (errs && errs.length) { bad.push('horizontal ' + n + ': no longer parses: ' + errs.join('; ')); continue; }
     const out = engine.render(doc, {});
     const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
-    const L = [...svg.matchAll(new RegExp('<text x="([-\\d.]+)" y="([-\\d.]+)" font-size="' + reNum(engine.TK.fsLabel) + '" text-anchor="(\\w+)" fill="(?!' + engine.TK.halo + '")[^"]*">([\\s\\S]*?)<\\/text>', 'g'))]
+    const L = [...svg.matchAll(new RegExp('<text x="([-\\d.]+)" y="([-\\d.]+)" font-size="' + reNum(engine.TK.fsLabel) + '" text-anchor="(\\w+)" fill="[^"]*">([\\s\\S]*?)<\\/text>', 'g'))]
       .map(m => { const lines = [...m[4].matchAll(/>([^<]*)<\/tspan>/g)].map(x => x[1]);
-        const w = Math.max(...lines.map(t => t.length)) * 5.5, x = +m[1];
+        const w = Math.max(...lines.map(t => engine.textW(t, engine.TK.fsLabel, false))), x = +m[1];
         const x0 = m[3] === 'start' ? x : m[3] === 'end' ? x - w : x - w / 2;
         return { t: lines.join('/'), x0, x1: x0 + w, y0: +m[2] - 9, y1: +m[2] + engine.TK.fsLabel * (lines.length - 1) + 2 }; });
     const R0 = [...svg.matchAll(new RegExp('<rect x="([-\\d.]+)" y="([-\\d.]+)" width="([\\d.]+)" height="([\\d.]+)"[^>]*stroke="' + engine.TK.nodeStroke + '"', 'g'))]
@@ -1136,6 +1442,34 @@ function assertParallelLabelsApart(engine) {
 //
 // THE PROPERTY. Every drawn node box lies inside the viewBox, and no two
 // drawn node boxes overlap.
+function assertLabelOutlineGround(engine) {
+  // A label's outline twin (the one <text> with a round line join, drawn under
+  // the coloured copy) is painted in the colour of the ground the label stands
+  // on: white on the page, the group's fill inside a filled group, and the twin's
+  // fill and stroke are one colour.
+  const bad = [];
+  const twins = src => {
+    const { doc, errs } = engine.parse(src);
+    if (errs && errs.length) { bad.push('does not parse: ' + errs.join('; ')); return []; }
+    const out = engine.render(doc, {});
+    const svg = (out && typeof out === 'object') ? (out.svg || '') : String(out || '');
+    return [...svg.matchAll(/<text [^>]*? fill="(#[0-9a-fA-F]+)"[^>]* stroke="(#[0-9a-fA-F]+)" stroke-width="[\d.]+" stroke-linejoin="round"[^>]*>([^<]*)</g)]
+      .map(m => ({ fill: m[1], stroke: m[2], text: m[3] }));
+  };
+  const plain = twins('figdown 0.7 block\nnode a "A"\nnode b "B"\nedge a -[across]- b');
+  if (!plain.length) bad.push('a plain edge label has no outline twin');
+  for (const t of plain) if (t.fill !== '#fff' || t.stroke !== '#fff') bad.push('page ground: twin of "' + t.text + '" is ' + t.fill + '/' + t.stroke + ', not #fff');
+  const tinted = twins('figdown 0.7 block\ngroup g "G" fill=#dbeafe\nnode a "A" in=g\nnode b "B" in=g\nedge a -[inside]- b');
+  const hit = tinted.filter(t => t.text === 'inside');
+  if (hit.length !== 1) bad.push('tinted group: expected one twin for "inside", found ' + hit.length);
+  else if (hit[0].fill !== '#dbeafe' || hit[0].stroke !== '#dbeafe') bad.push('tinted group: twin of "inside" is ' + hit[0].fill + '/' + hit[0].stroke + ', not the group fill #dbeafe');
+  for (const t of tinted) if (t.fill !== t.stroke) bad.push('twin of "' + t.text + '": fill ' + t.fill + ' differs from stroke ' + t.stroke);
+  if (bad.length) {
+    console.error('LABEL-OUTLINE VIOLATION:\n  ' + bad.join('\n  '));
+    process.exit(1);
+  }
+}
+
 function assertGroupPushStaysOnCanvas(engine) {
   const FIGS = [
     ['carried node pushed off the canvas', [
@@ -1439,36 +1773,53 @@ const reasonOf = base => STATUS.get(base) || [];
 // property tests below take the reference engine's PRIVATE symbols
 // (`OPT_KEYS`, `LANE_RE`, `findComment`, `tokenize`, `render`), so they are in-process
 // only and their absence is stated in the summary, not hidden.
+const PROPERTY_TESTS = [
+  assertLaneKeyNamespace,
+  assertCommentScanner,
+  assertGroupCrossingEdge,
+  assertGroupEndpointEdge,
+  assertGroupPushStaysOnCanvas,
+  assertInputSizedArrays,
+  assertSameRankLabelClear,
+  assertParallelLabelsApart,
+  assertMirrorMarginEqual,
+  assertBusPinAndDecline,
+  assertCorridorEndsApart,
+  assertChannelEndsApart,
+  assertAxisSnap,
+  assertPortNameClearsNodeText,
+  assertLabelWordGap,
+  assertLabelReadableOnGround,
+  assertPaleLabelOutlined,
+  assertGroupTitleReadable,
+  assertLineBreaksDrawn,
+  assertStatePillOnCanvas,
+  assertNoGluedLines,
+  assertFlagRowSize,
+  assertBusEndsInsideHead,
+  assertHeaderRequired,
+  assertBareNoQuote,
+  assertTimingEdges,
+  assertGroupBandCorners,
+  assertMessageEdges,
+  assertLabelsOnCanvas,
+  assertGroupPushNoCover,
+  assertOccRegistry,
+  assertLabelOutlineGround,
+  assertStackKeepsText,
+  assertNormaliseNumbers,
+  assertMeasuredText,
+  assertCanvas,
+  assertBareCr,
+  assertSequenceNotes,
+  assertSequenceMargin,
+  assertGroupRankHint,
+  assertStatePillClears,
+  assertLabelsInside,
+];
 const engine = ENGINE_CMD ? null : loadEngine();
 if (engine) {
-  assertLaneKeyNamespace(engine);
-  assertCommentScanner(engine);
-  assertGroupCrossingEdge(engine);
-  assertGroupEndpointEdge(engine);
-  assertGroupPushStaysOnCanvas(engine);
-  assertInputSizedArrays(engine);
-  assertSameRankLabelClear(engine);
-  assertParallelLabelsApart(engine);
-  assertMirrorMarginEqual(engine);
-  assertBusPinAndDecline(engine);
-  assertCorridorEndsApart(engine);
-  assertHeaderRequired(engine);
-  assertBareNoQuote(engine);
-  assertTimingEdges(engine);
-  assertGroupBandCorners(engine);
-  assertMessageEdges(engine);
-  assertLabelsOnCanvas(engine);
-  assertGroupPushNoCover(engine);
-  assertOccRegistry(engine);
-  assertStackKeepsText(engine);
-  assertNormaliseNumbers(engine);
-  assertCanvas(engine);
-  assertBareCr(engine);
-  assertSequenceNotes(engine);
-  assertSequenceMargin(engine);
-  assertGroupRankHint(engine);
-  assertStatePillClears(engine);
-  assertLabelsInside(engine);
+  for (const t of PROPERTY_TESTS) t(engine);
 }
 let geometrySkipped = 0;
 const tally = {
@@ -1623,7 +1974,7 @@ if (ENGINE_CMD) {
   console.log('compared against the external command\'s stdout, by the same code and');
   console.log('against the same files the in-process path uses. Renderer-class checks');
   console.log('were NOT run: ' + geometrySkipped + ' geometry golden(s) unchecked, no determinism');
-  console.log('self-check, and the five reference-engine property tests skipped — all');
+  console.log('self-check, and the ' + PROPERTY_TESTS.length + ' reference-engine property tests skipped — all');
   console.log('of them need in-process access to the engine. Contract: conformance/README.md.');
   console.log('');
 }

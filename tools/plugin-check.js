@@ -48,6 +48,7 @@ let found = 0;
 // Declared here, not at its assignment: report() reads it, and an unreadable
 // manifest calls report() before the assignment is reached (TDZ throw).
 let DESCRIPTIONS;
+let MIGRATIONS;
 const note = (m) => fail.push(m);
 
 function readJSON(rel) {
@@ -85,6 +86,45 @@ for (const [what, v] of [['plugin.json', plug.version], ['marketplace entry', en
     else if (m[1] !== pkg.version)
       note('index.html names release v' + m[1] + ' but package.json is ' + pkg.version);
   }
+}
+
+// ---- 1c. the migration log names the same release -----------------------
+// The wording of a release statement varies and is translated, so positions are
+// read, not words: every `vX.Y.Z` in a "## X.Y " heading line, and the one that
+// opens a "**`vX.Y.Z`" paragraph (a Z release). The greatest must be the
+// package.json version.
+{
+  const cmp = (a, b) => {
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return 0;
+  };
+  const newest = (text) => {
+    const found = [];
+    for (const line of text.split(/\r?\n/)) {
+      if (/^## \d+\.\d+ /.test(line))
+        for (const m of line.matchAll(/`v(\d+\.\d+\.\d+)`/g)) found.push(m[1]);
+      const z = /^\*\*`v(\d+\.\d+\.\d+)`/.exec(line);
+      if (z) found.push(z[1]);
+    }
+    return found.map((v) => v.split('.').map(Number)).sort(cmp).map((v) => v.join('.')).pop();
+  };
+  const seen = [];
+  for (const [what, rel, required] of [
+    ['migration log', 'spec/migrations.md', true],
+  ]) {
+    const p = path.join(ROOT, rel);
+    if (!fs.existsSync(p)) {
+      if (required) note('missing: ' + rel);
+      seen.push(what + ': absent');
+      continue;
+    }
+    const v = newest(fs.readFileSync(p, 'utf8'));
+    if (!v) note(rel + ': no release number found in a heading or a Z-release paragraph');
+    else if (v !== pkg.version)
+      note(rel + ': newest release named is v' + v + ' but package.json is ' + pkg.version);
+    seen.push(what + ': ' + (v ? 'v' + v : 'none'));
+  }
+  MIGRATIONS = seen.join(', ');
 }
 
 // ---- 2. the skills path must resolve to the ONE bundle -------------------
@@ -218,6 +258,7 @@ function report() {
   console.log('  plugin.json      ' + (plug ? plug.name + ' ' + plug.version : '(unreadable)'));
   console.log('  marketplace.json ' + (mkt ? mkt.name + ', ' + (mkt.plugins || []).length + ' entry' : '(unreadable)'));
   console.log('  skills path      ' + JSON.stringify(plug && plug.skills) + ' -> ' + found + ' skill(s)');
+  if (MIGRATIONS !== undefined) console.log('  releases logged  ' + MIGRATIONS);
 
   // DESCRIPTIONS, PRINTED UNCONDITIONALLY. Three of these four are different
   // genres of prose and cannot be asserted equal, so the only way drift among

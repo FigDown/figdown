@@ -1,0 +1,14 @@
+figdown 0.7 block
+# genres: block topology flowchart statechart
+# values: data=P,Q|R,S
+bitfield b "B" numbering=msb0 # probe
+field "AA" 8
+field "BB" 24
+table t "T" # probe
+| H | V |
+|---|---|
+| a | 1 |
+| c | 2 |
+timing w "W" # probe
+signal d 0=1= data=A,B
+chart t # probe

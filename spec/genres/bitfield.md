@@ -17,7 +17,8 @@ bitfield JSON, Mermaid packet-beta.
 
 Expresses packet headers and hardware register layouts as an ordered list of
 named bit fields with widths. Renders as a ruled diagram with a bit-position
-ruler.
+ruler (a digit per bit, a short tick at every bit boundary and a longer one at
+every byte boundary).
 
 **When not to reach for it.** A header block counted in bytes or words rather
 than in bits draws a bit ruler asserting a granularity the figure does not
@@ -469,9 +470,10 @@ silently delete the only carrier of conditional presence (`STYLE-KEY-SCOPE`).
 Two consequences an author should know:
 
 - `stroke=` no longer travels on the boundary. A field's class colour is drawn
-  as a solid full-weight ring **inside** the field. A field carrying both
-  `stroke=` and `present=` therefore shows a dashed boundary **and** a separate
-  coloured ring, not a coloured dash: the two marks answer different questions.
+  once, as a solid 2 px outline on the grid rule and the pixel **inside** the
+  field, in place of the rule. A field carrying both `stroke=` and `present=`
+  therefore shows the dashed boundary **over** the coloured outline, not a
+  coloured dash: the two marks answer different questions.
 - A dashed edge between a conditional field and a plain one can be read locally
   as if the plain field were conditional too. This ambiguity is **known, not
   solved** — the older drawing had it too whenever the dash happened to win the
@@ -938,8 +940,9 @@ fields **MSB-first**: the first-declared field is the leftmost, and under
     counting bits to pair each box with its field). When `NAME (cont.)` does
     not fit the box at 9px, the name is cut to a prefix of at least three
     characters followed by `…`; when that does not fit either, the box carries
-    the bare `(cont.)`. A caption too wide for the box that carries it shrinks
-    to a 7px floor and then overflows the box rather than being dropped. This is the only case
+    the bare `(cont.)`. A caption too wide for the box that carries it steps down
+    whole sizes, 11, 10, 9, 8, 7 px (since `v0.7.2`; before, any size in between),
+    and at the 7px floor overflows the box rather than being dropped. This is the only case
     with two boxes: every middle row of a spanning field is a full row and so
     overlaps both its neighbours.
   - Two boxes are still ONE field, and so are `NAME (cont.)` and the name above it

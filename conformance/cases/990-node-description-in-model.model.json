@@ -1,0 +1,63 @@
+{
+  "header": {
+    "version": "0.6",
+    "genre": "block"
+  },
+  "flow": "right",
+  "classes": [],
+  "planes": [
+    {
+      "id": "base",
+      "z": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "a",
+      "label": "Parser",
+      "shape": "box",
+      "plane": "base",
+      "description": "drops frames with bad CRC",
+      "line": 3
+    },
+    {
+      "id": "b",
+      "label": "Lookup",
+      "shape": "box",
+      "plane": "base",
+      "note": "drawn",
+      "description": "",
+      "line": 4
+    },
+    {
+      "id": "c",
+      "label": "Queue",
+      "shape": "box",
+      "plane": "base",
+      "line": 5
+    }
+  ],
+  "groups": [],
+  "edges": [
+    {
+      "a": "a",
+      "op": "->",
+      "b": "b",
+      "plane": "base",
+      "line": 6
+    },
+    {
+      "a": "b",
+      "op": "->",
+      "b": "c",
+      "plane": "base",
+      "line": 7
+    }
+  ],
+  "ranks": [],
+  "pins": [],
+  "thresholds": [],
+  "bands": [],
+  "bundles": [],
+  "regions": []
+}

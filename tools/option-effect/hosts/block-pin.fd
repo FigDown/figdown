@@ -1,0 +1,8 @@
+figdown 0.7 block
+# genres: block topology flowchart
+node a "A"
+node b "B"
+rank a,b
+layout
+pin a at=(40,40) # probe
+pin b at=(240,40)

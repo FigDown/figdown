@@ -90,17 +90,19 @@ function walk(dir, out) {
 }
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/');
 
-// ── design/ write-ups are a SOURCE-TREE surface ──────────────────────────────
+// ── The write-ups are a SOURCE-TREE surface ──────────────────────────────────
 //
-// `design/` does not ship: the published tree carries the spec, the engine, the
-// corpus and the tools, and none of the working record. An unconditional link
-// to a design document is therefore a link that resolves in the tree the page
+// The working record does not ship: the published tree carries the spec, the
+// engine, the corpus and the tools, and nothing else. An unconditional link
+// to a write-up is therefore a link that resolves in the tree the page
 // is generated in and points at nothing in the tree the stranger reads — the
 // one failure this file's "a missing surface is omitted, not invented" rule
 // exists to prevent, arriving through a literal instead of through a count.
-// So every design/ citation passes through has(), exactly as sectionDiff's
+// So every such citation passes through has(), exactly as sectionDiff's
 // classification link already does: present, it links; absent, the clause goes
 // and the sentence it sat in still reads.
+const NOTES = 'design'; // the directory of the working record, named once
+const note = (name) => NOTES + '/' + name;
 const writeUp = (p) => (has(p) ? ' · write-up: [' + p + '](' + p + ')' : '');
 const countFiles = (dir, ext) => walk(abs(dir), []).filter(p => p.endsWith(ext)).length;
 const countEntries = (dir, ext) => (fs.existsSync(abs(dir))
@@ -109,12 +111,11 @@ const countEntries = (dir, ext) => (fs.existsSync(abs(dir))
 // ── the gate note: the tool's own header line, not a second description ──────
 //
 // A gate's one-line note is lifted from the top comment of the file the gate
-// runs, so it cannot drift from the tool. Two gates get an override because
-// their header's first line does not stand alone: the experimental conformance
-// gate shares a runner with the normative one, and cite-check's first line is
-// its own gate name.
+// runs, so it cannot drift from the tool. A gate gets an override where its
+// header's first line does not stand alone; cite-check's, for one, is its own
+// gate name.
 const NOTE_OVERRIDE = {
-  'gate:conformance-experimental': 'the same runner over `conformance/experimental/`, whose subject sits outside the v0.1 surface',
+  'gate:render-bytes': 'every committed figure is what this engine draws now — each .fd under examples/ and figures/ is re-rendered with its recorded options and compared byte for byte with its .svg',
   'gate:cite': 'a citation must point at something that exists — every `R<n>` and `OQ-S<n>` cited in the shipped tree resolves to a real entry',
   'gate:strip': 'the strip test — removing every layout line must leave a document that still parses, renders, and expresses the identical structure and relationships',
   'gate:proof': 'this page is not stale — regenerating it from the tree must reproduce the committed bytes',
@@ -435,7 +436,7 @@ function instrumentComprehension() {
     '',
     '- **' + figs.length + ' figures**, ' + genres.length + ' genres (' + genres.map(g => '`' + g + '`').join(', ') + ').',
     '- **' + transcripts + ' transcripts** committed at `tools/comprehension/transcripts/`.',
-    '- numbers: `tools/comprehension/baseline.json`' + writeUp('design/comprehension-suite.md'),
+    '- numbers: `tools/comprehension/baseline.json`' + writeUp(note('comprehension-suite.md')),
     '',
     '```',
     'node tools/comprehension-check.js --selftest   # are the keys sane?',
@@ -480,7 +481,7 @@ function instrumentGenre() {
     '- keys: **' + ks.single + '** single-answer, **' + ks.either_with_reason + '** either-with-reason, **' + ks.key_disputed + '** disputed.',
     '- **' + transcripts + ' transcripts** committed at `tools/genre-probe/transcripts/`.',
     (bundle.path ? '- the measurement is pinned to one bundle: `' + bundle.path + '`, SHA-256 `' + bundle.sha256 + '`. Re-word the bundle and `--verify` goes red, because a re-worded bundle is a different measurement.' : null),
-    '- numbers: `tools/genre-probe/results.json`' + writeUp('design/genre-gate-baseline.md'),
+    '- numbers: `tools/genre-probe/results.json`' + writeUp(note('genre-gate-baseline.md')),
     '',
     '```',
     'node tools/genre-probe/genre-probe.js --write-results   # score, offline',
@@ -525,7 +526,7 @@ function instrumentRepair() {
       runOne.conditions.A.first_round_success + '/' + runOne.conditions.A.chains + ' and ' + runOne.conditions.B.first_round_success + '/' + runOne.conditions.B.chains +
       ' first-round in both conditions — which measures nothing and gates nothing. It is kept as `run1` rather than deleted, because a ceiling result is the reason the final run was re-designed around compound fixtures and a weaker reader model.' : null),
     '- **' + transcripts + ' transcripts** committed at `tools/repair-probe/transcripts/`.',
-    '- numbers: `tools/repair-probe/results.json`' + writeUp('design/repair-probe-baseline.md'),
+    '- numbers: `tools/repair-probe/results.json`' + writeUp(note('repair-probe-baseline.md')),
     '',
     '```',
     'node tools/repair-probe/repair-probe.js --check           # offline: fixtures and staged checks',
@@ -584,7 +585,7 @@ function instrumentAuthor() {
     // there is no write-up to hand over, the sentence goes whole rather than
     // degrading into a promise the tree cannot keep; the paragraph before it
     // already says everything the page can vouch for.
-    const baseline = 'design/author-probe-baseline.md';
+    const baseline = note('author-probe-baseline.md');
     if (has(baseline)) {
       lines.push('`tools/author-probe/transcripts/` and that directory is not it. What went wrong,',
         'and the redesign it forced, is [' + baseline + ' §6](' + baseline + ').');
@@ -594,7 +595,7 @@ function instrumentAuthor() {
   }
   lines.push('');
   lines.push('- **' + transcripts + ' transcripts** committed at `tools/author-probe/transcripts/`.');
-  lines.push('- numbers: `tools/author-probe/results.json`' + writeUp('design/author-probe-baseline.md'));
+  lines.push('- numbers: `tools/author-probe/results.json`' + writeUp(note('author-probe-baseline.md')));
   lines.push('');
   lines.push('```');
   lines.push('node tools/author-probe/author-probe.js --check           # offline: tasks, refusals, coverage');
@@ -644,7 +645,7 @@ function sectionDiff() {
   // figure that was a property of the CHECKOUT rather than of the repository.
   const m = /SELFTEST-CORE:\s*(\d+)\/(\d+)\s+passed,\s*(\d+)\s+history-dependent/.exec(out);
   if (!m) { warn('cannot parse the diff selftest summary — semantic-diff section omitted'); return null; }
-  const doc = has('design/semantic-diff-classification.md');
+  const doc = note('semantic-diff-classification.md');
   return [
     'A reviewer reading a `.fd` diff wants one question answered: did this edit change',
     'what the figure SAYS, or only how it looks? `tools/figdown-diff.js` answers it',
@@ -664,7 +665,7 @@ function sectionDiff() {
     'this page states a property of the repository rather than one of the checkout it was',
     'generated in. This is a tool with a selftest, not a gate: it is not',
     'in the `gate:*` list above, so `npm test` does not run it and you should run it',
-    'yourself.' + (doc ? ' The classification it implements is written up in [design/semantic-diff-classification.md](design/semantic-diff-classification.md).' : ''),
+    'yourself.' + (has(doc) ? ' The classification it implements is written up in [' + doc + '](' + doc + ').' : ''),
   ].join('\n');
 }
 

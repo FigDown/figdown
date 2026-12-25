@@ -12,7 +12,7 @@ pitfalls in [read/0.7/scene.md](../read/0.7/scene.md), bit-numbering in
 [read/0.7/bitfield.md](../read/0.7/bitfield.md), arrangement in
 [read/0.7/layout.md](../read/0.7/layout.md), ladders in
 [read/0.7/experimental/sequence.md](../read/0.7/experimental/sequence.md).
-(`read/` is versioned by **language** version and `0.5` is the live set;
+(`read/` is versioned by **language** version and `0.7` is the live set;
 the older directories stay frozen beside it.)
 
 | Symptom | Correct spelling |

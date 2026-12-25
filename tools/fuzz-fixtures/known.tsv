@@ -1,0 +1,3 @@
+# Fixtures that still fail. A row that stops failing fails the gate: delete it.
+file	property	reason
+P9-group-interleave.fd	P9	canvas width grows much faster than the source when a group holds every second node of a flow down figure

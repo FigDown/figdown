@@ -65,6 +65,170 @@ Statuses referred to above are defined in [`spec/README.md`](spec/README.md).
 
 Nothing yet.
 
+## v0.7.2 — 2026-12-25
+
+**Release `v0.7.2`, language version `figdown 0.7`** — the ninth `Z`. The
+language did not move: no `.fd` document gains, loses or changes meaning, no
+check is added, every error text is the one of v0.7.1, and no document needs a
+header change. This release is about how a figure **looks**: text is measured
+instead of estimated, and the marks are redrawn to be read more easily. Every
+one of the 63 shipped figures is redrawn, and the canvas size changes in 52. If
+you commit generated `.svg` files, regenerate them, and read *Upgrading* first
+if you place nodes with `pin`.
+
+### Changed — drawing, every figure
+
+- **An opaque white ground.** Every figure starts with a white rectangle the
+  size of its canvas, so it reads as a white card on a dark page. Dark fills
+  chosen to suit a dark page now sit on white.
+- **Text is measured, and the font is named.** Every box, label, legend entry
+  and table column is sized from a built-in table of glyph widths, not from a
+  count of characters. The font is `Helvetica,Arial,Liberation Sans,Nimbus
+  Sans,Arimo,sans-serif` (it was `system-ui,sans-serif`): five families with the
+  same widths, which the table matches. Boxes with capitals grow, most others
+  and most tables shrink. Timing signal names are no longer monospaced.
+- **Outlines heavier, lines lighter, heads smaller.** A node outline is 1.25 px
+  and darker (it was 1 px, or 1.8 px when `rounded`). A line is 1.3 px (it was
+  1.6). An arrowhead is 8.5 × 6.5 px (it was 10.1 × 11.2), grows and shrinks with
+  `weight=`, and the line ends inside it, not at its point; so does every line
+  of a merged fan-in.
+- **Whole-number type sizes.** Text is 15, 13, 12, 11, 10 or 9 px. Text that does
+  not fit a stated width steps down in whole pixels, to 8 px in a node and 7 px
+  in a bit field.
+- **The legend is a key in columns.** Entries line up in two to four columns, or
+  stand one per row; a long entry wraps and no longer widens the canvas. The
+  line sample is 24 px long and has the width of the line it stands for.
+- **Smaller corners.** Groups, bends in lines and `rounded` nodes of several
+  lines have an 8 px radius; a one-line `rounded` node keeps 14 px.
+
+### Changed — drawing, some figures
+
+- **A line under a label stays visible.** A label that a line still crosses is
+  drawn on a translucent ground, not behind a wide white outline (6 labels in 5
+  figures); other label outlines take the colour of the node, group or band
+  they stand on (27 labels in 7 figures).
+- **Labels and group titles can be read on dark and mid-tone fills.** Where a
+  label's colour is too close to the ground, its outline is white, or a darker
+  shade of the ground when white would not help (yellow on grey). A group's
+  title on a mid-tone fill is dark, not grey. No shipped figure changes.
+- **Port names keep off their node's text** where a clean place exists. Names
+  closer than 2 px to it fall from 25 to 4. `examples/srl-evpn-irb.fd` also gives
+  its bridge domains more height.
+- **Two labels on one text line keep a word gap,** so `cond2` and `cond3` no
+  longer read as one word (2 figures).
+- **Nearly straight lines are straight.** A line between opposite sides whose
+  ends are at most 6 px out of line runs exactly along the axis (4 figures).
+- **Parallel lines between two nodes are 12 px apart** (they were 7), or as much
+  as the nodes have room for.
+- **Return lines on one side of a box end 14 px apart** and no longer share a
+  point. No shipped figure changes; one of yours may.
+- **`shape=cylinder` is a cylinder,** with a curved lid and foot (2 figures).
+- **Bit fields:** a field with a class colour has one 2 px outline, not two thin
+  ones, and the ruler has a tick at every bit and a longer one at every byte (13
+  figures). Names in equal boxes of one row that must shrink share one size, so
+  the eight TCP flags are all 8 px.
+- **Tables:** the rule under the header is stronger, and the inner vertical
+  rules are lighter in tables of up to four columns (15 figures).
+- **Timing diagrams:** a dotted line marks every cycle, a gap is a `//` mark in
+  each lane and no longer one wavy line across all of them, and a run of unknown
+  cycles is one hatched box (4 figures).
+- **Sequence diagrams:** a guard, and a label on a long message, move clear of a
+  lifeline where there is room (3 figures), and a `state` pill wider than its
+  lifeline's head stays inside the canvas.
+- **A line break is a line break.** A `\n` in a class label, a title, a field name
+  or a bit field's `present=` is drawn as lines, and as a space where the place
+  holds one line (a group or signal name). The two words used to be glued
+  together.
+
+### Changed — specification
+
+- **Core §13.7.2c: when an input that was drawn wrongly may be refused.** What
+  was written is honoured where it can be. If it cannot, and the old drawing
+  misstated the source, then before `v1.0.0` it is refused under every declared
+  version, in any release; from `v1.0.0` only under the language version that
+  introduces the refusal and later ones, and older documents are drawn with a
+  warning. Refusing what was drawn truthfully still needs a new language
+  version. Core §13.0 and §13.0.5, which said that a `Z` release never makes a
+  document need a rewrite, now name this exception. Nothing in this release uses
+  the rule.
+
+### Fixed — a node's `description=` was missing from the model
+
+- **`tools/figdown-diff.js` called a changed node `description=` "comment-only"**
+  and exited 0. The option has been legal on `node`, `process`, `decision`,
+  `terminator` and the `statechart` `state` since `figdown 0.6`, but core §12.2, the
+  model schema and the canonical projection left it out. All of them carry it now,
+  and the diff reports it as a change of meaning. If you check models against your
+  own copy of `spec/figdown-model.schema.json`, take the new one.
+- **The same tool counted a class's `weight=` as meaning.** It is presentation.
+
+### Changed — library and tools
+
+- **`tokens` has a different set of names.** `swNodeRounded`, `rCylinder`,
+  `arrowLen`, `arrowHalf` and `seq.rPill` are gone, and names for the new marks
+  are added. `rRounded` is now the radius of a `rounded` node of several lines;
+  `rRoundedLine` is that of a one-line node.
+- **`build-svg.js --check`** compares each figure with the render options its
+  `.svg` records, names an `.svg` left beside a refused figure, and exits 2 when
+  the paths hold no `.fd` (it used to report a clean check).
+- **New tools:** `tools/ab-compare.js` (two engine builds, figure by figure),
+  `tools/strike-check.js` (labels crossed by a line or an outline),
+  `tools/fuzz-check.js`, `tools/option-effect.js`, `tools/oracle-coverage.js`,
+  `tools/error-coverage-check.js`, `tools/text-audit.js` (the glyph table against
+  a real browser font; advisory), and `tools/run-gates.js`, which runs
+  `npm test`, prints each gate's time and takes `--jobs=N`.
+
+### Known limits
+
+- **On a host with none of the five font families,** text can be wider than its
+  box: about 12 % with DejaVu Sans alone. Install one of them where you render.
+  Characters outside the built-in table are still estimated.
+- **Six labels in five shipped figures are still crossed by a line,** four port
+  names in three figures stand within 2 px of their node's text, and one pair of
+  arrowheads in `examples/statechart/bfd-session` overlaps.
+- **Text that does not fit at the smallest size overflows its box, and nothing
+  warns you.** One label does so in the shipped figures (`examples/rainbow`).
+- **Some options in `sequence` are accepted and not drawn:** a `class=` that names
+  no declared class, on any element; `style=` on an `operand`; `stroke=` and
+  `class=` as well on the first operand of a fragment; and `in=` on a `lifeline`.
+- **A class's `style=` and `weight=` do not reach a `timing` waveform.** The legend
+  used to show them although the waveform did not; now neither does.
+- **A `flow down` figure can be far wider than its boxes need** when a group holds
+  every second one of many unconnected nodes.
+- **A very dense scene with many labels can take up to about three times as long
+  to draw.** Ordinary figures take as long as before.
+- As in v0.7.1, a figure placed by `pin` and some `statechart` layouts keep an
+  empty band of about 20 px above the ink, and labels between one pair of nodes
+  can meet in a `flow left` or `flow up` figure.
+
+### Changed — gates
+
+- Gates: 50 here (43 at v0.7.1). Added: `gate:ab-selftest`,
+  `gate:error-coverage`, `gate:fuzz`, `gate:option-effect`,
+  `gate:oracle-coverage`, `gate:render-bytes`, `gate:runner` and `gate:strike`.
+  `gate:conformance-experimental` is gone because `gate:conformance` already runs
+  those cases. Conformance: 337 cases, one more, with new assertions on measured
+  text, label outlines and spacing, port names, return lines and straight lines.
+
+### Upgrading
+
+**Check figures that use `pin`.** No check was added and no message changed, but
+measured text makes boxes a few pixels wider, narrower or taller, and a capitals-only
+label can grow by more. A figure close to an existing layout check (a pin on or
+inside another node or group, or a group that would enclose a non-member) can
+cross it in either direction: it may newly be refused, newly be drawn, or gain or
+lose an overlap warning. None of the shipped figures or conformance cases
+changes verdict. Of 1,211 figures of a larger private set that v0.7.1 drew, 2
+(copies of one figure) are refused, and one that was refused is drawn. **Repair:**
+move the pin that the message names.
+
+Nothing else in a document needs a change. Regenerate committed `.svg` files and
+expect every figure to differ. Most are narrower: 34 of the 63 shipped figures by
+more than 1 %, 18 of them by more than 10 %, tables among them; 5 are wider. A page
+that sets a fixed width for a figure may need a new one. Code that reads `tokens`
+should drop the five names above. Full details:
+[`spec/migrations.md`](spec/migrations.md).
+
 ## v0.7.1 — 2026-12-19
 
 **Release `v0.7.1`, language version `figdown 0.7`** — the eighth `Z`. The

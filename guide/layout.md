@@ -368,18 +368,18 @@ The first two entries are pairs, identical except for the lines the tuned side a
 
 ### Leaf-spine fabric — `+flow down +rank sp1,sp2 +rank lf1,lf2,lf3`
 
-Eight-node VXLAN/EVPN topology. Auto-layout scatters spines and leaves; three semantic directives align them into clear tiers. Lint score is the same; edge length halves (144→77 ink/e).
+Eight-node VXLAN/EVPN topology. Auto-layout scatters spines and leaves; three semantic directives align them into clear tiers. Lint score is the same; edge length falls by about a third (141→91 ink/e, measured at `v0.7.2`).
 
 | variant | cross | ink/e | score |
 |---------|-------|-------|-------|
-| auto    | 3 | 144 | 6 |
-| `+flow +rank` | 3 | 77 | 6 |
+| auto    | 3 | 141 | 6 |
+| `+flow +rank` | 3 | 91 | 6 |
 
 [auto .fd](../examples/layout-compare/evpn-fabric-auto.fd) · [auto .svg](../examples/layout-compare/evpn-fabric-auto.svg) · [tuned .fd](../examples/evpn-fabric.fd) · [tuned .svg](../examples/evpn-fabric.svg)
 
 ### srl-evpn-irb — two-level pins + groups (19 pins, `flow down` and three `rank` lines), and an auto arm that does not render
 
-Sixteen-node EVPN-VXLAN IRB figure with three leaf groups. The tuned version pins each group as a layout module (spec §3 `PIN-COORDINATE-SCOPE`: a pinned group anchors its local origin in canvas px; members are group-local), giving three clean leaf boxes under the fabric overlay (1228×656 px).
+Sixteen-node EVPN-VXLAN IRB figure with three leaf groups. The tuned version pins each group as a layout module (spec §3 `PIN-COORDINATE-SCOPE`: a pinned group anchors its local origin in canvas px; members are group-local), giving three clean leaf boxes under the fabric overlay (1227×665 px).
 
 **The auto arm has no artifact, and that is the result.** The engine guarantees that a `group` band contains only that group's members — the reader's rule is *inside the box is in the group*, so a band around a non-member states a membership the source never wrote. **Auto-layout cannot place these three groups' members contiguously.** Each leaf group's members land on different ranks, with the other groups' members and five hosts interleaved between them, so the band that has to enclose `leaf4`'s members ends up spanning most of the canvas — and no position the separation pass can reach clears every band at once. Reordering the source does not help: the ranks come from the fabric edges, not from the order the nodes are declared in. The engine therefore refuses the figure rather than drawing it:
 
@@ -419,7 +419,7 @@ The fix was not a better rung on the ladder — it was **a different construct**
 frame is now a single-row `table` whose cell order *is* the on-the-wire order, with
 a header-tier span for the nested original frame and `class` marks carrying the
 field roles ([vxlan-encap.fd](../examples/vxlan-encap.fd)). The document now needs
-**zero** `pin`/`flow`/`rank` lines and renders at 1036×650 px.
+**zero** `pin`/`flow`/`rank` lines and renders at 841×630 px.
 
 **The diagnostic — run the `GUI-WRITEBACK-STRUCTURE` strip test before you tune.** Delete every
 `flow`/`rank`/`pin` line and the bare `layout`, then re-read
@@ -461,12 +461,15 @@ A five-way review rendered and inspected all 78 documents of a production
 corpus as it stood on 2026-07-30 (it held 91 by 2026-08-07); below is what authors had to discover by trial and error, most-hit
 first. Expressing-side findings are in [expressing.md](expressing.md).
 
-**Group captions must be short.** Group rect and canvas are sized from member
-geometry only, so a caption wider than its members is clipped off the *canvas*
-— not merely outside the box, outside the image. Measured: two 35px members, a
-caption needing 368px, canvas 78px wide, caption cut mid-word. Until the
-renderer accounts for caption width, keep a caption no wider than its widest
-member row and put the detail in prose. Most-worked-around defect in the corpus.
+**Group captions must be short.** The group rect is sized from member geometry
+only, so a caption wider than its members runs outside the box. Earlier versions
+also sized the canvas from the members, so such a caption was clipped off the
+*canvas* (two 35px members, a caption needing 368px, canvas 78px wide, caption
+cut mid-word). At `v0.7.2` the canvas holds it (checked: a two-member group with
+an 83-character caption draws on a 459px canvas, caption whole), but the box is
+still only as wide as its members and the caption hangs out past its right edge.
+Keep a caption no wider than its widest member row and put the detail in prose.
+Most-worked-around defect in the corpus.
 
 **Pick the direction for the figure's shape** (extends §2). A short linear
 pipeline — four to six stages, one terminal branch — reads better as

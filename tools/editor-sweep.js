@@ -163,7 +163,7 @@ function sectionOps(file, text, si, doc) {
       apply(file, text, si, 'table unmerge down', 'struct', ls => { const c = E.setTableCellText(ls, si, b.id, 2, 1, ''); if (c.ok === false) return c; const m = E.tableMergeEdit(c.lines, si, b.id, 1, 1, 'down'); return m.ok === false ? m : E.tableMergeEdit(m.lines, si, b.id, 1, 1, 'undown'); });
     }
     if (!blocks.some(x => x.type === 'chart' && x.tid === b.id)) apply(file, text, si, 'chart attach', 'struct', ls => E.addChart(ls, si, b.id));
-    apply(file, text, si, 'table widths', 'move', ls => E.setTableWidths(ls, si, b.id, b.cols.map((_, k) => k === 0 ? '97' : 'auto').join(',')));
+    apply(file, text, si, 'table widths', 'move', ls => E.setTableWidths(ls, si, b.id, b.cols.map((_, k) => k === 0 ? '143' : 'auto').join(',')));
   }
   for (const b of blocks.filter(x => x.type === 'bitfield')) {
     apply(file, text, si, 'bitfield word', 'move', ls => E.setBitfieldOption(ls, si, b.id, 'word', String(b.word === 16 ? 8 : 16)));

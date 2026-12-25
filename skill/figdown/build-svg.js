@@ -48,7 +48,7 @@ function collapseRepeats(errors) {
 }
 const BODY_PX = 13;   // node label size the engine draws (FONT in the engine)
 let lastRefused = false;   // the last failure was a geometry-time refusal, not a parse error
-function buildOne(engine, fdPath, checkOnly) {
+function buildOne(engine, fdPath, checkOnly, opts = RENDER_OPTS) {
   lastRefused = false;
   const src = fs.readFileSync(fdPath, 'utf8');
   const parsed = engine.parse(src);
@@ -66,7 +66,7 @@ function buildOne(engine, fdPath, checkOnly) {
   // The engine reports those from `render`; writing the `.svg` anyway would
   // publish the picture the engine has just said is wrong, which is the whole
   // failure this gate exists to stop.
-  const rendered = docs.map(d => engine.render(d, RENDER_OPTS));
+  const rendered = docs.map(d => engine.render(d, opts));
   const gerrs = rendered.reduce((a, r) => a.concat(r.errs || []), []);
   if (gerrs.length) {
     console.error(fdPath + ':');
@@ -91,7 +91,7 @@ function buildOne(engine, fdPath, checkOnly) {
   // Nothing here runs when the option is off, which is what keeps every
   // artifact rendered before the option existed byte-identical — core §7
   // makes an artifact a pure function of (source, recorded options).
-  if (RENDER_OPTS.a11y === true) svg = engine.a11yApply(svg, docs[0]);
+  if (opts.a11y === true) svg = engine.a11yApply(svg, docs[0]);
   // CRLF is embedded and hashed as LF (core §15.4): every XML
   // reader returns LF there, and CRLF and LF spell the same document (§1).
   const emb = src.replace(/\r\n/g, '\n');
@@ -101,7 +101,7 @@ function buildOne(engine, fdPath, checkOnly) {
   // option — so a third-party rebuild (same source + same engine version +
   // same recorded options) stays bit-identical, and a diff between two
   // renderings of one source has somewhere to point.
-  const optAttr = engine.renderOptionsAttr(RENDER_OPTS);
+  const optAttr = engine.renderOptionsAttr(opts);
   const meta = '<metadata id="figdown-source" data-sha256="' + hash + '"'
     + ' data-engine-version="' + engine.FIGDOWN_VERSION + '"' + optAttr + '><![CDATA[\n'
     + emb.replace(/]]>/g, ']]]]><![CDATA[>') + '\n]]></metadata>';
@@ -126,17 +126,45 @@ function buildOne(engine, fdPath, checkOnly) {
 //   refused       the engine will not draw it (geometry-time error) and there is
 //                 no .svg, which is the correct state
 //   ok            a rebuild is byte-identical
+// Without --with-title and --with-a11y, each figure is rendered with the render
+// options its .svg records; with either flag, the command line applies to all.
+// Paths that hold no .fd at all exit 2 instead of reporting a clean check.
+
+// The options recorded in an artifact, as render() takes them. No recorded
+// option is `{}`, a value in its own right. An unknown word is `{ unknown }`.
+function recordedOptions(svg) {
+  const meta = /<metadata id="figdown-source"([^>]*)>/.exec(svg);
+  const rec = meta && /\bdata-render-options="([^"]*)"/.exec(meta[1]);
+  const opts = {};
+  for (const w of rec ? rec[1].split(' ').filter(Boolean) : []) {
+    if (w === 'with-title') opts.title = true;
+    else if (w === 'with-a11y') opts.a11y = true;
+    else return { unknown: w };
+  }
+  return opts;
+}
+
 function checkOne(engine, fdPath) {
-  const r = buildOne(engine, fdPath, true);
+  const out = fdPath.replace(/\.fd$/, '') + '.svg';
+  const old = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : null;
+  const error = () => { console.log('error         ' + fdPath); return 'error'; };
+  let opts = RENDER_OPTS;
+  if (old !== null && !Object.keys(RENDER_OPTS).length) {
+    opts = recordedOptions(old);
+    if (opts.unknown !== undefined) {
+      console.error(fdPath + ':\n  unknown recorded render option "' + opts.unknown + '"');
+      return error();
+    }
+  }
+  const r = buildOne(engine, fdPath, true, opts);
   if (r === false) {
     // A figure the engine refuses to draw (core 8) correctly has NO .svg; one
     // that has an .svg on disk is a picture the engine now calls false.
-    const out = fdPath.replace(/\.fd$/, '') + '.svg';
-    if (lastRefused && !fs.existsSync(out)) { console.log('refused       ' + fdPath + '  (no .svg, as it should be)'); return 'refused'; }
-    return 'error';
+    if (lastRefused && old === null) { console.log('refused       ' + fdPath + '  (no .svg, as it should be)'); return 'refused'; }
+    if (lastRefused) { console.log('REFUSED-ARTIFACT ' + out + '  (the engine refuses this figure; delete the .svg)'); return 'error'; }
+    return error();
   }
-  if (!fs.existsSync(r.out)) { console.log('missing       ' + r.out); return 'missing'; }
-  const old = fs.readFileSync(r.out, 'utf8');
+  if (old === null) { console.log('missing       ' + r.out); return 'missing'; }
   const h = /data-sha256="([0-9a-f]{64})"/.exec(old);
   const v = /data-engine-version="([^"]*)"/.exec(old);
   if (!h || h[1] !== r.hash) { console.log('STALE         ' + r.out + '  (the .fd changed after this .svg was built)'); return 'STALE'; }
@@ -280,9 +308,15 @@ if (CHECK) {
   // READ-ONLY. Exit 1 on error, missing, STALE or would-change; 0 when every
   // figure is ok or differs only in the engine-version attribute.
   const n = Object.create(null);
-  for (const a of args) for (const f of collect(a, [])) { const v = checkOne(engine, f); n[v] = (n[v] || 0) + 1; }
+  const files = [];
+  for (const a of args) collect(a, files);
+  if (!files.length) {
+    console.error('build-svg --check: no .fd under ' + args.join(' ') + ' — refusing to report a clean check');
+    process.exit(2);
+  }
+  for (const f of files) { const v = checkOne(engine, f); n[v] = (n[v] || 0) + 1; }
   const parts = ['ok', 'engine-lag', 'refused', 'would-change', 'STALE', 'missing', 'error'].filter(k => n[k]).map(k => n[k] + ' ' + k);
-  console.log('checked ' + Object.values(n).reduce((a, b) => a + b, 0) + ' figure(s): ' + (parts.join(', ') || 'none'));
+  console.log('checked ' + Object.values(n).reduce((a, b) => a + b, 0) + ' figure(s): ' + parts.join(', '));
   process.exit(['would-change', 'STALE', 'missing', 'error'].some(k => n[k]) ? 1 : 0);
 }
 let built = 0;

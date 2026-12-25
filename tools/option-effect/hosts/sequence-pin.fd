@@ -1,0 +1,6 @@
+figdown 0.7 sequence
+lifeline a "A"
+lifeline b "B"
+message a -> b "m"
+layout
+pin a at=(40,40) # probe

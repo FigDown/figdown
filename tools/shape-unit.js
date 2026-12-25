@@ -36,7 +36,7 @@ const html = fs.readFileSync(enginePath, 'utf8');
 const start = html.indexOf('const SHAPES'), end = html.indexOf('// 3. UI');
 if (start < 0 || end < 0) { console.error('shape-unit: cannot locate engine in ' + enginePath); process.exit(2); }
 const E = new Function(html.slice(start, end) +
-  '\nreturn {borderPoint, attach, sideSpan, cardinal, lineHits, cornerR, roundedNorm, shapeAxes, outlineNorm, TK};')();
+  '\nreturn {borderPoint, attach, sideSpan, cardinal, lineHits, cornerR, cylCap, cylinderNorm, roundedNorm, shapeAxes, outlineNorm, TK};')();
 
 const verbose = process.argv.includes('--verbose');
 let total = 0; const failures = [];
@@ -54,6 +54,7 @@ function normAt(n, x, y) {
   const cx = n.x + n.w / 2, cy = n.y + n.h / 2, g = E.shapeAxes(n);
   const ax = Math.abs(x - cx), ay = Math.abs(y - cy);
   if (n.shape === 'rounded') return E.roundedNorm(g.a, g.b, E.cornerR(n), ax, ay);
+  if (n.shape === 'cylinder') return E.cylinderNorm(g.a, g.b, E.cylCap(n), ax, ay);
   return E.outlineNorm(g, ax, ay);
 }
 
@@ -100,11 +101,17 @@ for (const [w, h] of [[100, 36], [90, 52], [64, 64], [120, 80]]) {
 // ── 2. borderPoint on a rounded node ─────────────────────────────────────────
 {
   const n = { shape: 'rounded', x: 100, y: 60, w: 100, h: 36 }, cx = 150, cy = 78;
-  const p = E.borderPoint(n, cx + 50, cy + 18);
-  check('rounded 100x36: the ray toward the box corner ends on the arc',
-    near(p[0], cx + 43.661, 5e-4) && near(p[1], cy + 15.718, 5e-4), p.join(','));
-  check('rounded 100x36: that end is r = 14 from the arc centre',
-    near(Math.hypot(p[0] - (cx + 36), p[1] - (cy + 4)), 14, 1e-9), '');
+  // a taller node takes the 8 px corner: 100 x 52, the ray toward its own box corner
+  const m52 = { shape: 'rounded', x: 100, y: 52, w: 100, h: 52 }, c52 = 78;
+  const p = E.borderPoint(m52, cx + 50, c52 + 26);
+  const dd = [50, 26], qq = [42, 18], qa = dd[0] ** 2 + dd[1] ** 2, qb = -2 * (dd[0] * qq[0] + dd[1] * qq[1]), qc = qq[0] ** 2 + qq[1] ** 2 - 64;
+  const tt = (-qb + Math.sqrt(qb * qb - 4 * qa * qc)) / (2 * qa);
+  check('rounded 100x52: the ray toward the box corner ends on the arc',
+    near(p[0], cx + tt * 50, 1e-9) && near(p[1], c52 + tt * 26, 1e-9), p.join(','));
+  check('rounded 100x52: that end is r = 8 from the arc centre',
+    near(Math.hypot(p[0] - (cx + 42), p[1] - (c52 + 18)), 8, 1e-9), '');
+  check('rounded: a one-line node keeps r = 14, a taller one r = 8',
+    near(E.cornerR(n), 14, 1e-12) && near(E.cornerR(m52), 8, 1e-12), E.cornerR(n) + ',' + E.cornerR(m52));
   const q = E.borderPoint(n, cx + 50, cy - 50);
   check('rounded 100x36: the 45-degree ray leaves the straight top at (cx+18, cy-18)',
     near(q[0], cx + 18, 1e-9) && near(q[1], cy - 18, 1e-9), q.join(','));
@@ -120,6 +127,17 @@ for (const [w, h] of [[100, 36], [90, 52], [64, 64], [120, 80]]) {
     }
   }
   check('rounded: every ray (5 sizes x 120 angles) ends on the outline', worst < 1e-9, 'worst ' + worst);
+  // a cylinder: every ray ends on the outline (straight sides, cap ellipses), and the cap is min(8, 0.18 h)
+  let wc = 0;
+  for (const [w, h] of [[100, 36], [64, 52], [120, 80], [40, 28]]) {
+    const m = { shape: 'cylinder', x: 10, y: 10, w, h };
+    check('cylinder ' + w + 'x' + h + ': cap = min(8, 0.18 h)', near(E.cylCap(m), Math.min(8, 0.18 * h), 1e-12), E.cylCap(m));
+    for (let k = 0; k < 360; k += 3) {
+      const t = k * Math.PI / 180, e = E.borderPoint(m, m.x + w / 2 + 300 * Math.cos(t), m.y + h / 2 + 300 * Math.sin(t));
+      wc = Math.max(wc, Math.abs(normAt(m, e[0], e[1]) - 1));
+    }
+  }
+  check('cylinder: every ray (4 sizes x 120 angles) ends on the outline', wc < 1e-9, 'worst ' + wc);
 }
 
 // ── 3. lineHits and the fanned pair ──────────────────────────────────────────

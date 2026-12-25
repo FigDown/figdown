@@ -1,9 +1,8 @@
-# FigDown Syntax Style Guide — v0.1
+# FigDown Syntax Style Guide
 
 <!-- fence-check: migration-record -->
 
-> Status: **normative for the DESIGN of the language**. Working text,
-> 2026-08-06, against engine `editor/figdown.html` @ 0.1.
+> Status: **normative for the DESIGN of the language**. Working text.
 >
 > **Everything §9 scheduled has LANDED**. Every
 > correction this document called for is now shipped; §9 records what each

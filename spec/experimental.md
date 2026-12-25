@@ -1,4 +1,4 @@
-# FigDown v0.1 — the EXPERIMENTAL constructs
+# FigDown — the EXPERIMENTAL constructs
 
 > Status: **EXPERIMENTAL throughout**. Every construct defined in
 > this file is **outside the v0.1 conformance surface** and **outside the
@@ -8,7 +8,7 @@
 > document to be portable**, and any of it may change or be absent from a
 > later language version. **A withdrawal never reaches a document that
 > declares a version in which the construct was legal** (core
-> [§13.7.2b](core.md#1372b-a-withdrawal-is-gated-on-the-declared-version-05-dev152)):
+> [§13.7.2b](core.md#1372b-a-withdrawal-is-gated-on-the-declared-version)):
 > it changes what the later version declares, not what the earlier one does.
 > A document that uses any of it is not a portable v0.1 document.
 >

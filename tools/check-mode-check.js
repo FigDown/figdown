@@ -4,8 +4,9 @@
 // The mode exists so a CI job can ask, without writing anything, whether the
 // committed `.svg` files are what this engine would write now. Each verdict
 // and its exit code is exercised on a scratch copy: ok, engine-lag (version
-// attribute only: exit 0), would-change, STALE, missing (exit 1), and that
-// the mode never writes.
+// attribute only: exit 0), would-change, STALE, missing, error (exit 1), an
+// empty corpus (exit 2), recorded render options, and that the mode never
+// writes.
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process');
 const BUILD = path.join(__dirname, 'build-svg.js');
@@ -44,6 +45,19 @@ expect('--check still wrote nothing', !fs.existsSync(svg));
 fs.writeFileSync(fd, 'figdown 0.1 block\nnode a "A"\nedge a ->\n');
 r = run(['--check', fd]);
 expect('a source that does not build is an error and exits 1', r.status === 1 && /1 error/.test(r.stdout), r.stdout);
+expect('an error verdict names its file on stdout', /^error +.*a\.fd$/m.test(r.stdout), r.stdout);
+
+// The options an artifact records are the ones it is checked with.
+fs.writeFileSync(fd, 'figdown 0.1 block\ntitle "T"\nnode a "A"\n');
+run(['--with-title', fd]);
+r = run(['--check', fd]);
+expect('an artifact built --with-title is ok under a flag-less --check', r.status === 0 && /^ok /m.test(r.stdout), r.stdout);
+fs.unlinkSync(svg);
+
+const empty = path.join(dir, 'empty');
+fs.mkdirSync(empty);
+r = run(['--check', empty]);
+expect('a path with no .fd exits 2, not a clean check', r.status === 2 && /no \.fd under/.test(r.stderr), r.stdout + r.stderr);
 
 // --version: one line, the engine version, nothing else.
 r = run(['--version']);

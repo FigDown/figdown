@@ -772,6 +772,114 @@ no node beyond them can draw two labels over each other, because the label pass
 keeps a label off the left edge of the canvas; `flow right` already did so.
 None of these is a change in meaning; all are recorded for a later release.
 
+**`v0.7.2` — a `Z` release under this language version (2026-12-25).** The
+language does not move: `figdown` stays `0.7`, no `.fd` gains, loses or changes a
+meaning, no check is added, no error text changes, and nothing makes a document
+raise its header. **Twenty changes alter how a figure is drawn, how the library
+is used, or what a tool reports, one is a rule of the specification, and one
+corrects the canonical model.** All
+sixty-three shipped figures change, and the canvas size changes in 52.
+
+**Text is now measured, so an existing check can give another answer.** Boxes
+differ by a few pixels, and a figure close to a layout check (a pin on or inside
+another node or group, a group that would enclose a non-member) can cross it in
+either direction. None of the shipped figures or conformance cases changes verdict.
+Of 1,211 figures of a larger private set that `v0.7.1` drew, 2 (copies of one
+figure) are refused, and one that was refused is drawn. Repair: move the pin the
+message names.
+
+1. **Every figure has an opaque white ground**, a rectangle the size
+   of the canvas under everything else. Dark fills chosen to suit a dark page now
+   sit on a white card.
+2. **Text is measured and the font is named**. Boxes, labels, legend
+   entries and table columns are sized from a table of glyph widths of the
+   Helvetica/Arial class, not from a count of characters, and the root
+   `font-family` lists five families with those widths. The canvas size changes in
+   52 figures, and its width by more than 8 % in 21; boxes with capitals grow, most
+   tables shrink.
+3. **Text fits by whole sizes**. The distance between lines is a
+   whole number of pixels, so a node of several lines is 1 px taller per added
+   line. Text too wide for a stated extent steps down a fixed ladder, to 8 px in a
+   node and 7 px in a bit field; what still does not fit is drawn at that size with
+   no warning. A pinned diamond keeps the width and height it states. Seventeen
+   figures change.
+4. **The legend is a key in columns**: two to four, or one entry per
+   row. It is no wider than the drawing (or 420 px), and a long entry wraps.
+   Sixteen figures change.
+5. **Arrowheads are smaller and follow the line's weight**: 8.5 × 6.5 px
+   at the width of item 6, where every head was 10.1 × 11.2. The shaft ends inside
+   the head, and parallel lines of one pair are 12 px apart (they were 7) where the
+   nodes have room. Thirty-three figures change.
+6. **Node outlines are heavier and darker, lines lighter, type sizes
+   whole**. An outline is 1.25 px `#6b6a66` (it was 1 px `#8a8880`, 1.8 px on
+   a `rounded` node), a line 1.3 px (it was 1.6), and text 15, 13, 12, 11, 10 or
+   9 px. Sixty figures change.
+7. **Sequence guards and labels of long messages keep clear of
+   lifelines** where the row has room. Three figures change.
+8. **A label that a line still crosses has a translucent ground**, so
+   the line can be followed through it: 6 labels in 5 figures.
+9. **A label's outline has the colour of its ground**, not always
+   white: 27 labels in 7 figures. A label across two grounds keeps the white one.
+10. **A cylinder is drawn as a cylinder, corners are smaller, and the legend's line
+    sample is longer**. Groups, line bends and `rounded` nodes of
+    several lines have an 8 px radius (they were 10, 10 and 14); the sample is
+    24 px (it was 16). Thirty-seven figures change, two of them with a cylinder.
+11. **A bit field's coloured cell has one outline, and the ruler has
+    ticks**. Thirteen figures change.
+12. **A table's header rule is stronger, and its inner vertical rules are lighter**
+    in tables of four columns or fewer. Fifteen figures change.
+13. **A timing diagram has a time grid, a gap mark in each lane, and one box per run
+    of unknown cycles**. Four figures change.
+14. **Return lines that end on one side of a box take slots 14 px
+    apart**, and no longer share a point. No shipped figure changes; one of
+    yours may, and `build-svg.js --check` names it.
+15. **A nearly straight line is straight**: ends on opposite sides at
+    most 6 px out of line take one coordinate. Four figures change.
+16. **A port name keeps off its node's text** where a clean place
+    exists. Four figures change; names closer than 2 px fall from 25 to 4. The
+    source of `examples/srl-evpn-irb` changes too: its bridge domains are 82 px high.
+17. **Two labels on one text line keep a word gap, and the legend's line sample has
+    the width of the line it stands for**. Five figures change: two by
+    a label, three by the sample.
+18. **A line break is drawn as one, a wide pill stays on the canvas, and every line of
+    a merge bus ends inside the head**. A `\n` in a class
+    label, a title, a field name or a bit field's `present=` gives lines, and in a
+    place that holds one line (a group name, a signal name) a space; the two words
+    used to be glued together and could be cut. Five figures change, by the bus. A label on a dark ground keeps its white
+    outline where its ink has too little contrast with the ground (a correction to
+    item 9). Where white would not help, as with yellow on a mid grey, the outline is a
+    darker shade of the ground; and a group's title on a mid-tone fill is drawn in the
+    text colour, not in the muted grey. No shipped figure changes by these two.
+19. **Names in equal boxes of one bit-field row share a size** when they must
+    shrink: the eight flags of `examples/showcase/tcp-header` are all 8 px,
+    where they were 7, 8 and 10. One figure changes.
+20. **The library's style tokens and the tools change.** `tokens` loses
+    `swNodeRounded`, `rCylinder`, `arrowLen`, `arrowHalf` and `seq.rPill` and gains
+    names for the new marks. `build-svg.js --check` uses the render options each
+    `.svg` records and exits 2 when the paths hold no `.fd`. `npm test` runs through
+    `tools/run-gates.js`.
+21. **Core §13.7.2c rules when an input that was drawn wrongly may be refused.** It is
+    honoured where it can be. If it cannot, and the old drawing misstated the
+    source, it is refused under every declared version before `v1.0.0`, and from
+    `v1.0.0` only from the language version that introduces the refusal. Core §13.0
+    and §13.0.5 name it as their one exception. Nothing in this release uses the rule.
+22. **The canonical model carries a node's `description=`** (core §12.2). The option
+    has been legal since `figdown 0.6`, but the model and its schema left it out, so
+    `tools/figdown-diff.js` called a change to it `comment-only`. It is now reported
+    as a change of meaning. The key appears only where the source writes it. A
+    program with its own copy of the model schema takes the new one.
+
+**Known limits of this release.** On a host with none of the five font families,
+text can be wider than its box (about 12 % with DejaVu Sans). Six labels in five
+shipped figures are still crossed by a line, and four port names in three stand
+within 2 px of their node's text. A `sequence` document may carry options that are
+accepted and not drawn: an undeclared `class=`, `style=` on an operand, `stroke=`
+and `class=` on a first operand, `in=` on a lifeline; and a class's `style=` and
+`weight=` do not reach a `timing` waveform. A `flow down` figure in which
+a group holds every second of many unconnected nodes is far too wide. A very dense
+scene with many labels can take up to about three times as long to draw. The limits
+listed under `v0.7.1` remain. None of these is a change in meaning.
+
 ## Entry format
 
 ```

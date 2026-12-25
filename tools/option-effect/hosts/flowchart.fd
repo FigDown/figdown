@@ -1,0 +1,18 @@
+figdown 0.7 flowchart
+title "T" # probe
+class k1 "K one" fill=#ff0000 stroke=#ff0000 style=dashed weight=thin
+class k2 "K two" fill=#00ff00 stroke=#0000ff style=dotted weight=thick
+class k3 "K three" # probe
+terminator s "Start" # probe
+process p "Do" # probe
+decision d "OK?" # probe
+node n "Other" # probe
+node w1 "W1" class=k1
+node w2 "W2" class=k2
+external x "X"
+flowline s -> p # probe
+flowline p -> d class=k1
+flowline d -[no]-> n class=k2
+flowline p -> w1
+flowline p -> w2
+flowline x -> s

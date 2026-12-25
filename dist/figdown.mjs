@@ -1,8 +1,8 @@
-// figdown.mjs — FigDown embeddable library (0.7.1)
+// figdown.mjs — FigDown embeddable library (0.7.2)
 // GENERATED FILE, DO NOT EDIT. Built from editor/figdown.html.
 // Regenerate with: node tools/make-lib.js
 'use strict';
-var VERSION = "0.7.1";
+var VERSION = "0.7.2";
 
 // ---- engine (extracted verbatim from editor/figdown.html) ----
 var __engine = (function () {
@@ -32,7 +32,7 @@ function protoless(o){
 // input to that promise, and under core §13 a 0.x renderer may differ from
 // the next — which makes the recorded version the only thing that can
 // explain a diff between two renderings of one source.
-const FIGDOWN_VERSION = '0.7.1';
+const FIGDOWN_VERSION = '0.7.2';
 // `TYPED-BLOCK-TITLE-CANVAS`: a `Z`-only dev bump — RENDERER ONLY, no keyword, no
 // option key, no model field, so `figdown 0.5` still names one language. A
 // typed block's own title (bitfield/table/timing/chart) now joins the
@@ -174,7 +174,7 @@ const WEIGHT_K={thin:0.5,normal:1,thick:2};
 const weightW=(w,def)=>w&&WEIGHT_K[w]?Math.round(def*WEIGHT_K[w]*100)/100:def;
 // a `stroke-width` attribute for a member drawn at the SVG default width (1):
 // absent unless a weight moves it, so unweighted figures keep their bytes
-const weightAttr=(w)=>{ const v=weightW(w,TK.swNode); return v===1?'':' stroke-width="'+v+'"'; };
+const weightAttr=(w,def=TK.swNode)=>{ const v=weightW(w,def); return v===1?'':' stroke-width="'+v+'"'; };
 const signalClassKey=ver=>verIdx(ver)>=verIdx(SIGNALCLASS_VERSION);
 // `description=` on a NODE: documentation prose for the machine,
 // drawn as no ink and written as an SVG <title> inside the node's group. The
@@ -357,6 +357,14 @@ function relLuminance(hex){
 // the light case. `dark` is the renderer's ink for that context; the light ink
 // is white everywhere.
 const INK_LIGHT='#ffffff';
+// The contrast ratio of two colours (step 2 above), or null when either has no
+// value of its own (`transparent`, an unknown token).
+function contrastRatio(a,b){
+  const hex=c=>/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(c)?c:CSS_COLOR_HEX[c];
+  const x=hex(a), y=hex(b); if(!x||!y) return null;
+  const p=relLuminance(x)+0.05, q=relLuminance(y)+0.05;
+  return p>q?p/q:q/p;
+}
 function labelInk(bg, dark){
   if(bg===undefined||bg===null||bg==='transparent') return dark;
   const hex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(bg) ? bg : CSS_COLOR_HEX[bg];
@@ -4354,7 +4362,8 @@ function stackSectionSvgs(results){
     const vb=/viewBox="0 0 ([0-9.]+) ([0-9.]+)"/.exec(svg);
     const W=vb?+vb[1]:400, H=vb?+vb[2]:200;
     maxW=Math.max(maxW,W);
-    let inner=svg.replace(/^[\s\S]*?<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'');
+    let inner=svg.replace(/^[\s\S]*?<svg[^>]*>/,'').replace(/<\/svg>\s*$/,'')
+      .replace(/^<rect width="[0-9.]+" height="[0-9.]+" fill="#fff"\/>/,'');   // one ground for the stack, written below
     const pfx='s'+i+'_';
     // A reference is rewritten only where it IS one: the value of a
     // presentation attribute that takes a url(). The old
@@ -4367,7 +4376,8 @@ function stackSectionSvgs(results){
     y+=H+(i+1<results.length?GAP:0);
   }
   if(!chunks.length) y=1;
-  return normaliseNumbers('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+Math.ceil(maxW)+' '+Math.ceil(y)+'" width="'+Math.ceil(maxW)+'" height="'+Math.ceil(y)+'" font-family="system-ui,sans-serif">'
+  return normaliseNumbers('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+Math.ceil(maxW)+' '+Math.ceil(y)+'" width="'+Math.ceil(maxW)+'" height="'+Math.ceil(y)+'" font-family="'+FONT_STACK+'">'
+    +'<rect width="'+Math.ceil(maxW)+'" height="'+Math.ceil(y)+'" fill="#fff"/>'
     +chunks.join('')+'</svg>');
 }
 
@@ -4612,30 +4622,39 @@ const deepFreeze = o => { for (const v of Object.values(o))
                           return Object.freeze(o); };
 const TK = deepFreeze({
   // type scale (px)
-  fsTitle:15, fsNode:13, fsCell:12, fsCaption:11.5, fsLabel:11, fsGuard:10.5,
-  fsSmall:10, fsPort:9.5, fsRuler:8.5,
+  fsTitle:15, fsNode:13, fsCell:12, fsCaption:11, fsLabel:11, fsGuard:10,
+  fsSmall:10, fsPort:9, fsRuler:9,
   // ink
-  text:'#1d1d1b', textMuted:'#6f6e69', edge:'#555', nodeStroke:'#8a8880',
+  text:'#1d1d1b', textMuted:'#6f6e69', edge:'#555', nodeStroke:'#6b6a66',
   groupStroke:'#d6d4cc', grid:'#c9c7bf', halo:'#fff', hatch:'#bbb',
   bandInk:'#334155', bandStroke:'#8a8880', thresholdStroke:'#ef4444',
   bundleStroke:'#64748b', bitGrid:'#555',
+  // bit ruler ticks (px): one per bit, longer at a byte boundary
+  bitTick:3, bitTickByte:5,
+  // table rules: the vertical rules are lighter than the horizontal ones, and the
+  // rule under the last header tier is a 2 px stroke in a darker grey
+  gridV:'#dddbd3', gridHead:'#8a8880', swGridHead:2,
   // fills
   nodeFill:'#fff', blockFill:'#fff', groupFill:'#f6f5ef', headerFill:'#eeede6',
   rowHi:'#fef3c7',
   // strokes (px)
-  swNode:1, swNodeRounded:1.8, swEdge:1.6, swLeader:1, swHalo:3, swHatch:2,
+  swNode:1.25, swGroup:1, swEdge:1.3, swLeader:1, swHalo:3, swHaloStruck:1, swHatch:2,
   swThreshold:2, swThresholdFull:4, swHit:12, swBundle:1.6,
   // opacities
-  opBandRegion:0.35, opBandNode:0.9, opLeader:0.6,
+  opBandRegion:0.35, opBandNode:0.9, opLeader:0.6, opVeil:0.7,
   // dashes
   dashDashed:'6 4', dashDotted:'2 4', dashThreshold:'7 4', dashBundleLeader:'3 3',
   dashNoteLeader:'4 3', dashPresent:'5 3', dashElision:'2 3',
   // radii
-  rRounded:14, rGroup:10, rCylinder:3, fillet:10,
-  // arrowhead (scene and sequence)
-  arrowLen:10.08, arrowHalf:5.6,
-  // legend: swatch box 16 x 11 at 3 px below the row top, 21 px from one sample to the next
-  legendBoxW:16, legendBoxH:11, legendBoxY:3, legendAdvance:21, legendTextDy:12.5,
+  // corner radii: 0 (box, table), 4 (lifeline head), 8 (group, route fillet, a
+  // `rounded` node taller than one line), half the height (a state pill) and, kept
+  // from before, 14 for a one-line `rounded` node (up to rLineMaxH tall): half the
+  // height there makes a stadium that crowds the port names and squares on its
+  // ends. A cylinder's cap is an ellipse of height min(cylCap, cylCapFrac h).
+  rRounded:8, rRoundedLine:14, rLineMaxH:40, rGroup:8, fillet:8, cylCap:8, cylCapFrac:0.18,
+  // legend: swatch box 16 x 11 at 3 px below the row top, 21 px from one box sample to the next;
+  // a line sample is 24 px long, 29 px from one sample to the next
+  legendBoxW:16, legendBoxH:11, legendBoxY:3, legendAdvance:21, legendLineW:24, legendLineAdvance:29, legendTextDy:12.5,
   legendStroke:'#555', legendFill:'#fff',
   // note
   note:{ fill:'#fdfaf0', stroke:'#c9c4b2', ink:'#5c584c', leader:'#9c968a',
@@ -4644,11 +4663,12 @@ const TK = deepFreeze({
   seq:{ headFill:'#eef2ff', headStroke:'#4f46e5', lifeline:'#94a3b8', rule:'#94a3b8',
         msg:'#334155', frame:'#64748b', tabFill:'#f8fafc', tabInk:'#334155',
         guard:'#475569', pillFill:'#fff7ed', pillStroke:'#c2410c', pillText:'#7c2d12',
-        swMsg:1.6, swFrame:1, swLifeline:1, swTab:1,
-        dashLifeline:'4 4', dashRule:'5 4', rHead:4, rPill:9 },
+        swMsg:1.6, swHead:1, swPill:1, swFrame:1, swLifeline:1, swTab:1,
+        dashLifeline:'4 4', dashRule:'5 4', rHead:4 },
   // timing
   timing:{ wave:'#1d4ed8', dataFill:'#eef6ff', dataStroke:'#7aa7d9', unknown:'#999',
-           gap:'#999', swWave:1.6, swGap:2 },
+           gap:'#999', swWave:1.6, swGap:1.3,
+           grid:'#d6d4cc', swGrid:1, dashGrid:'1 3', gapSlot:10, gapTick:4, gapTickH:8 },
   // 3-D bar chart floor and z ruler
   chart3d:{ floorFill:'#f6f5ef', floorStroke:'#d6d4cc', axis:'#8a8880' },
   // rotating tones for paired labels, and the chart series palette
@@ -4656,40 +4676,193 @@ const TK = deepFreeze({
   chart:['#3b82f6','#22c55e','#f59e0b','#ef4444','#a855f7','#14b8a6','#eab308','#64748b'],
 });
 const HALO_ATTR=' paint-order="stroke" stroke="'+TK.halo+'" stroke-width="'+TK.swHalo+'"';
-const FONT=TK.fsNode, CH=7.2, PADX=14, NH=36, GAPX=56, GAPY=44;
+const FONT=TK.fsNode, PADX=16, NH=36, GAPX=56, GAPY=44;
 
-// ---- cw(): script-aware advance width (`TEXT-ADVANCE-MEASUREMENT`) --------------------------------
-// Every px-per-character constant in this file — CH here, and its siblings at
-// the other font sizes (8.6 title, 6.6 legend, 6.5 edge label, 6.3/6.2 bitfield
-// caption) — is calibrated on LATIN, where one character advances ~0.554 em.
-// That is a claim about SCRIPT, not about font: a CJK ideograph advances a full
-// em, so counting characters undersizes a Chinese label by 45% and the engine
-// draws the text outside the box it has just sized for it. cw() is the measure
-// those constants multiply — a string's advance in Latin units. Every codepoint
-// below U+0300 weighs exactly 1, so an all-ASCII string returns exactly its
-// .length and every figure that was already right stays byte-identical.
+// ---- measured text (`TEXT-ADVANCE-MEASUREMENT`, amended) -------------------------------------------
+// Every width the engine decides — a node, a label box, a legend entry, a table
+// column, the canvas — starts from "how wide is this string, at this size and
+// weight". The answer is a sum of per-glyph advances from a built-in table, in
+// 1/1000 em, for the metric class the output font stack names (Helvetica,
+// Arial, Liberation Sans, Nimbus Sans, Arimo: one set of advance widths by
+// design). The table was read straight out of Liberation Sans 2.1.5 Regular
+// (sha256 4659bc0c…) and Bold (3973aa50…); its 95 Basic Latin advances equal the
+// published Helvetica and Helvetica-Bold metrics. Integer sums, one rounding, no
+// kerning, no canvas, no font file at run time: the same string gives the same
+// number on every platform.
 //
-// The classes are Unicode East Asian Width (UAX #11), a fixed character
-// property: a lookup by codepoint range, deterministic, no font-metrics library
-// and no canvas measurement at render time. The WEIGHTS are measured, not
-// chosen — probe strings rendered through librsvg at font-size 13 in the
-// engine's own stack (font-family="system-ui,sans-serif" → Noto Sans + Noto
-// Sans CJK), advance recovered as the slope of ink extent over repeat count:
-//   ideograph 封 一 㐀, kana あ ア, bopomofo ㄅ, fullwidth Ａ ，, U+3000  13.000px = 1.000em
-//   emoji U+1F600 U+1F680 (Noto Color Emoji)                          16.188px = 1.245em
-//   combining U+0301 standalone, U+200B, U+FEFF                        0.000px = 0.000em
-//   Latin — the calibration these constants already carry               7.200px = 0.554em
-// hence WIDE = 1.000/0.554 = 1.806, rounded UP to 1.81 so a wide glyph is never
-// UNDER-measured at the node-label site, and EMOJI = 1.245/0.554 = 2.25.
-// Halfwidth katakana (U+FF61..FF9F) measured 0.500 em: it stays in the default
-// class, which over-measures it by 11% — the safe direction.
-//
-// EAW *Ambiguous* — §, —, –, →, ←, ✓, ≤, •, the only non-ASCII this
-// repository's figures actually draw — is deliberately NARROW, the
-// wcwidth/POSIX reading for a non-East-Asian context. Measured, an em dash is
-// a full em in this font, so a label carrying one is still under-measured by
-// 0.45 unit; that is a different question from this defect (it needs a
-// context rule, not a table) and is not decided here.
+// Codepoints the table does not carry fall back by class (`TEXT-ADVANCE-MEASUREMENT`'s classes kept):
+// zero-width, then emoji 1.245 em, then East Asian wide 1.000 em (UAX #11), then
+// the arrows/symbols range U+2190..U+2BFF at 1.000 em, then 0.600 em (0.640
+// bold) for any other letter. Half-width katakana (0.500 em) stays in the
+// default class, over-measured, the safe direction. EAW Ambiguous characters
+// are narrow unless the table has them.
+const GW_REGULAR=[
+[32,[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584]],
+[160,[278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,552,400,549,333,333,333,576,537,333,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,549,611,556,556,556,556,500,556,500]],
+[256,[667,556,667,556,667,556,722,500,722,500,722,500,722,500,722,615,722,556,667,556,667,556,667,556,667,556,667,556,778,556,778,556,778,556,778,556,722,556,722,556,278,278,278,278,278,278,278,222,278,278,735,444,500,222,667,500,500,556,222,556,222,556,292,556,334,556,222,722,556,722,556,722,556,604,723,556,778,556,778,556,778,556,1000,944,722,333,722,333,722,333,667,500,667,500,667,500,667,500,611,278,611,375,611,278,722,556,722,556,722,556,722,556,722,556,722,556,944,722,667,500,667,611,500,611,500,611,500,222]],
+[884,[333,333]],
+[890,[333,500,500,500,278]],
+[900,[333,333,667,278,784,838,384]],
+[908,[774]],
+[910,[855,752,222,667,667,551,668,667,611,722,778,278,667,668,833,722,650,778,722,667]],
+[931,[618,611,667,798,667,835,748,278,667,578,446,556,222,547,578,575,500,557,446,441,556,556,222,500,500,576,500,448,556,690,569,482,617,395,547,648,525,713,781,222,547,556,547,781]],
+[976,[575,547,772,958,772,560,781,601,778,556,722,500,611,404,625,529,756,577,891,833,674,556,674,500,667,667,609,596,737,554,464,410,601,573,500,222,778,442,442,667,556,722,833,688,569,722,722,722]],
+[1024,[667,667,865,542,719,667,278,278,500,1057,1010,854,583,719,635,719,667,656,667,542,677,667,923,604,719,719,583,656,833,722,778,719,667,722,611,635,760,667,740,667,917,938,792,885,656,719,1010,722,556,573,531,365,583,556,669,458,559,559,438,583,688,552,556,542,556,500,458,500,823,500,573,521,802,823,625,719,521,510,750,542,556,556,556,365,510,500,222,278,222,906,813,556,438,559,500,552]],
+[8192,[500,1000,500,1000,333,250,167,556,278,200,83,0,0,0,0,0,333]],
+[8210,[556,556,1000,1000,413,552,222,222,222,222,333,333,333,333,556,556,350]],
+[8230,[1000]],
+[8234,[0,0,0,0,0,200,1000]],
+[8242,[188,354,354]],
+[8249,[333,333]],
+[8252,[500]],
+[8254,[333]],
+[8260,[167]],
+[8286,[278]],
+[8298,[0,0,0,0,0,0]],
+[8308,[430,415,412,362,422,428]],
+[8319,[365,415,337,388,407,408,403,403,344,415,396]],
+[8336,[372,372,377,328,372]],
+[8352,[556,722,722,556,556,833,722,1094,1164,944,849,513,556,667,611,1000,521,667,778,667,556,722]],
+[8383,[740]],
+[8453,[885]],
+[8467,[323]],
+[8470,[1073,737]],
+[8482,[1000]],
+[8486,[768]],
+[8494,[600]],
+[8525,[943,490]],
+[8531,[834,834]],
+[8539,[834,834,834,834]],
+[8580,[500]],
+[8592,[1000,500,1000,500,1000,500]],
+[8616,[500]],
+[8660,[1000]],
+[8706,[494]],
+[8710,[612]],
+[8719,[823]],
+[8721,[713,584]],
+[8725,[167]],
+[8729,[278,549]],
+[8734,[713,979]],
+[8745,[719]],
+[8747,[274]],
+[8776,[549]],
+[8800,[549,583,1000]],
+[8804,[549,549]],
+[8962,[604]],
+[8976,[584]],
+[8992,[604,604]],
+[9472,[708]],
+[9474,[625]],
+[9484,[708]],
+[9488,[708]],
+[9492,[708]],
+[9496,[708]],
+[9500,[708]],
+[9508,[708]],
+[9516,[708]],
+[9524,[708]],
+[9532,[708]],
+[9552,[708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708]],
+[9600,[708]],
+[9604,[708]],
+[9608,[708]],
+[9612,[708]],
+[9616,[708,708,708,729]],
+[9632,[604,604]],
+[9642,[354,354,1000]],
+[9650,[990]],
+[9658,[990]],
+[9660,[990]],
+[9668,[990]],
+[9674,[494,604,594]],
+[9679,[604,604,604,604,604,604,604,604,604,604,604]],
+[9702,[354]],
+];
+const GW_BOLD=[
+[32,[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584]],
+[160,[278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,552,400,549,333,333,333,576,556,333,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,549,611,611,611,611,611,556,611,556]],
+[256,[722,556,722,556,722,556,722,556,722,556,722,556,722,556,722,719,722,611,667,556,667,556,667,556,667,556,667,556,778,611,778,611,778,611,778,611,722,611,722,611,278,278,278,278,278,278,278,278,278,278,785,556,556,278,722,556,556,611,278,611,278,611,385,611,479,611,278,722,611,722,611,722,611,708,723,611,778,611,778,611,778,611,1000,944,722,389,722,389,722,389,667,556,667,556,667,556,667,556,611,333,611,479,611,333,722,611,722,611,722,611,722,611,722,611,722,611,944,778,667,556,667,611,500,611,500,611,500,278]],
+[884,[333,333]],
+[890,[333,556,556,556,333]],
+[900,[333,465,722,333,853,906,474]],
+[908,[825]],
+[910,[927,838,278,722,722,601,719,667,611,722,778,278,722,667,833,722,644,778,722,667]],
+[931,[600,611,667,821,667,809,802,278,667,615,451,611,278,582,615,610,556,606,475,460,611,541,278,558,556,612,556,445,611,766,619,520,684,446,582,715,576,753,845,278,582,611,582,845]],
+[976,[610,582,770,1001,770,750,845,676,778,611,722,556,611,452,751,529,804,610,992,889,703,611,703,605,667,667,643,604,735,578,507,439,676,618,556,278,778,479,479,667,611,722,833,740,619,722,722,722]],
+[1024,[667,669,885,567,711,667,278,276,556,1094,1063,875,610,719,622,719,722,719,722,567,712,667,904,626,719,719,610,702,833,722,778,719,667,722,611,622,854,667,730,703,1005,1019,870,979,719,711,1031,719,556,618,615,417,635,556,709,497,615,615,500,635,740,604,611,604,611,556,490,556,875,556,615,581,833,844,729,854,615,552,854,583,556,556,611,417,552,556,278,281,278,969,906,611,500,615,556,604]],
+[8192,[500,1000,500,1000,333,250,167,556,278,200,83,0,0,0,0,0,333]],
+[8210,[556,556,1000,1000,498,552,278,278,278,278,500,500,500,500,556,556,350]],
+[8230,[1000]],
+[8234,[0,0,0,0,0,200,1000]],
+[8242,[240,479,479]],
+[8249,[333,333]],
+[8252,[604]],
+[8254,[333]],
+[8260,[167]],
+[8286,[333]],
+[8298,[0,0,0,0,0,0]],
+[8308,[495,470,460,413,473,475]],
+[8319,[396,451,414,444,462,477,458,454,400,468,450]],
+[8336,[377,376,410,366,376]],
+[8352,[556,722,722,556,556,889,722,1094,1225,944,884,513,556,722,611,1086,556,667,778,722,667,722]],
+[8383,[815]],
+[8453,[885]],
+[8467,[489]],
+[8470,[1115,737]],
+[8482,[1000]],
+[8486,[768]],
+[8494,[600]],
+[8525,[1000,500]],
+[8531,[834,834]],
+[8539,[834,834,834,834]],
+[8580,[556]],
+[8592,[1000,500,1000,500,1000,500]],
+[8616,[500]],
+[8660,[1000]],
+[8706,[494]],
+[8710,[612]],
+[8719,[823]],
+[8721,[713,584]],
+[8725,[167]],
+[8729,[278,549]],
+[8734,[713,979]],
+[8745,[722]],
+[8747,[274]],
+[8776,[549]],
+[8800,[549,583,1000]],
+[8804,[549,549]],
+[8962,[604]],
+[8976,[584]],
+[8992,[604,604]],
+[9472,[708]],
+[9474,[625]],
+[9484,[708]],
+[9488,[708]],
+[9492,[708]],
+[9496,[708]],
+[9500,[708]],
+[9508,[708]],
+[9516,[708]],
+[9524,[708]],
+[9532,[708]],
+[9552,[708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708,708]],
+[9600,[708]],
+[9604,[708]],
+[9608,[708]],
+[9612,[708]],
+[9616,[708,708,708,729]],
+[9632,[604,604]],
+[9642,[354,354,1000]],
+[9650,[990]],
+[9658,[990]],
+[9660,[990]],
+[9668,[990]],
+[9674,[494,604,594]],
+[9679,[604,604,604,604,604,604,604,604,604,604,604]],
+[9702,[354]],
+];
+
 const CW_ZERO=[[0x0300,0x036F],[0x0483,0x0489],[0x0591,0x05BD],[0x0610,0x061A],
   [0x064B,0x065F],[0x0670,0x0670],[0x06D6,0x06DC],[0x0711,0x0711],[0x0730,0x074A],
   [0x07A6,0x07B0],[0x0816,0x0819],[0x093C,0x093C],[0x0951,0x0954],[0x0E31,0x0E31],
@@ -4702,36 +4875,93 @@ const CW_WIDE=[[0x1100,0x115F],[0x2E80,0x303E],[0x3041,0x33FF],[0x3400,0x4DBF],
   [0x4E00,0x9FFF],[0xA000,0xA4CF],[0xA960,0xA97F],[0xAC00,0xD7A3],[0xF900,0xFAFF],
   [0xFE10,0xFE19],[0xFE30,0xFE6F],[0xFF01,0xFF60],[0xFFE0,0xFFE6],
   [0x17000,0x18AFF],[0x1B000,0x1B2FF],[0x20000,0x3FFFD]];
+const GW_TABLES=(()=>{
+  const ex=runs=>{ const m=new Map(); for(const [c,a] of runs) for(let i=0;i<a.length;i++) m.set(c+i,a[i]); return m; };
+  return {r:ex(GW_REGULAR), b:ex(GW_BOLD)};
+})();
+// the container margin over the estimate: the measured tail of the two
+// metric-compatible families is +1.6 % at p95
+const TEXT_SAFETY=1.02;
+// the output font: every family named here has the same advance widths, which
+// is what lets one table measure the whole stack
+const FONT_STACK='Helvetica,Arial,Liberation Sans,Nimbus Sans,Arimo,sans-serif';
 // ranges are sorted and disjoint, so the scan stops at the first range that
 // starts above the codepoint
 function cwIn(cp,rs){
   for(let i=0;i<rs.length;i++){ if(cp<rs[i][0]) return false; if(cp<=rs[i][1]) return true; }
   return false;
 }
-function cwOf(cp){
-  if(cp<0x0300) return 1;              // ASCII and Latin-1: the calibrated case
-  if(cwIn(cp,CW_ZERO)) return 0;
-  if(cwIn(cp,CW_EMOJI)) return 2.25;
-  if(cwIn(cp,CW_WIDE)) return 1.81;
-  return 1;
+// advance of one codepoint in 1/1000 em
+function glyphW(cp,bold){
+  if(cp>=0x0300 && cwIn(cp,CW_ZERO)) return 0;
+  const g=(bold?GW_TABLES.b:GW_TABLES.r).get(cp);
+  if(g!==undefined) return g;
+  if(cp>=0x0300){
+    if(cwIn(cp,CW_EMOJI)) return 1245;
+    if(cwIn(cp,CW_WIDE)) return 1000;
+    if(cp>=0x2190 && cp<=0x2BFF) return 1000;
+  }
+  return bold?640:600;
 }
-// Iterate CODEPOINTS, not UTF-16 units: an astral character is one advance,
-// not two. A ZWJ emoji sequence still counts each codepoint, so it is
-// over-measured — the safe direction, and the only way to avoid it is a
-// grapheme segmenter this engine will not carry.
-function cw(s){
+// integer sum over the codepoints of ONE line. Iterate CODEPOINTS, not UTF-16
+// units: an astral character is one advance, not two. A ZWJ emoji sequence
+// still counts each codepoint, so it is over-measured — the safe direction.
+function textUnits(s,bold){
   s=String(s); let w=0;
   for(let i=0;i<s.length;i++){
     const cp=s.codePointAt(i);
     if(cp>0xFFFF) i++;
-    w+=cwOf(cp);
+    w+=glyphW(cp,bold);
   }
   return w;
 }
-// the widest line of a multi-line string, in Latin units
+// px, one line, at the size and weight the text is DRAWN at
+function textW(s,fs,bold){ return Math.round(textUnits(s,bold)*fs/10)/100; }
 function maxOf(a){ let m=-Infinity; for(const v of a) m=Math.max(m,v); return m; }
 function minOf(a){ let m=Infinity; for(const v of a) m=Math.min(m,v); return m; }
-function cwMax(s){ return maxOf(String(s).split('\n').map(cw)); }
+// px, widest line of a '\n'-separated string: the best estimate, for COLLISION boxes
+function textWMax(s,fs,bold){ return maxOf(String(s).split('\n').map(l=>textW(l,fs,bold))); }
+// px, the width to use when a CONTAINER (a box, a column, a pill, a canvas
+// extent) is sized from a string. Never applied twice, never to a collision box.
+function fitW(s,fs,bold){ return Math.round(textWMax(s,fs,bold)*TEXT_SAFETY*100)/100; }
+
+// ── fitting text into a box ───────────────────────────────────────────────
+// lineH: the distance between two baselines of a multi-line text at size `fs`,
+// a whole number of pixels. Every site that SIZES a multi-line block and every
+// site that DRAWS one reads it, so a box and its text cannot disagree by a
+// fraction of a pixel per line. A block of k lines is (k-1)*lineH(fs)+1.1*fs tall.
+function lineH(fs){ return Math.round(fs*1.3); }
+// oneLine: a text written at a site that holds one line. A line break becomes a
+// space, for the width and for the drawing alike; two words are never glued.
+function oneLine(s){ return String(s).replace(/ *\n */g,' '); }
+// TEXT_BASE: a single line's baseline sits TEXT_BASE em below its centre
+// (half the capital height of the pinned metric class: 0.34-0.36).
+const TEXT_BASE=0.35;
+// the ladder a 13 px site steps down when its text does not fit: whole sizes only
+const FIT_STEPS=[13,12,11,10,9,8];
+// a bit-field caption: its own site size (11) down to the recorded floor of 7
+const BIT_STEPS=[11,10,9,8,7];
+// ... and the air left and right of it, both sides together. A name in a box one bit
+// wide that must shrink may take BIT_PAD_TIGHT where that buys it a larger size.
+// Measured: a one-bit cell of a 32-bit word is 23 px and `CWR` at 8 px is 19.1 px,
+// so a side keeps 1.9 px, of which the border covers 0.5 and a class ring 1.5.
+const BIT_PAD=6, BIT_PAD_TIGHT=3.8;
+// OVER: text the engine drew at its smallest size and that still does not fit
+// its box. Never truncated, never given an ellipsis; recorded here, per render
+// call, and returned as `over` (the lint reads it). Keyed, because a scene can
+// be laid out more than once.
+let OVER=null;
+function noteOver(kind,id,text,need,room){
+  if(!OVER) return;
+  const k=kind+'|'+id+'|'+text;
+  OVER.set(k,{kind:kind,id:id,text:String(text),need:Math.round(need*100)/100,room:Math.round(room*100)/100});
+}
+// fitLadder: the first size of `steps` (largest first) at which `fits(fs)` holds;
+// the last size, flagged `over`, when none does.
+function fitLadder(steps,fits){
+  for(const fs of steps) if(fits(fs)) return {fs:fs,over:false};
+  return {fs:steps[steps.length-1],over:true};
+}
 
 // §5 style= → SVG dash pattern. `def` is the construct's conventional
 // default (the bundle ring and the threshold line are dashed by convention);
@@ -4767,14 +4997,8 @@ function cwMax(s){ return maxOf(String(s).split('\n').map(cw)); }
 // short notes lose 60 px of empty box each, "Only valid while the port is up."
 // goes from two lines to one, and the figure-level note from three to two.
 const NOTE_FS=TK.fsSmall, NOTE_PAD=6, NOTE_FOLD=9, NOTE_MAXW=230;
-// The note's own per-unit advance: `CH` is calibrated for FONT (13 px), and a
-// note is set at NOTE_FS. One constant, so the wrap and the box cannot
-// disagree about how wide a line is.
-const NOTE_CH=CH*NOTE_FS/FONT;
-// A bold run is wider than the same glyphs regular. 6% is the usual figure for
-// a synthesised/duplexed weight and is charged so the target-label prefix
-// (item 56b) cannot overflow the corridor it was measured against.
-const NOTE_BOLD=1.06;
+// A note's width is measured with `textW` at NOTE_FS, a bold run with the bold
+// table, so the wrap and the box cannot disagree about how wide a line is.
 const NOTE_FILL=TK.note.fill, NOTE_STROKE=TK.note.stroke, NOTE_INK=TK.note.ink;
 // The leader is deliberately DARKER than the box outline. Drawn in the box's
 // own stroke it was legible in the SVG and invisible on the page at 1x — a
@@ -4790,7 +5014,7 @@ const NOTE_LEADER=TK.note.leader;
 // open with its target's label in bold (item 56b) and the prefix can wrap into
 // the body like any other words. A note with no prefix is one regular run per
 // line, which is what every note was before.
-function noteRunW(r){ return cw(r.t)*NOTE_CH*(r.b?NOTE_BOLD:1); }
+function noteRunW(r){ return textW(r.t,NOTE_FS,!!r.b); }
 function noteLineW(runs){ return runs.reduce((a,r)=>a+noteRunW(r),0); }
 // Deterministic greedy word wrap, measured in PIXELS against NOTE_MAXW.
 // Author newlines are honoured and never merged; a single word wider than the
@@ -4805,11 +5029,11 @@ function noteWrap(text,prefix){
     if(!ws.length){ words.push({t:'',b:false,br:pi>0}); return; }
     ws.forEach((w,wi)=>words.push({t:w,b:false,br:pi>0&&wi===0}));
   });
-  const SPW=cw(' ')*NOTE_CH;
+  const SPW=textW(' ',NOTE_FS,false);
   const out=[]; let cur=[], curW=0;
   const push=()=>{ out.push(cur.length?cur:[{t:'',b:false}]); cur=[]; curW=0; };
   for(const w of words){
-    const ww=cw(w.t)*NOTE_CH*(w.b?NOTE_BOLD:1);
+    const ww=textW(w.t,NOTE_FS,!!w.b);
     if(w.br&&cur.length) push();
     const sp=cur.length?SPW:0;
     if(cur.length&&curW+sp+ww>NOTE_MAXW){ push(); }
@@ -4873,10 +5097,10 @@ function noteSvg(x,y,box,carrier){
       let off=0; const parts=[];
       for(const r of runs){
         const lead=/^ /.test(r.t)?1:0, t=lead?r.t.slice(1):r.t;
-        off+=lead*cw(' ')*NOTE_CH;
+        off+=lead*textW(' ',NOTE_FS,false);
         parts.push('<tspan x="'+Math.round((x+NOTE_PAD+off)*100)/100+'" y="'+yy+'"'+
                    (r.b?' font-weight="600"':'')+'>'+esc(t)+'</tspan>');
-        off+=cw(t)*NOTE_CH*(r.b?NOTE_BOLD:1);
+        off+=textW(t,NOTE_FS,!!r.b);
       }
       body=parts.join('');
     }
@@ -4943,23 +5167,23 @@ function normaliseNumbers(svg){
       POS_ATTRS.has(name)?name+'="'+val.replace(NUM_LONG3,numFmt3)+'"':m));
 }
 function tw(s){
-  const longest=cwMax(s);
-  return Math.max(30,longest*CH+2*PADX);
+  return Math.max(30,fitW(s,FONT,false)+2*PADX);
 }
-// 0.6: wrap ONE line of text to `maxU` Latin units, the same unit `tw()`
-// sizes a column in, so a column sized to its own text never wraps. Breaks at a
-// space; a word wider than the line, and a run of wide (CJK) characters, break
-// at the character, because those have no space to break at. A character is
-// always placed on a line however narrow `maxU` is, so this cannot loop. Line
-// breaking rules for punctuation (kinsoku) are NOT applied.
-function wrapToUnits(line,maxU){
+// 0.6: wrap ONE line of text to `maxPx` pixels at size `fs` and weight
+// `bold`, the same measure `fitW` sizes a column in, so a column sized to its
+// own text never wraps. Breaks at a space; a word wider than the line, and a
+// run of wide (CJK) characters, break at the character, because those have no
+// space to break at. A character is always placed on a line however narrow
+// `maxPx` is, so this cannot loop. Line breaking rules for punctuation
+// (kinsoku) are NOT applied.
+function wrapToPx(line,maxPx,fs,bold){
   const out=[]; let cur='', curW=0, lastSp=-1;
   for(const ch of Array.from(String(line))){
-    const w=cwOf(ch.codePointAt(0));
+    const w=glyphW(ch.codePointAt(0),bold)*fs/1000;
     if(ch===' ' && cur==='') continue;
-    if(curW+w>maxU && cur!==''){
+    if(curW+w>maxPx && cur!==''){
       if(ch===' '){ out.push(cur); cur=''; curW=0; lastSp=-1; continue; }
-      if(lastSp>=0){ out.push(cur.slice(0,lastSp)); cur=cur.slice(lastSp+1); curW=cw(cur); }
+      if(lastSp>=0){ out.push(cur.slice(0,lastSp)); cur=cur.slice(lastSp+1); curW=textW(cur,fs,bold); }
       else { out.push(cur); cur=''; curW=0; }
       lastSp=-1;
     }
@@ -4999,12 +5223,27 @@ function outlineNorm(g,dx,dy){
   return g.p===1?u+v:(g.p===2?Math.hypot(u,v):Math.max(u,v));
 }
 // cornerR: the radius a node's outline is drawn with at its corners —
-// the `rounded` rx (min(TK.rRounded, h/2), the drawing's own expression, also
-// capped at w/2); every other shape has no corner zone (ellipse, circle and
-// diamond are smooth or pointed, box and cylinder are square).
+// the `rounded` rx (TK.rRoundedLine for a one-line node, TK.rRounded for a taller
+// one, never over h/2 or w/2); every other shape has no corner zone (ellipse,
+// circle and diamond are smooth or pointed, box and cylinder are square).
 function cornerR(n){
-  return n.shape==='rounded'?Math.min(TK.rRounded,n.h/2,n.w/2):0;
+  if(n.shape!=='rounded') return 0;
+  return Math.min(n.h<=TK.rLineMaxH?TK.rRoundedLine:TK.rRounded,n.h/2,n.w/2);
 }
+// cylCap: the height of a cylinder's cap ellipse (its vertical semi-axis); the
+// horizontal one is w/2. The outline is the box with both end caps curved: the
+// top arc bulges up from y + cap, the bottom arc down from y + h - cap, and the
+// sides are straight between them.
+function cylCap(n){ return Math.min(TK.cylCap,TK.cylCapFrac*n.h); }
+// cylinderNorm: the outlineNorm of a cylinder. ax, ay are |x-cx|, |y-cy|; a, b the
+// half extents; k the cap height. 1 on the drawn outline, below 1 inside, above 1
+// outside: the straight sides between the caps, the cap ellipse beyond them.
+function cylinderNorm(a,b,k,ax,ay){
+  return ay<=b-k?ax/a:Math.hypot(ax/a,(ay-(b-k))/k);
+}
+// bodyDy: how far a node's label centre sits below the box centre (a cylinder's
+// label is centred on the body under the cap)
+function bodyDy(n){ return n.shape==='cylinder'?cylCap(n)/2:0; }
 // roundedNorm: the outlineNorm of a rounded rectangle. 1 on the drawn outline,
 // below 1 inside, above 1 outside. ax, ay are |x-cx|, |y-cy|; a, b the half
 // extents; r the corner radius.
@@ -5014,15 +5253,18 @@ function roundedNorm(a,b,r,ax,ay){
 }
 // attach: the point where the line x=u (sides 't','b') or y=u (sides
 // 'l','r') meets the DRAWN outline on that side. u is clamped to the box. A box
-// (and a cylinder, until its caps are drawn) answers with the box edge, so no
-// all-box route moves; a rounded node follows its corner arc; an ellipse,
-// circle or diamond follows its own outline instead of stopping on the box.
+// answers with the box edge, so no all-box route moves; a rounded node follows
+// its corner arc; an ellipse, circle or diamond follows its own outline instead
+// of stopping on the box; a cylinder follows its cap ellipse on the top and
+// bottom and its straight side between the caps on the left and right.
 function attach(n,side,u){
   const g=shapeAxes(n), cx=n.x+n.w/2, cy=n.y+n.h/2, vert=side==='l'||side==='r';
   const lat=vert?g.b:g.a, dep=vert?g.a:g.b, c=vert?cy:cx;
-  const uu=Math.min(Math.max(u,c-lat),c+lat), d=Math.abs(uu-c);   // clamped to the box
+  const cap=n.shape==='cylinder'?cylCap(n):0;
+  const uu=Math.min(Math.max(u,c-lat+(vert?cap:0)),c+lat-(vert?cap:0)), d=Math.abs(uu-c);   // clamped to the box (a cylinder's side: between the caps)
   let inset=0;
-  if(n.shape==='rounded'){
+  if(cap>0){ if(!vert) inset=cap*(1-Math.sqrt(Math.max(0,1-(d/lat)*(d/lat)))); }
+  else if(n.shape==='rounded'){
     const r=cornerR(n);
     if(d>lat-r) inset=r-Math.sqrt(Math.max(0,r*r-(d-(lat-r))*(d-(lat-r))));
   } else if(g.p===2) inset=dep*(1-Math.sqrt(Math.max(0,1-(d/lat)*(d/lat))));
@@ -5061,7 +5303,8 @@ function cardinal(n,side){
 // drawn outline of n (unsorted, possibly empty). Box and diamond: the line
 // against each side's segment; ellipse and circle: a quadratic; rounded: the
 // four straight sides plus the four corner arcs (so a hit in a corner zone is
-// the hit on the arc, not on the bounding box).
+// the hit on the arc, not on the bounding box); cylinder: the two straight sides
+// between the caps plus the outer half of each cap ellipse.
 function lineHits(n,P,d){
   const g=shapeAxes(n), cx=n.x+n.w/2, cy=n.y+n.h/2, out=[], E=1e-9;
   if(g.p===2){
@@ -5080,6 +5323,18 @@ function lineHits(n,P,d){
   if(g.p===1){
     seg(cx,cy-g.b,cx+g.a,cy); seg(cx+g.a,cy,cx,cy+g.b);
     seg(cx,cy+g.b,cx-g.a,cy); seg(cx-g.a,cy,cx,cy-g.b);
+    return out;
+  }
+  if(n.shape==='cylinder'){
+    const k=cylCap(n), a=g.a, b=g.b;
+    seg(cx+a,cy-(b-k),cx+a,cy+(b-k)); seg(cx-a,cy+(b-k),cx-a,cy-(b-k));
+    for(const sy of [-1,1]){
+      const qy=cy+sy*(b-k), px=(P[0]-cx)/a, py=(P[1]-qy)/k, dx=d[0]/a, dy=d[1]/k;
+      const A=dx*dx+dy*dy, B=2*(px*dx+py*dy), C=px*px+py*py-1, D=B*B-4*A*C;
+      if(A<E||D<0) continue;
+      const q=Math.sqrt(D);
+      for(const t of [(-B-q)/(2*A),(-B+q)/(2*A)]) if((P[1]+t*d[1]-qy)*sy>=-E) out.push(t);
+    }
     return out;
   }
   const r=cornerR(n), a=g.a, b=g.b;
@@ -5128,6 +5383,47 @@ function simplifyPts(pts,eps){
   pts.length=w;
   return pts;
 }
+// Arrowheads. A head is longer than it is wide and grows with the weight `w`
+// of the line it ends: length 5.5 + 2.3 w, half-width 2.1 + 0.9 w (a 1.3 px line:
+// 8.5 x 6.5 px). The shaft stops inside the head, SHAFT_IN of the head's length
+// short of the tip, so its square end never shows at the point.
+const SHAFT_IN=0.55;
+function headDims(w){ return { len:5.5+2.3*w, half:2.1+0.9*w }; }
+// When a line is shorter than its heads need (k heads, drawn length L) both
+// dimensions shrink together, down to a floor.
+function headScale(L,k,w){
+  if(!k) return 1;
+  const len=headDims(w).len;
+  return L<k*len+6 ? Math.max(0.55,(L-6)/(k*len)) : 1;
+}
+// the three corners of a head, tip first; `from` gives the direction
+function headPts(tip,from,w,scale){
+  const d=headDims(w), s=scale||1, len=d.len*s, hw=d.half*s;
+  const dx=tip[0]-from[0], dy=tip[1]-from[1], L=Math.hypot(dx,dy)||1;
+  const ux=dx/L, uy=dy/L, bx=tip[0]-ux*len, by=tip[1]-uy*len;
+  return [tip,[bx-uy*hw,by+ux*hw],[bx+uy*hw,by-ux*hw]];
+}
+// The drawn stroke of a line whose ends carry heads: a copy of `pts` with the
+// end of each headed leg pulled back along the leg to SHAFT_IN of the head.
+// Everything else (labels, segments, the canvas) keeps reading `pts`. Returns
+// the stroke and the head lengths for `roundPath`, which measures the straight
+// run behind a head on the stroke, so each is reduced by what was cut.
+function shaftOf(pts,wantsStart,wantsEnd,w,scale){
+  const s=scale||headScale(pathLen(pts),(wantsStart?1:0)+(wantsEnd?1:0),w);
+  const hl=headDims(w).len*s, n=pts.length;
+  const out=pts.map(p=>p.slice()), hd={headStart:0,headEnd:0};
+  const pull=(i,j,key)=>{
+    const dx=pts[j][0]-pts[i][0], dy=pts[j][1]-pts[i][1], L=Math.hypot(dx,dy);
+    if(L<1e-6) return;
+    const c=Math.min(SHAFT_IN*hl,0.45*L);
+    out[i]=[pts[i][0]+dx/L*c, pts[i][1]+dy/L*c];
+    hd[key]=hl-c;
+  };
+  if(wantsStart) pull(0,1,'headStart');
+  if(wantsEnd) pull(n-1,n-2,'headEnd');
+  return {stroke:out,hd,scale:s};
+}
+function pathLen(pp){ let s=0; for(let i=0;i+1<pp.length;i++) s+=Math.hypot(pp[i+1][0]-pp[i][0],pp[i+1][1]-pp[i][1]); return s; }
 // roundPath: build an SVG path `d` for a polyline whose INTERIOR bends are
 // softened into circular-arc fillets — the standard technical-diagram look.
 // The point list is NOT modified: only the drawn path curves. At each interior
@@ -5138,11 +5434,15 @@ function simplifyPts(pts,eps){
 // over-rounding or inverting. Near-collinear bends (turn < ~10°, i.e. interior
 // angle > ~170°) keep a hard corner. First/last points are never filleted, so
 // arrowhead geometry and endpoint contact are untouched.
-// The optional second argument {headStart,headEnd} gives the head length
-// (0 = no head) at either end. The radius at the corner next to a leg that ends in
-// a head is also limited to (that leg's length − head length − 2), floor 0, so the
-// head lies on a straight run. Calls without it produce the same bytes as before.
+// The optional second argument {headStart,headEnd} gives the length of the head
+// still to be covered beyond the end of the points (0 = no head) at either end.
+// The radius at the corner next to a leg that ends in a head is also limited to
+// (that leg's length − that length − 2), floor 0, so the head lies on a straight
+// run. Calls without it produce the same bytes as before.
 const FILLET_R=TK.fillet;
+// the distance between two parallel lines of one node pair (or one group pair):
+// two heads side by side (about 7 px wide each) and a clear gap between them
+const PAIR_PITCH=12;
 function roundPath(pts,hd){
   const hS=(hd&&hd.headStart)||0, hE=(hd&&hd.headEnd)||0;
   if(pts.length<3) return 'M'+pts.map(p=>p.join(' ')).join(' L');
@@ -5178,12 +5478,12 @@ function inscribedHalfW(g,v){
 }
 // labelBox: the label's own text box (glyph extents) plus a small clearance
 // so glyphs never graze the stroke — this is what must end up INSIDE.
-// (line height 1.3*FONT as in textEl; 1.2*FONT covers one line's ink box)
+// (line pitch lineH(FONT) as in textEl; 1.2*FONT covers one line's ink box)
 const LBLPADX=6, LBLPADY=4;
 function labelBox(label){
   const ls=String(label).split('\n');
-  return [maxOf(ls.map(cw))*CH+2*LBLPADX,
-          ((ls.length-1)*1.3+1.2)*FONT+2*LBLPADY];
+  return [fitW(ls.join('\n'),FONT,false)+2*LBLPADX,
+          (ls.length-1)*lineH(FONT)+1.2*FONT+2*LBLPADY];
 }
 // fitOutline: grow the box by the smallest factor that pulls an iw x ih box,
 // centred on the node, inside the outline. The norm at the text box's corner
@@ -5197,20 +5497,108 @@ function fitOutline(n,box){
   n.h=Math.max(n.h,2*k*g.b);
   if(n.shape==='circle') n.w=n.h=Math.max(n.w,n.h);   // rx=ry=w/2: box stays square
 }
-// multi-line <text>: "\n" in labels becomes centered tspans
-function textEl(x,y,fs,anchor,fill,content,extraAttrs){
-  // halo text = two layers (white under-stroke + plain top copy) so the
-  // halo survives SVG renderers without paint-order support
+// nodeRoom: the width a node's outline offers a block of `k` lines at size `fs`,
+// less 8 px of clearance a side — measured at the block's own half-height, so a
+// smaller size is offered more width.
+function nodeRoom(n,k,fs){
+  return 2*inscribedHalfW(shapeAxes(n),k*lineH(fs)/2)-16;
+}
+// fitNode: the lines, the size and the verdict a node's label is drawn with,
+// computed once the box is final and read by the draw pass and by `nodeInk`
+// alike, so the two cannot disagree. An auto-sized node keeps the full size (its
+// box grew to hold the text); a node with an explicit extent steps down FIT_STEPS
+// to the first whole size that fits and is flagged `over` when none does.
+function fitNode(n){
+  const key=n.w+','+n.h+','+n.shape+','+(n.rigid?1:0)+','+n.label;
+  if(n.text&&n.textKey===key) return n.text;
+  const lines=String(n.label).split('\n');
+  let r={lines:lines,fs:FONT,over:false};
+  if(n.rigid && String(n.label)!==''){
+    const f=fitLadder(FIT_STEPS,fs=>maxOf(lines.map(l=>fitW(l,fs,false)))<=nodeRoom(n,lines.length,fs));
+    r={lines:lines,fs:f.fs,over:f.over};
+    if(f.over) noteOver('node',n.id,n.label,maxOf(lines.map(l=>fitW(l,f.fs,false))),nodeRoom(n,lines.length,f.fs));
+  }
+  n.text=r; n.textKey=key;
+  return r;
+}
+// The ink box of a text as textEl draws it: from the cap line of the first
+// baseline to the descender line of the last, as wide as the widest line.
+const INK_CAP=0.72, INK_DESC=0.212;
+function inkBoxOf(x,y,fs,anchor,content){
+  const n=String(content).split('\n').length, w=textWMax(content,fs,false);
+  const x0=anchor==='middle'?x-w/2:(anchor==='end'?x-w:x);
+  const b0=y-(n-1)*lineH(fs)/2;
+  return {x:x0,y:b0-INK_CAP*fs,w:w,h:(n-1)*lineH(fs)+(INK_CAP+INK_DESC)*fs};
+}
+// multi-line <text>: "\n" in labels becomes centered tspans.
+// `veil` (a colour, or undefined): the text is struck by a line it could not
+// leave. It is then written on a translucent ground of that colour, so the line
+// still shows through, and its outline shrinks to TK.swHaloStruck.
+// `ground` (a colour, or undefined for the page's white): the colour of what the
+// text stands on; the outline twin is painted in it, so on a tinted node, band or
+// group the outline cannot be seen as a white glow.
+// Neither may cost the text its legibility: an ink that keeps its own line's colour
+// (a dark edge on a dark group) can be unreadable on what it stands on. `paperFor`
+// gives the ground back while the ink has `INK_CONTRAST` on it, WCAG 2.1's minimum
+// for text of this size, else the page's white. White must earn its glow: it is
+// taken only when the ink gains `INK_GAIN` times the contrast by it, so a pale ink
+// keeps a dark ground and nothing changes on a tint that is nearly white itself.
+// Where white cannot help either (a pale ink on a mid-tone ground) the OUTLINE takes
+// the ground's own shade: the ground mixed half and half with the text ink, on the
+// same terms (`INK_GAIN`), and never on a ground that is itself nearly white. The veil
+// never takes the shade: over a line it would be a dark plate.
+const INK_CONTRAST=4.5, INK_GAIN=1.25;
+// a paint as #rrggbb, or null when it has no value of its own
+const hexOfFill=c=>{
+  if(!c||c==='transparent') return null;
+  let h=/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(c)?c:CSS_COLOR_HEX[c];
+  if(!h) return null;
+  h=h.toLowerCase();
+  if(h.length===4) h='#'+h[1]+h[1]+h[2]+h[2]+h[3]+h[3];
+  return h;
+};
+const mixHex=(a,b,t)=>'#'+[1,3,5].map(i=>{
+  const v=Math.round(t*parseInt(a.slice(i,i+2),16)+(1-t)*parseInt(b.slice(i,i+2),16));
+  return (v<16?'0':'')+v.toString(16);
+}).join('');
+function paperFor(ink,ground,outline){
+  if(!ground) return ground;
+  const c=contrastRatio(ink,ground), w=contrastRatio(ink,TK.halo);
+  if(c===null||w===null||c>=INK_CONTRAST) return ground;
+  if(w>=c*INK_GAIN) return TK.halo;
+  if(!outline||contrastRatio(ground,TK.halo)<INK_GAIN) return ground;
+  const shade=mixHex(TK.text,hexOfFill(ground),0.5);
+  return contrastRatio(ink,shade)>=c*INK_GAIN?shade:ground;
+}
+// A group's title is muted while the muted ink has `TITLE_CONTRAST` on the group's
+// fill, WCAG 2.1's minimum for large text and graphics; on a mid-tone fill it is the
+// text ink, and on a dark one the light ink. 4.5 would darken the titles of the
+// common pale tints, which read well.
+const TITLE_CONTRAST=3;
+function titleInk(fill){
+  const k=labelInk(fill,TK.textMuted), c=k===TK.textMuted?contrastRatio(k,fill):null;
+  return c!==null&&c<TITLE_CONTRAST?TK.text:k;
+}
+function textEl(x,y,fs,anchor,fill,content,extraAttrs,veil,ground){
+  veil=paperFor(fill,veil); ground=paperFor(fill,ground,true);
+  // halo text = two layers (an under-stroke in the ground's colour + plain top
+  // copy) so the halo survives SVG renderers without paint-order support
   if(extraAttrs && extraAttrs.indexOf('paint-order')>=0){
     const rest=extraAttrs.replace(HALO_ATTR,'');
-    return textEl(x,y,fs,anchor,TK.halo,content,rest+' stroke="'+TK.halo+'" stroke-width="'+TK.swHalo+'" stroke-linejoin="round"')
+    let pad='';
+    if(veil){
+      const b=inkBoxOf(x,y,fs,anchor,content), r3=v=>Math.round(v*1000)/1000;
+      pad='<rect x="'+r3(b.x-2)+'" y="'+r3(b.y-1)+'" width="'+r3(b.w+4)+'" height="'+r3(b.h+2)+'" rx="2" fill="'+veil+'" opacity="'+TK.opVeil+'"/>';
+    }
+    const gc=ground||TK.halo;
+    return pad+textEl(x,y,fs,anchor,gc,content,rest+' stroke="'+gc+'" stroke-width="'+(veil?TK.swHaloStruck:TK.swHalo)+'" stroke-linejoin="round"')
          + textEl(x,y,fs,anchor,fill,content,rest);
   }
   const lines=String(content).split('\n');
   const attrs='font-size="'+fs+'" text-anchor="'+anchor+'" fill="'+fill+'"'+(extraAttrs||'');
   if(lines.length===1)
     return '<text x="'+x+'" y="'+y+'" '+attrs+'>'+esc(content)+'</text>';
-  const lh=fs*1.3, y0=y-(lines.length-1)*lh/2;
+  const lh=lineH(fs), y0=y-(lines.length-1)*lh/2;
   return '<text x="'+x+'" y="'+y0+'" '+attrs+'>'+
     lines.map((l,i)=>'<tspan x="'+x+'" dy="'+(i?lh:0)+'">'+esc(l)+'</tspan>').join('')+'</text>';
 }
@@ -5261,15 +5649,15 @@ function occStroked(x,y,w,h,sw){
   return {x:x-g,y:y-g,w:w+sw,h:h+sw,raw:{x:x,y:y,w:w,h:h}};
 }
 // A text box by the vertical-rhythm formula: top = first baseline - 0.85 fs, height =
-// (n-1) lineH + 1.1 fs (lineH = 1.3 fs, as textEl sets it), width = the widest
-// line at the engine's own estimate (6.5 px per unit at 11 px) unless `wpx` is given.
+// (n-1) lineH + 1.1 fs (lineH = round(1.3 fs), as textEl sets it), width = the widest
+// line, measured at `fs` (`textWMax`), unless `wpx` is given.
 // `x`,`y` and `anchor` are the textEl arguments. An empty text draws nothing: null.
 function occText(x,y,fs,anchor,content,wpx){
   if(String(content)==='') return null;
   const nL=String(content).split('\n').length;
-  const w=wpx!==undefined?wpx:cwMax(content)*6.5*fs/11;
+  const w=wpx!==undefined?wpx:textWMax(content,fs,false);
   const x0=anchor==='middle'?x-w/2:(anchor==='end'?x-w:x);
-  return {x:x0,y:y-(nL-1)*fs*1.3/2-0.85*fs,w:w,h:(nL-1)*fs*1.3+1.1*fs};
+  return {x:x0,y:y-(nL-1)*lineH(fs)/2-0.85*fs,w:w,h:(nL-1)*lineH(fs)+1.1*fs};
 }
 // A typed block's reported ink box as a registry shape.
 function occBlock(e,id){ return {x:e.x0,y:e.y0,w:e.x1-e.x0,h:e.y1-e.y0,id:id}; }
@@ -5277,12 +5665,29 @@ function occBlock(e,id){ return {x:e.x0,y:e.y0,w:e.x1-e.x0,h:e.y1-e.y0,id:id}; }
 // Canvas and composition: one margin on all four
 // sides of the ink, and fixed distances between parts, measured ink to ink.
 const CANVAS=Object.freeze({PAD:16, PART_GAP:28, TITLE_GAP:14, LEGEND_GAP:16, NOTE_GAP:12});
+// The legend's layout numbers: columns are COL_GAP apart, a row is ROW_H, entries of the one-per-row list are
+// ENTRY_GAP below a wrapped one, and the legend wraps at the drawing's width, at least MIN_TEXT_W.
+const LEG=Object.freeze({COL_GAP:24, ROW_H:20, ENTRY_GAP:4, MAX_COLS:4, MIN_TEXT_W:420});
+// Break a legend entry at spaces only: words are added to the line while it fits
+// `maxPx`, a line always takes at least one word, and a word wider than the line is
+// left whole (the legend then grows past the width; text is never cut).
+function wrapWords(text,maxPx,fs,bold){
+  const words=String(text).split(' ').filter(w=>w.length);
+  if(!words.length) return [String(text)];
+  const out=[]; let cur=words[0];
+  for(let i=1;i<words.length;i++){
+    if(fitW(cur+' '+words[i],fs,bold)<=maxPx) cur+=' '+words[i];
+    else { out.push(cur); cur=words[i]; }
+  }
+  out.push(cur); return out;
+}
 function render(doc,ropts){
   // presentation options (renderer tier, not language): {title:true}
   // draws the title. Default is NOT drawn (`DEFAULT-VALUE-SELECTION`: embedded figures almost
   // always sit under a caption in the host document; the title text
   // stays semantic in the source either way).
   const RO=ropts||{};
+  OVER=new Map();   // the texts this render draws at their smallest size and that still overflow
   // `OMITTED-LABEL-RECORDING` display fallback: the semantic model records an omitted label as
   // absent (null); the RENDERER — never the model — substitutes the id, so a
   // label-less `node a` still draws "a". This is the whole of the difference
@@ -5382,9 +5787,12 @@ function render(doc,ropts){
     const probe=fn(0), t=topOf(probe);
     return fn(Math.ceil(Math.ceil(prevB)+nextGap-(t===null?20:t)));
   };
-  if(doc.title && RO.title===true){ parts.push('<text x="0" y="16" font-size="'+TK.fsTitle+'" font-weight="600">'+esc(doc.title)+'</text>');
-    maxW=Math.max(maxW, cw(doc.title)*8.6);  // canvas must fit the title
-    const tb=occText(0,16,TK.fsTitle,'start',doc.title,cw(doc.title)*8.6);
+  if(doc.title && RO.title===true){ const tl=String(doc.title).split('\n');   // one <tspan> per line, the first at y=16
+    parts.push('<text x="0" y="16" font-size="'+TK.fsTitle+'" font-weight="600">'
+      +(tl.length===1?esc(doc.title):tl.map((l,i)=>'<tspan x="0" dy="'+(i?lineH(TK.fsTitle):0)+'">'+esc(l)+'</tspan>').join(''))+'</text>');
+    maxW=Math.max(maxW, fitW(doc.title,TK.fsTitle,true));  // canvas must fit the title
+    const tb=occText(0,16,TK.fsTitle,'start',doc.title,textWMax(doc.title,TK.fsTitle,true));
+    if(tb) tb.y=16-0.85*TK.fsTitle;   // y=16 is the first line's baseline, not the block's centre
     post.push(['title',tb,null]);
     if(tb){ prevB=tb.y+tb.h; nextGap=CANVAS.TITLE_GAP; } }
   let sceneMeta=null;
@@ -5456,7 +5864,7 @@ function render(doc,ropts){
       rsvg.push(textEl(B.x1+8, ly+4, TK.fsLabel, 'start', col, gl.label,HALO_ATTR));
       post.push(['threshold',{pts:[[B.x0,ly],[B.x1,ly]],sw:(gl.pct>=100?TK.swThresholdFull:TK.swThreshold)},null]);
       post.push(['threshold',occText(B.x1+8,ly+4,TK.fsLabel,'start',gl.label),null]);
-      maxW=Math.max(maxW, B.x1+8+tw(gl.label));
+      maxW=Math.max(maxW, B.x1+8+textWMax(gl.label,TK.fsLabel,false));
     }
     // A band is a translucent wash UNDER the grid ink; a threshold is a mark
     // OVER it. The region has already been pushed, so both go after it and the
@@ -5478,9 +5886,12 @@ function render(doc,ropts){
     // derived legend strip (`CATEGORICAL-MEANING-MAPPING`): declaration order, swatch + meaning
     // The legend is laid out twice — once at 0 to learn where its ink starts,
     // once at the whole-pixel top that puts that ink LEGEND_GAP under the last part.
-    const rowH=20, wrapW=Math.max(maxW,420);
+    // The legend is a key, laid out in columns, and never sets the canvas width:
+    // it wraps to the widest drawing part (at least MIN_TEXT_W), fixed here before
+    // the legend exists. maxW holds the drawing parts and the title at this point.
+    const rowH=LEG.ROW_H, avail=Math.max(maxW,LEG.MIN_TEXT_W);
     const layLegend=LY=>{
-    const es=[]; let lx=0, ly=LY, mw=0;
+    const es=[]; const ents=[];
     const legBoxes=[];   // the legend's ink = the union of its swatches and texts
     // 0.1 (`CLASS-PAINT-REQUIREMENT`): the swatch shows the class's DECLARED paint, and a
     // class that declares none gets no swatch. Before this release the swatch
@@ -5553,36 +5964,79 @@ function render(doc,ropts){
         if(u ? u.conn : c.fill===undefined) samples.push('line');
         if(u ? (u.box||c.fill!==undefined) : c.fill!==undefined) samples.push('box');
       }
-      const tw=cw(c.label)*6.6+9+TK.legendAdvance*samples.length;
-      if(lx>0 && lx+tw>wrapW){ lx=0; ly+=rowH; }
+      ents.push({c:c,samples:samples,lines:String(c.label).split('\n'),sw:samples.reduce((a,s)=>a+(s==='line'?TK.legendLineAdvance:TK.legendAdvance),0),tw:fitW(c.label,TK.fsLabel,false)});
+    }
+    // Entries are placed in declaration order, in one of two modes. A grid of the most
+    // columns (two to four) that fit the width: row by row, each column's samples and
+    // labels aligned. Where not even two columns fit, one entry per row, the label
+    // wrapped at spaces to the width left of the samples, continuation lines under
+    // the first word. One column never needs wrapping unless an entry is long, so a
+    // legend of short entries is the same in both modes.
+    // A label's own line breaks are kept in both modes.
+    const place=[];   // {e, x (sample), lx (label), y, lines}
+    const rowsH=n=>rowH+(n-1)*lineH(TK.fsLabel)+(n>1?LEG.ENTRY_GAP:0);   // a row of `n` text lines; one line keeps the row pitch
+    let grid=null;
+    for(let k=Math.min(LEG.MAX_COLS,ents.length);k>=2&&!grid;k--){
+      const sampW=[], textW_=[], colX=[]; let x=0;
+      for(let i=0;i<ents.length;i++){ const col=i%k;
+        sampW[col]=Math.max(sampW[col]||0,ents[i].sw); textW_[col]=Math.max(textW_[col]||0,ents[i].tw); }
+      for(let col=0;col<k;col++){ colX[col]=x; x+=sampW[col]+textW_[col]+LEG.COL_GAP; }
+      if(x-LEG.COL_GAP<=avail) grid={k:k,sampW:sampW,colX:colX};
+    }
+    if(grid){
+      let gy=0, tall=1;
+      ents.forEach((e,i)=>{ const col=i%grid.k;
+        place.push({e:e,x:grid.colX[col],lx:grid.colX[col]+grid.sampW[col],y:gy,lines:e.lines});
+        tall=Math.max(tall,e.lines.length);
+        if(col===grid.k-1){ gy+=rowsH(tall); tall=1; } });
+    } else {
+      const sampW=Math.max(...ents.map(e=>e.sw)), wrapW=avail-sampW;
+      let y=0;
+      for(const e of ents){
+        const lines=[].concat(...e.lines.map(l=>wrapWords(l,wrapW,TK.fsLabel,false)));
+        place.push({e:e,x:0,lx:sampW,y:y,lines:lines});
+        y+=rowsH(lines.length);
+      }
+    }
+    // A line sample is the line the reader sees: the stroke width and the dash of the
+    // genre's own connector. Only one kind of connector can carry a class in a
+    // section, so the genre decides. A waveform is drawn at one width, without a
+    // dash, whatever its class declares.
+    const wave=doc.genre==='timing';
+    const lineW=c=>wave?TK.timing.swWave:weightW(c.weight,doc.genre==='sequence'?TK.seq.swMsg:TK.swEdge);
+    for(const pl of place){
+      const c=pl.e.c, samples=pl.e.samples, ly=LY+pl.y;
       const dash=c.style==='dashed'?' stroke-dasharray="'+TK.dashDashed+'"':(c.style==='dotted'?' stroke-dasharray="'+TK.dashDotted+'"':'');
-      let sx=lx;
+      let sx=pl.x;
       for(const s of samples){
-        // Both samples take the SAME 16 px advance, so a mixed entry is two
-        // swatches and not a wider one. The line is drawn at the rect's own
-        // vertical centre (3 + 11/2) and at 1.6 — the stroke-width every
-        // router in this engine gives a drawn connector — so the sample is
-        // the same ink the figure lays down, at the same weight.
+        // A box takes a 21 px advance and a line (24 px long) a 29 px one, so a
+        // mixed entry is two swatches and not a wider one. The line is drawn at the rect's own
+        // vertical centre (3 + 11/2) and at the width of the section's own connector
+        // (`lineW`), so the sample is the same ink the figure lays down, at the same weight.
         // A weighted class draws its sample at that weight:
         // the legend shows every channel the class declares.
-        if(s==='line'){ const lsw=weightW(c.weight,TK.swEdge), lyc=ly+TK.legendBoxY+TK.legendBoxH/2;
-                        legBoxes.push({x:sx,y:lyc-lsw/2,w:TK.legendBoxW,h:lsw}); }
+        if(s==='line'){ const lsw=lineW(c), lyc=ly+TK.legendBoxY+TK.legendBoxH/2;
+                        legBoxes.push({x:sx,y:lyc-lsw/2,w:TK.legendLineW,h:lsw}); }
         else legBoxes.push(occStroked(sx,ly+TK.legendBoxY,TK.legendBoxW,TK.legendBoxH,weightW(c.weight,TK.swNode)));
-        if(s==='line') es.push('<line x1="'+sx+'" y1="'+(ly+TK.legendBoxY+TK.legendBoxH/2)+'" x2="'+(sx+TK.legendBoxW)+'" y2="'+(ly+TK.legendBoxY+TK.legendBoxH/2)+'" stroke="'+(c.stroke||TK.legendStroke)+'" stroke-width="'+weightW(c.weight,TK.swEdge)+'"'+dash+'/>');
+        if(s==='line') es.push('<line x1="'+sx+'" y1="'+(ly+TK.legendBoxY+TK.legendBoxH/2)+'" x2="'+(sx+TK.legendLineW)+'" y2="'+(ly+TK.legendBoxY+TK.legendBoxH/2)+'" stroke="'+(c.stroke||TK.legendStroke)+'" stroke-width="'+lineW(c)+'"'+(wave?'':dash)+'/>');
         else es.push('<rect x="'+sx+'" y="'+(ly+TK.legendBoxY)+'" width="'+TK.legendBoxW+'" height="'+TK.legendBoxH+'" fill="'+(c.fill||TK.legendFill)+'" stroke="'+(c.stroke||TK.legendStroke)+'"'+dash+weightAttr(c.weight)+'/>');
-        sx+=TK.legendAdvance;
+        sx+=s==='line'?TK.legendLineAdvance:TK.legendAdvance;
       }
-      es.push('<text x="'+(lx+TK.legendAdvance*samples.length)+'" y="'+(ly+TK.legendTextDy)+'" font-size="'+TK.fsLabel+'" fill="'+TK.text+'">'+esc(c.label)+'</text>');
-      { const lt=occText(lx+TK.legendAdvance*samples.length,ly+TK.legendTextDy,TK.fsLabel,'start',c.label,cw(c.label)*6.6);
-        if(lt) legBoxes.push(lt); }
-      lx+=tw+14; mw=Math.max(mw,lx);
+      const tx0=pl.lx, ty0=ly+TK.legendTextDy;
+      if(pl.lines.length===1)
+        es.push('<text x="'+tx0+'" y="'+ty0+'" font-size="'+TK.fsLabel+'" fill="'+TK.text+'">'+esc(pl.lines[0])+'</text>');
+      else
+        es.push('<text x="'+tx0+'" y="'+ty0+'" font-size="'+TK.fsLabel+'" fill="'+TK.text+'">'+
+          pl.lines.map((l,i)=>'<tspan x="'+tx0+'" dy="'+(i?lineH(TK.fsLabel):0)+'">'+esc(l)+'</tspan>').join('')+'</text>');
+      { const lt=occText(tx0,ty0,TK.fsLabel,'start',pl.lines.join('\n'));
+        if(lt){ lt.y=ty0-0.85*TK.fsLabel; legBoxes.push(lt); } }
     }
-    return {es:es,legBoxes:legBoxes,ly:ly,mw:mw};
+    return {es:es,legBoxes:legBoxes};
     };
     const L0=layLegend(0);
     const lt0=L0.legBoxes.length?Math.min(...L0.legBoxes.map(b=>b.y)):0;
     const L1=prevB===null?L0:layLegend(Math.ceil(curBottom()+CANVAS.LEGEND_GAP-lt0));
-    const es=L1.es, legBoxes=L1.legBoxes; maxW=Math.max(maxW,L1.mw);
+    const es=L1.es, legBoxes=L1.legBoxes;
     if(legBoxes.length){
       const lx0=Math.min(...legBoxes.map(b=>b.x)), ly0=Math.min(...legBoxes.map(b=>b.y));
       const lx1=Math.max(...legBoxes.map(b=>b.x+b.w)), ly1=Math.max(...legBoxes.map(b=>b.y+b.h));
@@ -5635,10 +6089,11 @@ function render(doc,ropts){
     ? '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
       +'<line x1="0" y1="0" x2="0" y2="6" stroke="'+TK.hatch+'" stroke-width="'+TK.swHatch+'"/></pattern></defs>'
     : '';
-  return {svg:normaliseNumbers('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" font-family="system-ui,sans-serif">'
+  return {svg:normaliseNumbers('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" font-family="'+FONT_STACK+'">'
+    +'<rect width="'+W+'" height="'+H+'" fill="#fff"/>'   // the opaque ground, the bottom-most drawn element
     +defs
     +'<g transform="translate('+tx+','+ty+')">'+body+'</g></svg>'), w:W, h:H,
-    sceneMeta:sceneMeta, pad:{x:tx,y:ty}, errs:sceneErrs, warns:sceneWarns, occ:occ};
+    sceneMeta:sceneMeta, pad:{x:tx,y:ty}, errs:sceneErrs, warns:sceneWarns, over:Array.from(OVER.values()), occ:occ};
 }
 
 // ---- scene ----
@@ -5687,12 +6142,16 @@ function renderScene(doc,y0,extra){
   for(const n of nodes){
     if(n.boundary){ n.w=n.h=12; continue; }
     const nLines=String(n.label).split('\n').length;
-    n.w=tw(n.label); n.h=NH+(nLines-1)*16;
+    n.w=tw(n.label); n.h=NH+(nLines-1)*lineH(FONT);
+    // A diamond's own minimum comes FIRST and the author's extent after it: an
+    // explicit width or height is the author's word (`LAYOUT-STABILITY`) and no shape rule adds
+    // to it. A circle has one extent, so its rule stays last: the diameter is
+    // the larger of the two, which keeps the drawn circle inside its box.
+    if(n.shape==='diamond'){ n.w=Math.max(n.w+20,70); n.h=Math.max(n.h,48); }
     // `ELEMENT-GEOMETRY-DIRECTIVE`: the declared extent now rides on the `pin` entry.
     // A pin that declares only `at=` leaves w/h null and the node auto-sizes,
     // exactly as an id with no `size` line did before the merge.
     const s=doc.pins[n.id]; if(s&&(s.w!==null||s.h!==null)){ if(s.w)n.w=s.w; if(s.h)n.h=s.h; n.rigid=true; }
-    if(n.shape==='diamond'){ n.w=Math.max(n.w+20,70); n.h=Math.max(n.h,48); }
     if(n.shape==='circle'){ n.w=n.h=Math.max(n.w,n.h); }
     // The box is what the layout reserves; the OUTLINE is what the reader
     // sees, and for every shape but the rectangles the two differ — a box
@@ -5708,24 +6167,27 @@ function renderScene(doc,y0,extra){
     // (the same budget the shrink-to-fit below uses). An explicit HEIGHT is
     // kept; without one the node grows to hold the lines. A node with no
     // explicit width, or a label that already fits, is untouched.
+    // The room is `nodeRoom`: the width the outline offers at the block's OWN
+    // half-height (k lines of lineH), less 8 px a side; a line wraps where the
+    // measure that tests it (`fitW`) says it no longer fits.
     if(s&&s.w&&String(n.label).trim()!==''){
       const orig=String(n.label).split('\n');
       const h0=n.h;
       let lines=orig.length, lab=orig.join('\n'), ok=true;
+      if(maxOf(orig.map(l=>fitW(l,FONT,false)))>nodeRoom(n,lines,FONT))
       for(let k=0;k<4;k++){
-        const g=shapeAxes(n);
-        const avail=2*inscribedHalfW(g,lines*8)-16;
-        const next=orig.map(l=>wrapToUnits(l,Math.max(1,avail/CH))).join('\n');
+        const avail=nodeRoom(n,lines,FONT)/TEXT_SAFETY;
+        const next=orig.map(l=>wrapToPx(l,Math.max(1,avail),FONT,false)).join('\n');
         const cnt=next.split('\n').length;
         lab=next;
-        if(!s.h) n.h=Math.max(n.h,NH+(cnt-1)*16);
+        if(!s.h) n.h=Math.max(n.h,NH+(cnt-1)*lineH(FONT));
         if(cnt===lines) break;
         lines=cnt;
       }
       // Keep the wrap only where it reads. An explicit height that the lines
       // would overflow, and a shaped node (its inscribed width is narrow) whose
       // wrap would cut a word, both keep the older shrink-to-fit.
-      if(s.h && lines>orig.length && lines*FONT*1.3>n.h) ok=false;
+      if(s.h && lines>orig.length && lines*lineH(FONT)>n.h) ok=false;
       if(ok && n.shape && n.shape!=='box' && n.shape!=='rounded'){
         const words=new Set(orig.join(' ').split(/\s+/));
         if(lab.split(/\s+/).some(w=>w&&!words.has(w))) ok=false;
@@ -5882,7 +6344,10 @@ function renderScene(doc,y0,extra){
     const C=Math.ceil(Math.sqrt(nodes.length));
     nodes.forEach((n,i)=>{ n.rank=horiz?i%C:Math.floor(i/C); });
   }
-  const lblPx=s=>cwMax(s)*6.5;
+  // an edge label at the label size: `lblPx` is the room a container reserves for
+  // it (with the margin); `lblBox` is the label's own ink, for collision tests
+  const lblPx=s=>fitW(s,TK.fsLabel,false);
+  const lblBox=s=>textWMax(s,TK.fsLabel,false);
   const lay=[...nodes];                    // layout participants
   const chains=new Map();                  // edge -> [A, ...waypoints, B]
   // Bus eligibility, TOPOLOGICAL half (item 26 stage 1). Three or more forward
@@ -7133,8 +7598,8 @@ function renderScene(doc,y0,extra){
   for(const n of nodes){
     if(!n.boundary||!n.label) continue;
     const [bdx,bdy]=bDir(n), cx=n.x+n.w/2;
-    const ext=Math.abs(bdx)>=Math.abs(bdy) ? (bdx<0 ? cx-10-lblPx(n.label) : 0)
-                                           : cx-lblPx(n.label)/2;
+    const ext=Math.abs(bdx)>=Math.abs(bdy) ? (bdx<0 ? cx-10-textWMax(n.label,TK.fsSmall,false) : 0)
+                                           : cx-textWMax(n.label,TK.fsSmall,false)/2;
     bShift=Math.max(bShift,-ext);
   }
   if(bShift){ for(const n of lay) n.x+=bShift;
@@ -7207,7 +7672,7 @@ function renderScene(doc,y0,extra){
     // centred on a short link needs and what a label that has nothing to do
     // with the link exceeds.
     const RECIP_FIT=1.25;
-    const fits=(e,len)=>!e.mid||lblPx(e.mid)<=len*RECIP_FIT;
+    const fits=(e,len)=>!e.mid||lblBox(e.mid)<=len*RECIP_FIT;
     for(const [k,fwd] of dir){
       const [a,b]=k.split('\t');
       const rev=dir.get(b+'\t'+a);
@@ -7337,13 +7802,44 @@ function renderScene(doc,y0,extra){
     const pk=e=>e.a<e.b?e.a+'\t'+e.b:e.b+'\t'+e.a;
     const pairN=Object.create(null), seen=Object.create(null);
     for(const e of doc.edges) if(straight(e)){ const k=pk(e); pairN[k]=(pairN[k]||0)+1; }
+    // The fan keeps PAIR_PITCH unless a narrow node cannot hold it: a node whose
+    // side is short (a 36 px box with three lines) would take an outer line
+    // round its corner onto the next side. The pitch then narrows, one pixel at
+    // a time, down to the old 7, until the fan's ends meet no more sides of a
+    // node, and stay no nearer its corners, than they do at 7 (a corner distance
+    // of CORNER_CLEAR is enough).
+    const CORNER_CLEAR=6, pitchOf=Object.create(null);
+    const fanPitch=(P,Q,kk)=>{
+      const pa=[P.x+P.w/2,P.y+P.h/2], pb=[Q.x+Q.w/2,Q.y+Q.h/2];
+      const d=[pb[0]-pa[0],pb[1]-pa[1]], L=Math.hypot(d[0],d[1])||1;
+      const measure=pitch=>{
+        const sides=[new Set(),new Set()]; let gap=Infinity;
+        for(let i=0;i<kk;i++){
+          const off=(i-(kk-1)/2)*pitch, S=[pa[0]-d[1]/L*off, pa[1]+d[0]/L*off];
+          [[P,lineHits(P,S,d).filter(t=>t>=0),1],[Q,lineHits(Q,S,d).filter(t=>t<=1),0]].forEach(([n,ts,far],k)=>{
+            if(!ts.length) return;
+            const tt=far?Math.min(...ts):Math.max(...ts), x=S[0]+tt*d[0], y=S[1]+tt*d[1];
+            const g=shapeAxes(n);
+            if(g.p!==Infinity) return;                        // diamonds and ellipses: no sides, no corners
+            const ux=(x-n.x-n.w/2)/(n.w/2), uy=(y-n.y-n.h/2)/(n.h/2);
+            sides[k].add(Math.abs(ux)>=Math.abs(uy)?(ux>0?'r':'l'):(uy>0?'b':'t'));
+            for(const cx of [n.x,n.x+n.w]) for(const cy of [n.y,n.y+n.h]) gap=Math.min(gap,Math.hypot(x-cx,y-cy));
+          });
+        }
+        return {sides:sides[0].size+sides[1].size, gap};
+      };
+      const base=measure(7), needGap=Math.min(CORNER_CLEAR,base.gap);
+      for(let p=PAIR_PITCH;p>7;p--){ const m=measure(p); if(m.sides<=base.sides&&m.gap>=needGap-1e-9) return p; }
+      return 7;
+    };
     for(const e of doc.edges){
       if(!straight(e)) continue;
       const k=pk(e), kk=pairN[k]; if(kk<2) continue;
       const idx=seen[k]||0; seen[k]=idx+1;
-      const off=(idx-(kk-1)/2)*7;
       const lo=e.a<e.b?e.a:e.b, hi=e.a<e.b?e.b:e.a;
       const P=byId[lo], Q=byId[hi];
+      if(pitchOf[k]===undefined) pitchOf[k]=fanPitch(P,Q,kk);
+      const off=(idx-(kk-1)/2)*pitchOf[k];
       const dx=(Q.x+Q.w/2)-(P.x+P.w/2), dy=(Q.y+Q.h/2)-(P.y+P.h/2), L=Math.hypot(dx,dy)||1;
       apOff.set(e,[-dy/L*off, dx/L*off]);
     }
@@ -7548,16 +8044,17 @@ function renderScene(doc,y0,extra){
     const chGuess=e=>{
       const A=byId[e.a], B=byId[e.b], P=chPlan.get(e);
       if(A===B) return null;
+      const su=P.su||0;
       if(horiz){
-        const chY=occBg+28+P.slot;
-        return [[A.x+A.w/2,outSide(A,'b',A.x+A.w/2)],[A.x+A.w/2,chY],[B.x+B.w*P.ef,chY],[B.x+B.w*P.ef,outSide(B,'b',B.x+B.w*P.ef)]];
+        const chY=occBg+28+P.slot, sx=A.x+A.w/2+su;
+        return [[sx,outSide(A,'b',sx)],[sx,chY],[B.x+B.w*P.ef,chY],[B.x+B.w*P.ef,outSide(B,'b',B.x+B.w*P.ef)]];
       }
       if(P.ringOK){
-        const sx=A.x+A.w/2, gy=occBg+14+P.ring*12, chX=occRg+28+P.slot, topY=chTop-14-P.ring*12;
+        const sx=A.x+A.w/2+su, gy=occBg+14+P.ring*12, chX=occRg+28+P.slot, topY=chTop-14-P.ring*12;
         return [[sx,outSide(A,'b',sx)],[sx,gy],[chX,gy],[chX,topY],[P.ex,topY],[P.ex,outSide(B,'t',P.ex)]];
       }
-      const chX=occRg+28+P.slot;
-      return [[outSide(A,'r',A.y+A.h/2),A.y+A.h/2],[chX,A.y+A.h/2],[chX,B.y+B.h*P.ef],[outSide(B,'r',B.y+B.h*P.ef),B.y+B.h*P.ef]];
+      const chX=occRg+28+P.slot, sy=A.y+A.h/2+su;
+      return [[outSide(A,'r',sy),sy],[chX,sy],[chX,B.y+B.h*P.ef],[outSide(B,'r',B.y+B.h*P.ef),B.y+B.h*P.ef]];
     };
     const guess=e=>{
       const A=byId[e.a], B=byId[e.b];
@@ -7817,6 +8314,118 @@ function renderScene(doc,y0,extra){
            ||Math.sign(Math.round(r[i+1][1]-r[i][1]))!==Math.sign(Math.round(o[i+1][1]-o[i][1]))) bad=true;
         if(bad) q.pts=o; }
     }
+    // ── CHANNEL ENDS ON ONE SIDE TAKE SLOTS ──────
+    // The channel plan hands every return its own lane out in the margin, and
+    // each lane has its own turn, but the two ends of a route were left on the
+    // side's middle: two returns that leave one box (or a return that leaves
+    // the box another return enters) started at one point and ran together
+    // for the length of the stub before they forked. The reader could not tell
+    // which of the two lines was which.
+    //
+    // So, once the corridor routes are adopted: the ends of plain channel
+    // routes on one side of one node are looked at together, and when two are
+    // closer than END_NEAR they ALL take slots (k points PORT_PITCH_ORTHO apart,
+    // centred on the side's cardinal point, inside `sideSpan`). A tail moves by
+    // `su` from the cardinal point; a head by its entry fraction `ef`.
+    //
+    // The order is not a choice made by rule but by count: the arrangements of
+    // at most four ends are tried and the one whose routes cross fewest lines
+    // wins, ties to the least total move. What it does not do, each reasoned:
+    //   · it never makes a side tighter (a pitch no wider than the closest
+    //     pair now is left alone);
+    //   · it moves only plain routes: a return drawn with an escape leg (a
+    //     sibling stands in its way), a ring's entry (already fanned), a
+    //     return-bus member and any end of a node that carries a self-loop are
+    //     left where the plan put them, and a group with one such end is left
+    //     whole;
+    //   · it is not allowed to pay with another line, as the corridor rule: the
+    //     other edges are taken as `guess` draws them, a group is left whole
+    //     when its routes would cross more lines than before, or when a moved
+    //     end would sit nearer than END_NEAR to another line's end on that side
+    //     and nearer than it sat before;
+    //   · a pitch of 14 px leaves no room for a label between two lines, so an
+    //     end that carries a text (the route's label rides its first stretch)
+    //     takes an outer slot only, and a group that cannot place them so is
+    //     left whole.
+    { const PORT_PITCH_ORTHO=14, END_NEAR=10, LEG_ROOM=6, MAXK=4;
+      const selfN=new Set(); for(const x of doc.edges) if(x.a===x.b) selfN.add(x.a);
+      let minX=Infinity; for(const n of nodes) if(!n.boundary) minX=Math.min(minX,n.x); for(const b of gbb) minX=Math.min(minX,b.x);
+      const blockedV=(y1,y2,xx,skip)=>nodes.some(n=>n!==skip&&!n.boundary&&n.x<xx&&n.x+n.w>xx&&n.y+n.h>y1&&n.y<y2);
+      const blockedH=(x1,x2,yy,skip)=>nodes.some(n=>n!==skip&&!n.boundary&&n.y<yy&&n.y+n.h>yy&&n.x+n.w>x1&&n.x<x2);
+      const sideAt=(N,p)=>{ const dx=(p[0]-(N.x+N.w/2))/(N.w/2||1), dy=(p[1]-(N.y+N.h/2))/(N.h/2||1);
+        return Math.abs(dx)>=Math.abs(dy)?(dx>0?'r':'l'):(dy>0?'b':'t'); };
+      const sides=new Map();
+      const put=(N,side,x)=>{ x.lab=x.tail?!!(x.e.mid||x.e.tail):!!x.e.head; x.lw=Math.max(0,...[x.e.mid,x.tail?x.e.tail:x.e.head].filter(Boolean).map(lblBox)); const k=N.id+' '+side; if(!sides.has(k)) sides.set(k,{N,side,ends:[]}); sides.get(k).ends.push(x); };
+      for(const [e,P] of chPlan){
+        const A=byId[e.a], B=byId[e.b];
+        if(A===B||P.bus) continue;
+        const sA=selfN.has(A.id), sB=selfN.has(B.id);
+        if(horiz){
+          const chY=occBg+28+P.slot;
+          put(A,'b',{e,P,tail:true,u:A.x+A.w/2+(P.su||0),c:A.x+A.w/2,
+            ok:u=>!sA&&!blockedV(A.y+A.h,chY,u,A)});
+          put(B,'b',{e,P,tail:false,u:B.x+B.w*P.ef,c:B.x+B.w/2,
+            ok:u=>!sB&&!blockedV(B.y+B.h,chY,u,B)});
+        } else if(P.ringOK){
+          put(A,'b',{e,P,tail:true,u:A.x+A.w/2+(P.su||0),c:A.x+A.w/2,
+            ok:u=>!sA&&!nodes.some(n=>n!==A&&!n.boundary&&n.x<u&&n.x+n.w>u&&n.y+n.h>A.y+A.h)});
+        } else {
+          const chX=occRg+28+P.slot;
+          put(A,'r',{e,P,tail:true,u:A.y+A.h/2+(P.su||0),c:A.y+A.h/2,
+            ok:u=>!sA&&!blockedH(A.x+A.w,chX,u,A)});
+          put(B,'r',{e,P,tail:false,u:B.y+B.h*P.ef,c:B.y+B.h/2,
+            ok:u=>!sB&&!blockedH(B.x+B.w,chX,u,B)});
+        }
+      }
+      let others=null;
+
+      for(const [,g] of sides){ const E=g.ends, k=E.length; if(k<2||k>MAXK) continue;
+        const su=E.map(x=>x.u).sort((a,b)=>a-b);
+        let gmin=Infinity; for(let i=1;i<k;i++) gmin=Math.min(gmin,su[i]-su[i-1]);
+        if(gmin>=END_NEAR-1e-6) continue;
+        const vert=g.side==='l'||g.side==='r';
+        const lo0=vert?g.N.y:g.N.x, L=vert?g.N.h:g.N.w;
+        const [lo,hi]=sideSpan(g.N,g.side);
+        const c=lo0+L/2;
+        const pitch=Math.min(PORT_PITCH_ORTHO,(hi-lo)/(k-1));
+        if(pitch<LEG_ROOM||pitch<gmin+2) continue;                    // no room, or no gain worth a move
+        const us=E.map((x,i)=>c+(i-(k-1)/2)*pitch);
+        if(E.some(x=>!x.ok(x.u))||E.some(x=>us.some(u=>!x.ok(u)))) continue;
+        if(!others) others=doc.edges.map(x=>({x,r:byId[x.a]&&byId[x.b]&&x.a!==x.b?guess(x):null})).filter(o=>o.r);
+        const mine=new Set(E.map(x=>x.e)), peers=others.filter(o=>!mine.has(o.x));
+        const near=[];
+        for(const o of peers) for(const w of [0,1]){
+          if((w?o.x.b:o.x.a)!==g.N.id) continue;
+          const pe=w?o.r[o.r.length-1]:o.r[0];
+          if(sideAt(g.N,pe)===g.side) near.push(vert?pe[1]:pe[0]);
+        }
+        const gapTo=uu=>{ let m=Infinity; for(const u of uu) for(const v of near) m=Math.min(m,Math.abs(u-v)); return m; };
+        const apply=(x,u)=>{ if(x.tail) x.P.su=u-x.c; else x.P.ef=(u-lo0)/L; };
+        const cur=E.map(x=>({tail:x.tail,su:x.P.su,ef:x.P.ef}));
+        const restore=()=>E.forEach((x,i)=>{ x.P.su=cur[i].su; x.P.ef=cur[i].ef; });
+        const crossAll=()=>{ const rs=[...mine].map(chGuess); let n=0;
+          for(const r of rs) for(const o of peers) n+=crossN(r,o.r);
+          for(let i=0;i<rs.length;i++) for(let j=i+1;j<rs.length;j++) n+=crossN(rs[i],rs[j]);
+          return n; };
+        const nOld=crossAll();
+        // every arrangement of the k ends over the k slots
+        const idx=E.map((_,i)=>i); let best=null;
+        const perms=a=>a.length<2?[a]:a.flatMap((v,i)=>perms(a.filter((_,j)=>j!==i)).map(p=>[v,...p]));
+        for(const pm of perms(idx)){
+          if(pm.some((ei,si)=>si>0&&si<k-1&&E[ei].lab)) continue;      // a label needs open space beside its line
+          // ...and on the low side of a vertical stub that space is bounded by the scene's left edge
+          if(!vert&&pm.some((ei,si)=>si===0&&E[ei].lab&&us[0]-(E[ei].lw+8)<minX+2)) continue;
+          pm.forEach((ei,si)=>apply(E[ei],us[si]));
+          const n=crossAll(), mv=pm.reduce((s,ei,si)=>s+Math.abs(us[si]-E[ei].u),0);
+          if(!best||n<best.n-1e-9||(n===best.n&&mv<best.mv-1e-9)) best={n,mv,pm};
+        }
+        restore();
+        if(!best||best.n>nOld) continue;
+        const gNew=gapTo(us), gOld=gapTo(E.map(x=>x.u));
+        if(gNew<END_NEAR-1e-6&&gNew<gOld-1e-6) continue;
+        best.pm.forEach((ei,si)=>apply(E[ei],us[si]));
+      }
+    }
     // the low-side margin the adopted corridors need, taken as a uniform shift
     let minC=Infinity;
     for(const [,q] of longPlan) if(q.side<0) minC=Math.min(minC,corrAt(q.side,q.off));
@@ -7858,9 +8467,10 @@ function renderScene(doc,y0,extra){
   // tools/boundary-check.js finds renderScene by it.
   let W=0,Hh=0;
   // groups
-  // A group's NAME box as the engine measures it — the one formula, shared by the
+  // The strip above a group's members holds one line, so a line break in its name is
+  // a space. The NAME box as the engine measures it — the one formula, shared by the
   // routing obstacle list (`nameObs`) and the registry (`groupName`).
-  const groupNameBox=(g,B)=>({x:B.x0+10, y:B.yA+16-11.5*0.85, w:cwMax(g.label)*6.5*11.5/11, h:11.5*1.1});
+  const groupNameBox=(g,B)=>({x:B.x0+10, y:B.yA+16-TK.fsCaption*0.85, w:textW(oneLine(g.label),TK.fsCaption,false), h:TK.fsCaption*1.1});
   const gsvg=[]; const gBox=Object.create(null);
   for(const g of doc.groups){
     const mem=nodes.filter(n=>n.group===g.id);
@@ -7871,9 +8481,9 @@ function renderScene(doc,y0,extra){
     gBox[g.id]={x0,x1,yA,yB};
     const gdash=g.style==='dashed'?' stroke-dasharray="'+TK.dashDashed+'"':(g.style==='dotted'?' stroke-dasharray="'+TK.dashDotted+'"':'');
     gsvg.push('<g data-group="'+g.id+'" data-gx="'+o.x+'" data-gy="'+o.y+'" style="cursor:move">'
-      +'<rect x="'+x0+'" y="'+yA+'" width="'+(x1-x0)+'" height="'+(yB-yA)+'" rx="'+TK.rGroup+'" fill="'+(g.fill||TK.groupFill)+'" stroke="'+(g.stroke||TK.groupStroke)+'"'+gdash+weightAttr(g.weight)+'/>'
-      +'<text x="'+(x0+10)+'" y="'+(yA+16)+'" font-size="'+TK.fsCaption+'" fill="'+labelInk(g.fill||TK.groupFill,TK.textMuted)+'">'+esc(g.label)+'</text></g>');
-    occ.add('group',Object.assign({id:g.id},occStroked(x0,yA,x1-x0,yB-yA,weightW(g.weight,TK.swNode))),null);
+      +'<rect x="'+x0+'" y="'+yA+'" width="'+(x1-x0)+'" height="'+(yB-yA)+'" rx="'+TK.rGroup+'" fill="'+(g.fill||TK.groupFill)+'" stroke="'+(g.stroke||TK.groupStroke)+'"'+gdash+weightAttr(g.weight,TK.swGroup)+'/>'
+      +'<text x="'+(x0+10)+'" y="'+(yA+16)+'" font-size="'+TK.fsCaption+'" fill="'+titleInk(g.fill||TK.groupFill)+'">'+esc(oneLine(g.label))+'</text></g>');
+    occ.add('group',Object.assign({id:g.id},occStroked(x0,yA,x1-x0,yB-yA,weightW(g.weight,TK.swGroup))),null);
     if(g.label) occ.add('groupName',Object.assign({id:g.id},groupNameBox(g,gBox[g.id])),null);
   }
   // A group that is an edge's endpoint (figdown 0.7) is drawn to as its BAND.
@@ -7911,7 +8521,7 @@ function renderScene(doc,y0,extra){
     const dx=(Q.x+Q.w/2)-(P.x+P.w/2), dy=(Q.y+Q.h/2)-(P.y+P.h/2);
     // along the pair's dominant axis the fan is across it, so the lines stay
     // parallel and each still ends square on a band edge
-    const off=(same.indexOf(e)-(same.length-1)/2)*10;
+    const off=(same.indexOf(e)-(same.length-1)/2)*PAIR_PITCH;
     apOff.set(e,Math.abs(dx)>=Math.abs(dy)?[0,off]:[off,0]);
   }
   // zone bands on groups: above the group background, below the nodes.
@@ -7929,9 +8539,9 @@ function renderScene(doc,y0,extra){
     const [bx,by,bw,bh]=bandRect(f,B.x0,B.yA,B.x1,B.yB);
     // A band that meets the group's edge must not show square
     // corners outside the group's rounded corner. Clipping is not in the Safe
-    // SVG profile, so the corners ON that edge are rounded with r=min(10,
-    // band thickness); a band that touches no edge stays a plain <rect>.
-    const th=(f.dir==='up'||f.dir==='down')?bh:bw, rr=Math.min(10,th,bw/2,bh/2);
+    // SVG profile, so the corners ON that edge are rounded with the group's own
+    // radius, at most the band thickness; a band that touches no edge stays a plain <rect>.
+    const th=(f.dir==='up'||f.dir==='down')?bh:bw, rr=Math.min(TK.rGroup,th,bw/2,bh/2);
     const dn=f.dir==='down', up=f.dir==='up', rt=f.dir==='right', lf=f.dir==='left';
     // which edges of the group the band meets
     const eT=dn?f.from===0:(up&&f.to===100), eB=dn?f.to===100:(up&&f.from===0);
@@ -7980,7 +8590,7 @@ function renderScene(doc,y0,extra){
   // whole of what 0.4 was right about.
   const extLbl=n=>{
     const cx=n.x+n.w/2, cy=n.y+n.h/2, [bdx,bdy]=bDir(n);
-    const bw=lblPx(n.label), bl=String(n.label).split('\n').length, bh=13*bl;
+    const bw=textWMax(n.label,TK.fsSmall,false), bl=String(n.label).split('\n').length, bh=13*bl;
     let ox,oy;
     if(Math.abs(bdx)>=Math.abs(bdy)){ ox=bdx>=0?cx+10:cx-10-bw; oy=cy+3.5-13*bl/2-1.5; }
     else { ox=cx-bw/2; oy=(bdy>=0?cy+17:cy-10)-13*bl/2-1.5; }
@@ -8116,22 +8726,16 @@ function renderScene(doc,y0,extra){
   // arrowTri: explicit triangle painted in lblsvg (above nodes) instead of
   // SVG marker-end/marker-start which are occluded by the node fill.
   // tip=[x,y], from=[x,y] is the adjacent shaft point toward the interior
-  // (direction: from→tip). Geometry follows the former #arr marker (dropped 0.5; viewBox 0 0 10 10,
-  // refX=9, refY=5, markerWidth=7, markerHeight=7, markerUnits=strokeWidth=1.6):
-  //   arm = 9*(7/10)*1.6 ≈ 10.08 px, half-width = 5*(7/10)*1.6 ≈ 5.6 px.
+  // (direction: from→tip); w is the drawn width of the line, scale the
+  // short-edge shrink from headScale.
   // Which edge is currently drawing, and which `lblsvg` slots its arrowheads
   // took. Item 55 recolours an edge AFTER the label pass has run, and an
   // arrowhead in a different colour from its own shaft is not a discrimination
   // aid, it is a bug. Recorded rather than inferred: the arrowhead carries no
   // id of its own.
   let arrowOwner=null; const arrowIdx=new Map();
-  const arrowTri=(tip,from,col)=>{
-    const dx=tip[0]-from[0], dy=tip[1]-from[1], L=Math.hypot(dx,dy)||1;
-    const ux=dx/L, uy=dy/L;          // unit vector from→tip
-    const arm=TK.arrowLen, hw=TK.arrowHalf;
-    const bx=tip[0]-ux*arm, by=tip[1]-uy*arm;  // base centre
-    const lx=bx-uy*hw, ly=by+ux*hw;             // left corner
-    const rx=bx+uy*hw, ry=by-ux*hw;             // right corner
+  const arrowTri=(tip,from,col,w,scale)=>{
+    const hp=headPts(tip,from,w,scale), lx=hp[1][0], ly=hp[1][1], rx=hp[2][0], ry=hp[2][1];
     lblsvg.push('<path d="M'+tip[0]+' '+tip[1]+' L'+lx+' '+ly+' L'+rx+' '+ry+' z" fill="'+col+'" stroke="none"/>');
     occ.add('head',{x:Math.min(tip[0],lx,rx), y:Math.min(tip[1],ly,ry),
                     w:Math.max(tip[0],lx,rx)-Math.min(tip[0],lx,rx),
@@ -8468,9 +9072,87 @@ function renderScene(doc,y0,extra){
     }
     for(const g of built)
       g.cand.forEach((c,i)=>busRoute.set(c.e,{pts:c.pts,bus:g.T.id,lead:c===g.lead,
+        headPts:g.cand[g.cand.length-1].pts,
         dots:i===g.cand.length-1?g.dots:null, arrow:i===g.cand.length-1}));
   }
   const sqEnds=new Map();   // square ends already drawn: edge -> {node id: point}
+  // ── AXIS SNAP: A NEARLY STRAIGHT LINE BETWEEN OPPOSITE SIDES RUNS TRUE ──
+  // A straight line whose two ends sit on opposite sides of their nodes and
+  // differ by a few pixels across the run (centre to centre of boxes that are
+  // not quite in line) reads as a slip, not as a slant: it is drawn exactly
+  // along the axis instead. Both ends take the same lateral coordinate, inside
+  // both sides' spans; a diamond, ellipse or circle at one end sets it (the line
+  // then meets the vertex or the axis point). The snapped line must pierce
+  // nothing, cross no more lines than the one it replaces, and leave no end
+  // nearer to another end than before; else the line keeps its ends.
+  const SNAP_MAX=6;
+  const axisSnap=(e,A,B,p1,p2)=>{
+    const dx=p2[0]-p1[0], dy=p2[1]-p1[1];
+    const vertical=Math.abs(dy)>=Math.abs(dx);            // t/b sides, lateral = x
+    const lat=p=>vertical?p[0]:p[1];
+    const sA=vertical?(dy>0?'b':'t'):(dx>0?'r':'l'), sB=vertical?(dy>0?'t':'b'):(dx>0?'l':'r');
+    const d=Math.abs(lat(p1)-lat(p2));
+    if(!(d>1e-6&&d<=SNAP_MAX)) return null;
+    // each end must lie on the side it is taken to be on
+    for(const [n,sd,p] of [[A,sA,p1],[B,sB,p2]]){
+      const q=attach(n,sd,lat(p));
+      if(Math.hypot(q[0]-p[0],q[1]-p[1])>1) return null;
+    }
+    const sa=sideSpan(A,sA), sb=sideSpan(B,sB);
+    const lo=Math.max(sa[0],sb[0]), hi=Math.min(sa[1],sb[1]);
+    if(lo>hi) return null;
+    const curved=n=>n.shape==='diamond'||n.shape==='ellipse'||n.shape==='circle';
+    let c=null;
+    if(curved(A)!==curved(B)){
+      const N=curved(A)?A:B, k=vertical?N.x+N.w/2:N.y+N.h/2;
+      if(k>=lo&&k<=hi) c=k;
+    }
+    if(c===null) c=Math.min(Math.max((lat(p1)+lat(p2))/2,lo),hi);
+    const q1=attach(A,sA,c), q2=attach(B,sB,c);
+    if(Math.abs(lat(q1)-lat(q2))>1e-6) return null;
+    // a pierce: the same obstacles routeAround would be given
+    const obs=nodes.filter(n=>n!==A&&n!==B&&!n.boundary).map(n=>({x:n.x,y:n.y,w:n.w,h:n.h})).concat(lblObs(e));
+    for(const k in gBox){
+      const b=gBox[k];
+      const inG=(px,py)=>px>b.x0&&px<b.x1&&py>b.yA&&py<b.yB;
+      if(!inG(q1[0],q1[1])&&!inG(q2[0],q2[1])) obs.push({x:b.x0,y:b.yA,w:b.x1-b.x0,h:b.yB-b.yA});
+    }
+    if(segHitsObs(q1,q2,obs)) return null;
+    // crossings against every other line: drawn segments where there are some,
+    // the planned polyline of a bus member or corridor, else the centre line
+    const others=[];
+    for(const f of edges){
+      if(f===e) continue;
+      const done=edgeSegs.filter(g=>g.e===f);
+      if(done.length){ for(const g of done) others.push([g.p,g.q]); continue; }
+      const pl=(busRoute.get(f)||longPlan.get(f));
+      if(pl&&pl.pts){ for(let i=0;i+1<pl.pts.length;i++) others.push([pl.pts[i],pl.pts[i+1]]); continue; }
+      const FA=endOf(f.a), FB=endOf(f.b);
+      if(!FA||!FB||FA===FB) continue;
+      others.push([borderPoint(FA,FB.x+FB.w/2,FB.y+FB.h/2),borderPoint(FB,FA.x+FA.w/2,FA.y+FA.h/2)]);
+    }
+    const cr=(a,b,c2,d2)=>{
+      const o=(P,Q,R)=>(Q[0]-P[0])*(R[1]-P[1])-(Q[1]-P[1])*(R[0]-P[0]);
+      return o(a,b,c2)*o(a,b,d2)<0&&o(c2,d2,a)*o(c2,d2,b)<0;
+    };
+    let before=0, after=0;
+    for(const [u,v] of others){ if(cr(p1,p2,u,v)) before++; if(cr(q1,q2,u,v)) after++; }
+    if(after>before) return null;
+    // ends of drawn lines on these two nodes must not come nearer than they were
+    const near=(q,p,n)=>{
+      let mo=1e9, mn=1e9;
+      for(const g of edgeSegs){
+        if(g.e===e) continue;
+        for(const r of [g.p,g.q]){
+          if(r[0]<n.x-1||r[0]>n.x+n.w+1||r[1]<n.y-1||r[1]>n.y+n.h+1) continue;
+          mo=Math.min(mo,Math.hypot(r[0]-p[0],r[1]-p[1])); mn=Math.min(mn,Math.hypot(r[0]-q[0],r[1]-q[1]));
+        }
+      }
+      return mn<mo&&mn<10;
+    };
+    if(near(q1,p1,A)||near(q2,p2,B)) return null;
+    return [q1,q2];
+  };
   for(const e of edges){
     arrowOwner=e;
     const A=endOf(e.a), B=endOf(e.b); if(!A||!B) continue;
@@ -8488,6 +9170,7 @@ function renderScene(doc,y0,extra){
     const lcol=col, ecol=col;
     const dash=e.style==='dashed'?' stroke-dasharray="'+TK.dashDashed+'"':(e.style==='dotted'?' stroke-dasharray="'+TK.dashDotted+'"':'');
     const wantsStart=e.op==='<->'||e.op==='<-', wantsEnd=e.op==='<->'||e.op==='->';
+    const EW=weightW(e.weight,TK.swEdge); let SH=null;   // this edge's width; its shaft and head scale
     const halo=HALO_ATTR;
     // ENDPOINT LABELS ANCHOR BY DISTANCE, NOT BY FRACTION (R? 0.4,
     // engine-backlog item 42). A `[tail]`/`[head]` label exists to say WHICH
@@ -8535,7 +9218,7 @@ function renderScene(doc,y0,extra){
     if(bus){
       const pts=bus.pts;
       // data-bus is written LAST so every reader that keys on the
-      // `d=… fill=none stroke=… stroke-width=1.6` prefix is unaffected.
+      // `d=… fill=none stroke=… stroke-width=<edge width>` prefix is unaffected.
       // ONE TRUNK, ONE DASH (item 60). The shared trunk is stroked once per
       // member — that is the convention `data-bus` records — and each member's
       // dash pattern starts at ITS OWN path start, so three members whose legs
@@ -8548,7 +9231,10 @@ function renderScene(doc,y0,extra){
       // pattern to a period boundary at the path's end.
       const per=e.style==='dashed'?10:(e.style==='dotted'?6:0);
       const doff=per?' stroke-dashoffset="'+(((per-(runLen(pts)%per))%per).toFixed(2))+'"':'';
-      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(pts,{headEnd:bus.arrow&&wantsEnd?TK.arrowLen:0})+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+doff+' data-bus="'+esc(bus.bus)+'"/>');
+      // One member draws the head of the trunk; every member ends inside it, on the
+      // same last corner, or the others would run on to the tip and square it off.
+      SH=shaftOf(pts,false,wantsEnd,EW,wantsEnd?headScale(runLen(bus.headPts),1,EW):0);
+      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(SH.stroke,SH.hd)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+doff+' data-bus="'+esc(bus.bus)+'"/>');
       occEdge(e,pts);
       noteSegs(e,pts);
       if(bus.dots) for(const d of bus.dots){
@@ -8580,7 +9266,7 @@ function renderScene(doc,y0,extra){
       if(e.mid)
         reqLabel({p:pts[0],q:pts[1],text:e.mid,fs:TK.fsLabel,col:lcol,halo,e,A,B,
                   kind:'end',other:pts[pts.length-1],tot:runLen(pts)});
-      if(bus.arrow&&wantsEnd) arrowTri(pts[pts.length-1],pts[pts.length-2],col);
+      if(bus.arrow&&wantsEnd) arrowTri(pts[pts.length-1],pts[pts.length-2],col,EW,SH.scale);
       continue;
     }
     // A SELF-TRANSITION IS EXEMPT FROM THE PINNED-ENDPOINT EXCLUSION
@@ -8658,7 +9344,8 @@ function renderScene(doc,y0,extra){
         let sp=null;
         for(const sd of ['r','l','b','t']){ const pp=mkLoop(sd); if(!loopHit(pp)){ sp=pp; break; } }
         if(!sp) sp=mkLoop('r');
-        esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(sp,{headStart:wantsStart?TK.arrowLen:0,headEnd:wantsEnd?TK.arrowLen:0})+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+'/>');
+        SH=shaftOf(sp,wantsStart,wantsEnd,EW);
+        esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(SH.stroke,SH.hd)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+'/>');
         occEdge(e,sp);
         noteSegs(e,sp);
         // A self-loop's outer run is 16 px long, so sliding the label ALONG it
@@ -8672,8 +9359,8 @@ function renderScene(doc,y0,extra){
                             ts:[0.5,0.2,0.8,-0.7,1.7,-1.4,2.4],tw:10});
         if(e.tail) seg(sp[0],sp[1],e.tail,TK.fsSmall,sp[3],runLen(sp));
         if(e.head) seg(sp[3],sp[2],e.head,TK.fsSmall,sp[0],runLen(sp));
-        if(wantsStart) arrowTri(sp[0],sp[1],col);
-        if(wantsEnd)   arrowTri(sp[sp.length-1],sp[sp.length-2],col);
+        if(wantsStart) arrowTri(sp[0],sp[1],col,EW,SH.scale);
+        if(wantsEnd)   arrowTri(sp[sp.length-1],sp[sp.length-2],col,EW,SH.scale);
         continue;
       }
       // back-edge (retry loop): polyline through a side channel beyond the
@@ -8706,7 +9393,7 @@ function renderScene(doc,y0,extra){
         const chY=occB+28+P.slot;             // labels ride ON the channel
         const colR=r=>Math.max(...lane(r).map(n=>n.x+n.w));
         const blockedV=(y1,y2,xx,skip)=>nodes.some(n=>n!==skip&&!n.boundary&&n.x<xx&&n.x+n.w>xx&&n.y+n.h>y1&&n.y<y2);
-        const sx=A===B?A.x+A.w*0.3:A.x+A.w/2, tx=A===B?B.x+B.w*0.7:B.x+B.w*P.ef;
+        const sx=A===B?A.x+A.w*0.3:A.x+A.w/2+(P.su||0), tx=A===B?B.x+B.w*0.7:B.x+B.w*P.ef;
         if(A!==B&&blockedV(A.y+A.h,chY,sx,A)){
           const gx=colR(A.rank)+10+ring*7;
           pts.push([outSide(A,'r',A.y+A.h/2),A.y+A.h/2],[gx,A.y+A.h/2],[gx,chY]);
@@ -8716,22 +9403,22 @@ function renderScene(doc,y0,extra){
           pts.push([gx,chY],[gx,B.y+B.h*P.ef],[outSide(B,'r',B.y+B.h*P.ef),B.y+B.h*P.ef]);
         } else pts.push([tx,chY],[tx,outSide(B,'b',tx)]);
         if(e.mid&&!P.bus){
-          const ss=srcStub(pts,lblPx(e.mid)), c1=pts.findIndex(p=>p[1]===chY);
+          const ss=srcStub(pts,lblBox(e.mid)), c1=pts.findIndex(p=>p[1]===chY);
           reqLabel({p:ss[0],q:ss[1],alt:[pts[c1],pts[c1+1]],text:e.mid,fs:TK.fsLabel,col:lcol,halo,e,A,B,kind:'mid',first:false});
         }
       } else if(P.ringOK){   // concentric ring: under, around, over, in
-        const sx=A.x+A.w/2;
+        const sx=A.x+A.w/2+(P.su||0);
         const gy=occB+14+ring*12, chX=occR+28+P.slot, topY=chTop-14-ring*12;
         pts.push([sx,outSide(A,'b',sx)],[sx,gy],[chX,gy],[chX,topY],[P.ex,topY],[P.ex,outSide(B,'t',P.ex)]);
         if(e.mid&&!P.bus){
-          const ss=srcStub(pts,lblPx(e.mid)), c1=pts.findIndex(p=>p[0]===chX);
+          const ss=srcStub(pts,lblBox(e.mid)), c1=pts.findIndex(p=>p[0]===chX);
           reqLabel({p:ss[0],q:ss[1],alt:[pts[c1],pts[c1+1]],text:e.mid,fs:TK.fsLabel,col:lcol,halo,e,A,B,kind:'mid',first:false});
         }
       } else {               // channel runs right of the lanes
         const chX=occR+28+P.slot;
         const laneB=r=>Math.max(...lane(r).map(n=>n.y+n.h));
         const blockedH=(x1,x2,yy,skip)=>nodes.some(n=>n!==skip&&!n.boundary&&n.y<yy&&n.y+n.h>yy&&n.x+n.w>x1&&n.x<x2);
-        const sy=A===B?A.y+A.h*0.3:A.y+A.h/2, ty=A===B?B.y+B.h*0.7:B.y+B.h*P.ef;
+        const sy=A===B?A.y+A.h*0.3:A.y+A.h/2+(P.su||0), ty=A===B?B.y+B.h*0.7:B.y+B.h*P.ef;
         if(A!==B&&blockedH(A.x+A.w,chX,sy,A)){
           const gy=laneB(A.rank)+10+ring*7;
           pts.push([A.x+A.w/2,outSide(A,'b',A.x+A.w/2)],[A.x+A.w/2,gy],[chX,gy]);
@@ -8741,7 +9428,7 @@ function renderScene(doc,y0,extra){
           pts.push([chX,gy],[B.x+B.w*P.ef,gy],[B.x+B.w*P.ef,outSide(B,'b',B.x+B.w*P.ef)]);
         } else pts.push([chX,ty],[outSide(B,'r',ty),ty]);
         if(e.mid&&!P.bus){
-          const ss=srcStub(pts,lblPx(e.mid)), c1=pts.findIndex(p=>p[0]===chX);
+          const ss=srcStub(pts,lblBox(e.mid)), c1=pts.findIndex(p=>p[0]===chX);
           reqLabel({p:ss[0],q:ss[1],alt:[pts[c1],pts[c1+1]],text:e.mid,fs:TK.fsLabel,col:lcol,halo,e,A,B,kind:'mid',first:false});
         }
       }
@@ -8798,7 +9485,8 @@ function renderScene(doc,y0,extra){
       // it is what lets a reader (and `layout-lint`'s coincident term) tell a
       // deliberate shared trunk from two lines hidden under each other. Written
       // LAST, after stroke-width, so no existing reader breaks.
-      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(pts,{headStart:wantsStart?TK.arrowLen:0,headEnd:wantsEnd?TK.arrowLen:0})+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash
+      SH=shaftOf(pts,wantsStart,wantsEnd,EW);
+        esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(SH.stroke,SH.hd)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash
         +(P.bus?' data-bus="'+esc(P.bus)+'"':'')+'/>');
       occEdge(e,pts);
       noteSegs(e,pts);
@@ -8830,8 +9518,8 @@ function renderScene(doc,y0,extra){
                   kind:'end',other:pts[pts.length-1],tot:runLen(pts)});
       if(e.tail) seg(pts[0],pts[1],e.tail,TK.fsSmall,pts[pts.length-1],runLen(pts));
       if(e.head) seg(pts[pts.length-1],pts[pts.length-2],e.head,TK.fsSmall,pts[0],runLen(pts));
-      if(wantsStart&&(!P.bus||P.busTail)) arrowTri(pts[0],pts[1],col);
-      if(wantsEnd&&(!P.bus||P.busTail))   arrowTri(pts[pts.length-1],pts[pts.length-2],col);
+      if(wantsStart&&(!P.bus||P.busTail)) arrowTri(pts[0],pts[1],col,EW,SH.scale);
+      if(wantsEnd&&(!P.bus||P.busTail))   arrowTri(pts[pts.length-1],pts[pts.length-2],col,EW,SH.scale);
       continue;
     }
     // ── corridor route (items 41/46): side chosen by occupancy, lane by
@@ -8839,7 +9527,8 @@ function renderScene(doc,y0,extra){
     //    the channel routes — a corridor is a channel the figure chose.
     const lrPts=longRoute(e);
     if(lrPts){
-      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(lrPts,{headStart:wantsStart?TK.arrowLen:0,headEnd:wantsEnd?TK.arrowLen:0})+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+'/>');
+      SH=shaftOf(lrPts,wantsStart,wantsEnd,EW);
+        esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(SH.stroke,SH.hd)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+'/>');
       occEdge(e,lrPts);
       noteSegs(e,lrPts);
       if(e.mid){
@@ -8854,7 +9543,7 @@ function renderScene(doc,y0,extra){
         // and took `lblcol` 2 -> 5; run-first leaves it on the open margin. The
         // stub stays as the ALTERNATE, so a corridor whose run is busy can
         // still fall back to it.
-        const ss=srcStubOf(lrPts,lblPx(e.mid));
+        const ss=srcStubOf(lrPts,lblBox(e.mid));
         let bi=0,bl=-1;
         for(let i=0;i+1<lrPts.length;i++){
           const dxx=lrPts[i+1][0]-lrPts[i][0], dyy=lrPts[i+1][1]-lrPts[i][1];
@@ -8877,8 +9566,8 @@ function renderScene(doc,y0,extra){
       }
       if(e.tail) seg(lrPts[0],lrPts[1],e.tail,TK.fsSmall,lrPts[lrPts.length-1],runLen(lrPts));
       if(e.head) seg(lrPts[lrPts.length-1],lrPts[lrPts.length-2],e.head,TK.fsSmall,lrPts[0],runLen(lrPts));
-      if(wantsStart) arrowTri(lrPts[0],lrPts[1],col);
-      if(wantsEnd)   arrowTri(lrPts[lrPts.length-1],lrPts[lrPts.length-2],col);
+      if(wantsStart) arrowTri(lrPts[0],lrPts[1],col,EW,SH.scale);
+      if(wantsEnd)   arrowTri(lrPts[lrPts.length-1],lrPts[lrPts.length-2],col,EW,SH.scale);
       continue;
     }
     const chain=chains.get(e);
@@ -8979,14 +9668,15 @@ function renderScene(doc,y0,extra){
         }
         }
       }
-      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(pts,{headStart:wantsStart?TK.arrowLen:0,headEnd:wantsEnd?TK.arrowLen:0})+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+'/>');
+      SH=shaftOf(pts,wantsStart,wantsEnd,EW);
+        esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(SH.stroke,SH.hd)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+'/>');
       occEdge(e,pts);
       noteSegs(e,pts);
       if(midSeg) reqLabel({p:midSeg[0],q:midSeg[1],text:e.mid,fs:TK.fsLabel,col:lcol,halo,e,A,B,kind:'mid',first:false});
       if(e.tail) seg(p0,pts[1],e.tail,TK.fsSmall,p1,runLen(pts));
       if(e.head) seg(p1,pts[pts.length-2],e.head,TK.fsSmall,p0,runLen(pts));
-      if(wantsStart) arrowTri(pts[0],pts[1],col);
-      if(wantsEnd)   arrowTri(pts[pts.length-1],pts[pts.length-2],col);
+      if(wantsStart) arrowTri(pts[0],pts[1],col,EW,SH.scale);
+      if(wantsEnd)   arrowTri(pts[pts.length-1],pts[pts.length-2],col,EW,SH.scale);
       continue;
     }
     // The geometry of a straight line, as a
@@ -9118,6 +9808,13 @@ function renderScene(doc,y0,extra){
         x1=tA===null?P[0]:P[0]+tA*d[0]; yy1=tA===null?P[1]:P[1]+tA*d[1];
         x2=tB===null?x2+ap[0]:P[0]+tB*d[0]; yy2=tB===null?yy2+ap[1]:P[1]+tB*d[1];
       }
+      // a nearly straight line between opposite sides is drawn along the axis; a
+      // fanned, banded or square line, and a pair of pinned rectangles (which
+      // the square rule above handles at any offset), keep their ends
+      if(!banded&&!ap&&!sqAx&&A!==B&&!(sqPin(e.a)&&sqPin(e.b)&&shapeAxes(A).p===Infinity&&shapeAxes(B).p===Infinity)){
+        const sn=axisSnap(e,A,B,[x1,yy1],[x2,yy2]);
+        if(sn){ [x1,yy1]=sn[0]; [x2,yy2]=sn[1]; }
+      }
       // group boxes and non-incident nodes are routing obstacles: a straight
       // run that pierces a node it does not touch, or a group box it neither
       // starts nor ends inside, detours around the obstacle boundary instead
@@ -9145,7 +9842,8 @@ function renderScene(doc,y0,extra){
     };
     let {ax,ay,bx,by,x1,yy1,x2,yy2,ap,banded,sqAx,sqSides,route}=straightGeom(e,A,B);
     if(route){
-      esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(route,{headStart:wantsStart?TK.arrowLen:0,headEnd:wantsEnd?TK.arrowLen:0})+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+'/>');
+      SH=shaftOf(route,wantsStart,wantsEnd,EW);
+        esvg.push('<path data-edge="'+edgeRef(e)+'" d="'+roundPath(SH.stroke,SH.hd)+'" fill="none" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+'/>');
       occEdge(e,route);
       noteSegs(e,route);
       if(e.mid){             // the longest segment carries the mid label
@@ -9158,11 +9856,12 @@ function renderScene(doc,y0,extra){
       }
       if(e.tail) seg(route[0],route[1],e.tail,TK.fsSmall,route[route.length-1],runLen(route));
       if(e.head) seg(route[route.length-1],route[route.length-2],e.head,TK.fsSmall,route[0],runLen(route));
-      if(wantsStart) arrowTri(route[0],route[1],col);
-      if(wantsEnd)   arrowTri(route[route.length-1],route[route.length-2],col);
+      if(wantsStart) arrowTri(route[0],route[1],col,EW,SH.scale);
+      if(wantsEnd)   arrowTri(route[route.length-1],route[route.length-2],col,EW,SH.scale);
       continue;
     }
-    esvg.push('<line data-edge="'+edgeRef(e)+'" x1="'+x1+'" y1="'+yy1+'" x2="'+x2+'" y2="'+yy2+'" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+'/>');
+    SH=shaftOf([[x1,yy1],[x2,yy2]],wantsStart,wantsEnd,EW);
+    esvg.push('<line data-edge="'+edgeRef(e)+'" x1="'+SH.stroke[0][0]+'" y1="'+SH.stroke[0][1]+'" x2="'+SH.stroke[1][0]+'" y2="'+SH.stroke[1][1]+'" stroke="'+col+'" stroke-width="'+weightW(e.weight,TK.swEdge)+'"'+dash+'/>');
     occEdge(e,[[x1,yy1],[x2,yy2]]);
     noteSegs(e,[[x1,yy1],[x2,yy2]]);
     if(e.mid)
@@ -9170,8 +9869,8 @@ function renderScene(doc,y0,extra){
     // endpoint labels at the tail/head positions (three-position model, `EDGE-LABEL-PLACEMENT`)
     if(e.tail) seg([x1,yy1],[x2,yy2],e.tail,TK.fsSmall,[x2,yy2],runLen([[x1,yy1],[x2,yy2]]));
     if(e.head) seg([x2,yy2],[x1,yy1],e.head,TK.fsSmall,[x1,yy1],runLen([[x1,yy1],[x2,yy2]]));
-    if(wantsStart) arrowTri([x1,yy1],[x2,yy2],col);
-    if(wantsEnd)   arrowTri([x2,yy2],[x1,yy1],col);
+    if(wantsStart) arrowTri([x1,yy1],[x2,yy2],col,EW,SH.scale);
+    if(wantsEnd)   arrowTri([x2,yy2],[x1,yy1],col,EW,SH.scale);
   }
   // 0.5: THREE OR MORE labelled links between one pair of nodes
   // each get a SLOT along the run, (k+1)/(n+1) in document order, measured
@@ -9215,13 +9914,20 @@ function renderScene(doc,y0,extra){
   // cannot disagree about where a name is. (Hoisted to scene scope.)
   const nodeInk=n=>{
     if(!n||!n.label) return null;
-    const nl=String(n.label).split('\n');
-    const need=maxOf(nl.map(cw))*CH;
-    const avail=2*inscribedHalfW(shapeAxes(n),nl.length*8)-16;
-    const fs=(n.rigid&&need>avail)?Math.max(8,FONT*avail/need):FONT;
-    const lw=need*fs/FONT, lh=nl.length*fs*1.15;
-    return {x:n.x+n.w/2-lw/2, y:n.y+n.h/2-lh/2, w:lw, h:lh};
+    const T=fitNode(n);
+    const lw=textWMax(n.label,T.fs,false), lh=T.lines.length*T.fs*1.15;
+    return {x:n.x+n.w/2-lw/2, y:n.y+n.h/2+bodyDy(n)-lh/2, w:lw, h:lh};
   };
+  // The glyph ink of the node's label where the node pass writes it, one box per
+  // line. `nodeInk` above is a single LINE box, with leading on both sides and as
+  // wide as the widest line; a port name inside the node is judged against this
+  // one, so the room beside a short line counts as room.
+  const nodeTextInk=n=>{
+    if(!n||!n.label) return [];
+    const T=fitNode(n), y=n.y+n.h/2+bodyDy(n)+T.fs*TEXT_BASE, mid=(T.lines.length-1)/2;
+    return T.lines.map((t,i)=>inkBoxOf(n.x+n.w/2, y+(i-mid)*lineH(T.fs), T.fs, 'middle', t)).filter(b=>b.w>0);
+  };
+  const growBox=(b,g)=>({x:b.x-g, y:b.y-g, w:b.w+2*g, h:b.h+2*g});
   // ── MARKS THE LABEL PASS MUST SEE, REGISTERED BEFORE IT ──
   // The node outlines and their text, the bundle rings, the thresholds and the band
   // captions used to be drawn after the labels were placed, so the labels could not
@@ -9229,7 +9935,7 @@ function renderScene(doc,y0,extra){
   // reads the same lists, so the registry and the drawing cannot disagree.
   for(const n of nodes){
     if(n.boundary) continue;
-    occ.add('node',occStroked(n.x,n.y,n.w,n.h,weightW(n.weight,n.shape==='rounded'?TK.swNodeRounded:TK.swNode)),n.id);
+    occ.add('node',occStroked(n.x,n.y,n.w,n.h,weightW(n.weight,TK.swNode)),n.id);
     const ni=nodeInk(n);
     if(ni) occ.add('nodeText',ni,n.id);
   }
@@ -9288,7 +9994,7 @@ function renderScene(doc,y0,extra){
     if(!B) continue;
     const [bx,by,bw,bh]=bandRect(f,B.x0,B.yA,B.x1,B.yB);
     let tx=bx+bw/2, ty=by+bh/2+4, anchor='middle';
-    const lw=cwMax(f.label)*6.5, M=4;
+    const lw=textWMax(f.label,TK.fsLabel,false), M=4;
     const obst=[];
     if(bn){
       const nl=nodeLbl.get(bn.id); if(nl) obst.push(nl);
@@ -9333,8 +10039,9 @@ function renderScene(doc,y0,extra){
       if(!bandBoxes.has(bn.id)) bandBoxes.set(bn.id,[]);
       bandBoxes.get(bn.id).push(b);
     }
-    bandSvg.push(textEl(tx, ty, TK.fsLabel, anchor, labelInk(f.fill,TK.bandInk), f.label,
-                     HALO_ATTR));
+    // written after the nodes are placed: the outline takes the ground the caption ends on
+    bandSvg.push(()=>textEl(tx, ty, TK.fsLabel, anchor, labelInk(f.fill,TK.bandInk), f.label,
+                     HALO_ATTR,undefined,groundOf(tx, ty, TK.fsLabel, anchor, f.label)));
     if(f.label){ const bc=boxAt(anchor==='middle'?tx:(anchor==='end'?tx-lw/2:tx+lw/2), ty);
                  occ.add('bandCaption',{x:bc.x0,y:bc.y0,w:bc.x1-bc.x0,h:bc.y1-bc.y0},bn?bn.id:null); }
   }
@@ -9350,7 +10057,7 @@ function renderScene(doc,y0,extra){
     for(const n of nodes){
       if(!n.boundary||!n.label) continue;
       const cx=n.x+n.w/2, cy=n.y+n.h/2, [bdx,bdy]=bDir(n);
-      const bw=lblPx(n.label), bl=String(n.label).split('\n').length, bh=13*bl;
+      const bw=textWMax(n.label,TK.fsSmall,false), bl=String(n.label).split('\n').length, bh=13*bl;
       let ox,oy;
       if(Math.abs(bdx)>=Math.abs(bdy)){ ox=bdx>=0?cx+10:cx-10-bw; oy=cy+3.5-13*bl/2-1.5; }
       else { ox=cx-bw/2; oy=(bdy>=0?cy+17:cy-10)-13*bl/2-1.5; }
@@ -9437,6 +10144,11 @@ function renderScene(doc,y0,extra){
     // not simply placed further out — it takes a LEADER (below), so the
     // association is drawn rather than left to proximity.
     const STANDOFF_CAP=18;
+    // Two labels on one text line closer than `WORD_GAP` px, about two spaces, read
+    // as one phrase ("cond2cond3"), and no overlap test sees it. A near touch costs
+    // what a near namesake costs (13, below): less than a strike (26), so a label is
+    // never put on a line to win the gap.
+    const WORD_GAP=6, WORD_GAP_COST=13;
     // Endpoint-label anchor distance (item 42). See the `kind==='end'` branch.
     const END_D=16;
     // SLOPE CLEARANCE (`cl`): "3 px above the line" clears the line only where
@@ -9452,8 +10164,8 @@ function renderScene(doc,y0,extra){
     // decides which case it is holding.
     const cand=(r,t,side,cl,ep)=>{
       const lines=String(r.text).split('\n'), n=lines.length;
-      const w=maxOf(lines.map(cw))*6.5*r.fs/11;
-      const lh=r.fs*1.3, h=(n-1)*lh+r.fs*1.1;
+      const w=textWMax(r.text,r.fs,false);
+      const lh=lineH(r.fs), h=(n-1)*lh+r.fs*1.1;
       const up=(n-1)*lh/2+r.fs*0.85;          // baseline y = box top + up
       const mx=r.p[0]+(r.q[0]-r.p[0])*t, my=r.p[1]+(r.q[1]-r.p[1])*t;
       const sdx=Math.abs(r.q[0]-r.p[0]), sdy=Math.abs(r.q[1]-r.p[1]);
@@ -9462,10 +10174,10 @@ function renderScene(doc,y0,extra){
         if(side==='above'||side==='below') ex+=sdx>1e-9?Math.min(1,sdy/sdx)*w/2:0;
         else if(side==='right'||side==='left') ex+=sdy>1e-9?Math.min(1,sdx/sdy)*h/2:0;
       }
-      // FLUSH THE INK AGAINST THE SHAFT (item 59). `w` is an ESTIMATE — 6.5 px
-      // per character at font-size 11 — and it runs about a sixth wide of what
-      // the browser actually sets. That slack has to go somewhere, and until
-      // this release it went on whichever side the anchor left it: a `left`
+      // FLUSH THE INK AGAINST THE SHAFT (item 59). `w` is an estimate, and
+      // until this release it ran about a sixth wide of what the browser sets;
+      // any slack has to go somewhere, and it went on whichever side the
+      // anchor left it: a `left`
       // label was anchored `start` at the box's LEFT edge, so every pixel of
       // over-estimate opened up between the last glyph and the line the label
       // names. Measured on `showcase/tcp-state-machine`: both
@@ -9494,6 +10206,15 @@ function renderScene(doc,y0,extra){
     // how near a corner a marker may be written; the offsets are one marker
     // width apart, which is exactly the pitch two ports need to be two.
     const PORT_IN=2, PORT_END=4, PORT_HUG=25, PORT_OUT=60;
+    // A name keeps `INK_CLEAR` px from its own node's text. `PORT_FREE` prices a
+    // place at a free side of the node: just after the border the square sits on,
+    // well before the shaft. `LEAD_DEPTH` is how far inside its own node the
+    // leader of such a name may run, measured from that border: a leader that
+    // skims the border reads as a tick on it, a deeper one as a stroke drawn
+    // through the box. 6 px is half a line of a port name. For a square on the top
+    // or bottom, a name in the corner passes (2.8 to 5.4 px over the example
+    // figures) and one lifted a row off the corner does not (9.4 px and up).
+    const INK_CLEAR=2, PORT_FREE=25.5, LEAD_DEPTH=6;
     // ── THE STRADDLING PORT SQUARE (item 57b) ─────────────────
     // OMG UML 2.5.1 §11.4's composite-structure port notation: a small square
     // drawn ON the classifier's boundary, half inside and half outside, with
@@ -9564,7 +10285,7 @@ function renderScene(doc,y0,extra){
       else if(!boxy){ cx=Math.max(N.x+h2,Math.min(N.x+N.w-h2,p[0]));
                  cy=Math.max(N.y+h2,Math.min(N.y+N.h-h2,p[1])); }
       else if(vert){ cx=Math.max(N.x+h2,Math.min(N.x+N.w-h2,p[0]));
-                     cy=side==='top'?N.y:N.y+N.h; }
+                     cy=N.shape==='cylinder'?p[1]:side==='top'?N.y:N.y+N.h; }   // a cylinder's end lies on its cap
       else         { cy=Math.max(N.y+h2,Math.min(N.y+N.h-h2,p[1]));
                      cx=side==='left'?N.x:N.x+N.w; }
       return {cx,cy,side,vert,key:cx.toFixed(2)+','+cy.toFixed(2),
@@ -9584,11 +10305,74 @@ function renderScene(doc,y0,extra){
     // is or the fan below spaces names by a width nobody draws.
     const lblDims=r=>{
       const lines=String(r.text).split('\n'), nL=lines.length;
-      const w=maxOf(lines.map(cw))*6.5*r.fs/11;
-      const lh=r.fs*1.3;
+      const w=textWMax(r.text,r.fs,false);
+      const lh=lineH(r.fs);
       return {w, h:(nL-1)*lh+r.fs*1.1, up:(nL-1)*lh/2+r.fs*0.85};
     };
-    const portCands=r=>{
+    // where a leader from label box `b` toward (fx,fy) starts: 2 px outside the box
+    const leadStart=(b,fx,fy)=>{
+      const cx=b.x+b.w/2, cy=b.y+b.h/2;
+      const dx=fx-cx, dy=fy-cy, ax=Math.abs(dx)||1e-9, ay=Math.abs(dy)||1e-9;
+      const k=Math.min((b.w/2+2)/ax,(b.h/2+2)/ay);
+      return [cx+dx*k, cy+dy*k];
+    };
+    // do two segments cross at a point inside both?
+    const segsCross=(a,b,c,d)=>{
+      const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+      return o(c,d,a)*o(c,d,b)<0&&o(a,b,c)*o(a,b,d)<0;
+    };
+    // ── A NAME AT A FREE SIDE OF ITS NODE ──────────────────────────────────
+    // A square with a line on one flank and the node's text above it can leave its
+    // name no clear place on its own border. The two sides next to that border are
+    // then offered, at the corner they share with it, and the leader below states
+    // which square the name belongs to. A side is offered only when
+    //   - no port of this node sits on it;
+    //   - no other square of this border lies between this one and the corner, so
+    //     the names still read in square order (equal crossings: request order);
+    //   - the leader stays within LEAD_DEPTH of the border, inside the node.
+    // A place whose leader would cross a line is marked (`leadCross`) and never taken.
+    const freeSideCands=(r,SQ,w,h,up)=>{
+      const N=r.port, side=SQ.side, out=[], u0=SQ.vert?SQ.cx:SQ.cy, at=lblReq.indexOf(r);
+      for(const S2 of SQ.vert?['right','left']:['bottom','top']){
+        const far=S2==='right'||S2==='bottom';      // the corner at the high end of the border
+        const inWay=lblReq.some((q,i)=>{
+          if(q===r||q.port!==N) return false;
+          const Q=portSq(N,q.p);
+          if(Q.side===S2) return true;
+          if(Q.side!==side) return false;
+          const du=(Q.vert?Q.cx:Q.cy)-u0;
+          return Math.abs(du)<1e-9?(i>at)===far:(du>0)===far;
+        });
+        if(inWay) continue;
+        for(const k of [0,1]){
+          let x,y;
+          if(SQ.vert){
+            x=far?N.x+N.w+PORT_IN:N.x-PORT_IN-w;
+            y=side==='bottom'?N.y+N.h-h-k*(h+4):N.y+k*(h+4);
+          } else {
+            y=far?N.y+N.h+PORT_IN:N.y-PORT_IN-h;
+            x=side==='right'?N.x+N.w-w-k*(w+4):N.x+k*(w+4);
+          }
+          const box={x,y,w,h}, A=leadStart(box,SQ.cx,SQ.cy), C=[SQ.cx,SQ.cy];
+          // the leader is drawn only past the standoff cap; it is deepest where it enters the node
+          const inN=boxSep(box,SQ.box)>STANDOFF_CAP&&clipSegRect(A,C,N.x,N.y,N.x+N.w,N.y+N.h);
+          if(inN){
+            const px=A[0]+(C[0]-A[0])*inN[0], py=A[1]+(C[1]-A[1])*inN[0];
+            if((SQ.vert?Math.abs(py-C[1]):Math.abs(px-C[0]))>LEAD_DEPTH) continue;
+          }
+          const L=Math.hypot(C[0]-A[0],C[1]-A[1])||1, f=Math.max(0,1-4/L);   // 4 px short: past the square's face
+          const B=[A[0]+(C[0]-A[0])*f, A[1]+(C[1]-A[1])*f];
+          out.push({x:x+w/2, y:y+up, anchor:'middle', t:undefined, side:S2,
+                    sq:SQ.box, sqk:SQ.key, atBorder:true, ex:0, inPort:false, hug:false, free:true,
+                    leadCross:edgeSegs.some(g=>segsCross(A,B,g.p,g.q)), box});
+        }
+      }
+      return out;
+    };
+    // does a place inside the node come closer than INK_CLEAR to the node's text?
+    const onOwnText=(r,c)=>c.inPort&&nodeTextInk(r.port).some(b=>ovl(inkBox(c.box,r.fs),growBox(b,INK_CLEAR))>0);
+    // `clear`: leave out the places over the node's own text and offer its free sides
+    const portCands=(r,clear)=>{
       const N=r.port, P=r.p, out=[];
       if(!N) return out;
       const D=lblDims(r), w=D.w, h=D.h, up=D.up;
@@ -9702,7 +10486,7 @@ function renderScene(doc,y0,extra){
                   ex:F.ex, inPort:inside, hug:!inside,
                   box:{x:bx,y:by,w,h}});
       }
-      return out;
+      return clear?out.filter(c=>!onOwnText(r,c)).concat(freeSideCands(r,SQ,w,h,up)):out;
     };
     // ── DRAW EVERY PORT SQUARE BEFORE ANY NAME IS PLACED ──────────────────
     // The squares are a function of geometry alone (owner box + crossing
@@ -9794,7 +10578,26 @@ function renderScene(doc,y0,extra){
     // (flowchart-b drew "no" twice, one under the other, and neither said which
     // line it named). The alternate carrier — the channel run — is offered at a
     // flat surcharge so it is taken only when the stub really has nowhere.
-    if(lblReq.length) for(const r0 of lblReq){
+    //
+    // A PORT NAME LEAVES ITS NODE'S TEXT ONLY FOR A CLEAN PLACE. A name whose best
+    // place comes within INK_CLEAR of its own node's text is scored once more with
+    // `clear`: without the places over the text, with the free sides. That second
+    // choice is taken only when it is clean: the name's ink (0.5 px in) meets no
+    // line and no group border, its box no label placed before it, and a leader to a
+    // free side crosses no line. A name with nowhere to go stays on its node instead
+    // of trading the node's text for a line, and a name clear of the text is not moved.
+    const grpRects=occ.boxes(['group']).map(b=>b.raw);
+    const cleanPlace=(r,c)=>{
+      const b=growBox(inkBoxOf(c.x,c.y,r.fs,c.anchor,r.text),-0.5), x1=b.x+b.w, y1=b.y+b.h;
+      const within=(v,a,z)=>v>a&&v<z;
+      if(edgeSegs.some(g=>clipSegRect(g.p,g.q,b.x,b.y,x1,y1))) return false;
+      for(const q of grpRects){
+        if((within(q.y,b.y,y1)||within(q.y+q.h,b.y,y1))&&x1>q.x&&b.x<q.x+q.w) return false;
+        if((within(q.x,b.x,x1)||within(q.x+q.w,b.x,x1))&&y1>q.y&&b.y<q.y+q.h) return false;
+      }
+      return !placed.some(p=>ovl(c.box,p)>0);
+    };
+    const choosePlace=(r0,clear)=>{
     const carriers=[[r0.p,r0.q]].concat(r0.alt?[r0.alt]:[]);
     let best=null,bestS=Infinity, anyBest=null,anyS=Infinity, offBest=null,offS=Infinity,
         farBest=null,farS=Infinity;
@@ -9889,7 +10692,7 @@ function renderScene(doc,y0,extra){
       // blocked (a box too narrow to hold the text, or the node's own name
       // already there) and never merely because outside happens to be tidy.
       const cs=[];
-      if(r.port) for(const c of portCands(r)) cs.push({c,si:0});
+      if(r.port) for(const c of portCands(r,clear)) cs.push({c,si:0});
       // THE OWN SQUARE TRAVELS WITH THE REQUEST, NOT WITH THE FAMILY
       // A port name driven all the way out to the along-shaft
       // family still names its fitting and must still be told apart from the
@@ -9965,8 +10768,16 @@ function renderScene(doc,y0,extra){
                Math.hypot(ccx-(b.x+b.w/2),ccy-(b.y+b.h/2))<d0-1e-9){ owns=false; break; }
           }
         }
+        if(c.leadCross) owns=false;
         let s=0;
-        for(const b of placed)   s+=3*ovl(c.box,b);
+        for(const b of placed){
+          const o=ovl(c.box,b);
+          s+=3*o;
+          if(o) continue;
+          const shared=Math.min(c.box.y+c.box.h,b.y+b.h)-Math.max(c.box.y,b.y);
+          const apart=Math.max(b.x-(c.box.x+c.box.w), c.box.x-(b.x+b.w));
+          if(shared>0.5*Math.min(c.box.h,b.h)&&apart<WORD_GAP) s+=WORD_GAP_COST;
+        }
         // A NAME WRITTEN ACROSS ITS OWN FITTING is the one arrangement the
         // notation cannot survive, and unlike a foreign square this one is
         // PRICED rather than forbidden: the offset family already starts the
@@ -9986,7 +10797,8 @@ function renderScene(doc,y0,extra){
         // its association drawn. 15 is the middle of that band and it is the
         // whole of the tuning: below 26 by construction, above the 0-12 px
         // displacement prices that separate one clean position from another.
-        if(lead) s+=15;
+        // A place at a free side is a leader form from the start: PORT_FREE holds it.
+        if(lead&&!c.free) s+=15;
         // A PORT MARKER IS SUPPOSED TO BE INSIDE ITS OWN BOX (item 57), so
         // that one node is not charged for it. Every other box still is, at
         // the usual weights — a marker that has slid out of its own device
@@ -10008,14 +10820,19 @@ function renderScene(doc,y0,extra){
         if(c.inPort){ const li=nodeInk(r.port);
           if(li) s+=6*ovl(inkBox(c.box,r.fs), {x:li.x,y:li.y+li.h*0.09,w:li.w,h:li.h*0.82}); }
         // the marker leaves its box only under duress, and leaves its PORT
-        // only after that (PORT_HUG < PORT_OUT)
-        s+=CS.out?PORT_OUT:(c.hug?PORT_HUG:0);
+        // only after that (PORT_HUG < PORT_FREE < PORT_OUT)
+        s+=CS.out?PORT_OUT:(c.free?PORT_FREE:(c.hug?PORT_HUG:0));
         for(const a of arrowBox) s+=4*ovl(c.box,a);
         // Ink the pass used to be blind to, priced per px^2 of overlap.
         // a group's border line: 4 per px^2 of the 3 px band, but one label pays at most
         // GRP_BORDER_CAP in all. The spec price (4, uncapped) outbids a strike (26) for a
         // box that grazes a border (measured), so it is a tie-break, not a wall.
-        { let gb=0; for(const b of grpBorders) gb+=4*ovl(c.box,b); s+=Math.min(gb,2); }
+        // A mid-label is the exception: its box is the label's whole text, and
+        // one that stands across a border reads as belonging to both sides, so
+        // it pays up to a strike (26) and a clear slide along its line is cheaper.
+        // So does a port name at a free side: that place is beside the node, often
+        // next to the border, and is never worth standing on it.
+        { let gb=0; for(const b of grpBorders) gb+=4*ovl(c.box,b); s+=Math.min(gb,(r.kind==='mid'||c.free)?26:2); }
         for(const b of grpNames)   s+=6*ovl(c.box,b);        // a group's name
         for(const b of fixedTxt)   s+=6*ovl(c.box,b);        // threshold labels, band captions
         // the text of ANOTHER node; a port name is not charged for its own node's text (it has its own term above)
@@ -10050,9 +10867,13 @@ function renderScene(doc,y0,extra){
         s+=ci*30;                 // price of leaving the preferred carrier
         // Two identical texts sitting side by side is the defect in its purest
         // form: neither of them says which line it belongs to, and no overlap
-        // test can see it because they do not overlap.
+        // test can see it because they do not overlap. It is a defect of
+        // proximity, and a label lying across a line (26 above) is worse: a
+        // twin must cost less than a strike plus the dearest slide off it (12
+        // for a self-loop label), or a label is parked on a foreign line to
+        // keep its distance from its namesake. 13 is that bound.
         for(const b of placed) if(b.text===r.text &&
-            Math.hypot(b.x+b.w/2-c.box.x-c.box.w/2, b.y+b.h/2-c.box.y-c.box.h/2)<64) s+=34;
+            Math.hypot(b.x+b.w/2-c.box.x-c.box.w/2, b.y+b.h/2-c.box.y-c.box.h/2)<64) s+=13;
         // the inside of an anti-parallel pair — see `apWant` above
         if(apWant&&c.side!==apWant) s+=34;
         // The pull back toward the preferred point is priced in PARAMETER
@@ -10162,7 +10983,11 @@ function renderScene(doc,y0,extra){
         if(owns&&s<bestS-1e-9){ bestS=s; best=c; }
       }
     }
-      if(!best) best=anyBest||farBest||offBest;  // no legal position — least bad
+      return best||anyBest||farBest||offBest;    // no legal position — least bad
+    };
+    for(const r0 of lblReq){
+      let best=choosePlace(r0,false);
+      if(r0.port&&onOwnText(r0,best)){ const c=choosePlace(r0,true); if(!c.leadCross&&cleanPlace(r0,c)) best=c; }
       r0.win=best;                     // kept for item 55's recolour pass
       occ.add('label',{x:best.box.x,y:best.box.y,w:best.box.w,h:best.box.h},r0.port?r0.port.id:null);
       // A PORT NAME CARRIES ITS SQUARE'S KEY. The name and the
@@ -10172,8 +10997,8 @@ function renderScene(doc,y0,extra){
       // only proximity to go on, which is the very thing the notation exists
       // to stop relying on. The key is the square's snapped centre, so the two
       // elements carry the same string and the association is READ.
-      lblsvg[r0.idx]=textEl(best.x,best.y,r0.fs,best.anchor,r0.col,r0.text,
-                            r0.halo+(best.sqk?' data-port-sq="'+best.sqk+'"':''));
+      r0.extra=r0.halo+(best.sqk?' data-port-sq="'+best.sqk+'"':'');
+      lblsvg[r0.idx]=textEl(best.x,best.y,r0.fs,best.anchor,r0.col,r0.text,r0.extra);
       // THE LEADER (item 59), AND ITS SECOND CALLER. A label that
       // had to be placed past the cap states its referent explicitly: a
       // hairline from the nearest point of its box to that referent, in the
@@ -10188,14 +11013,12 @@ function renderScene(doc,y0,extra){
       // leader mechanism is a second set of rules about when a leader appears,
       // and this figure only ever needs one.
       const leadTo=(fx,fy)=>{
-        const b=best.box, cx=b.x+b.w/2, cy=b.y+b.h/2;
         // the box's own boundary point on the ray toward the referent
-        const dx=fx-cx, dy=fy-cy, ax=Math.abs(dx)||1e-9, ay=Math.abs(dy)||1e-9;
-        const k=Math.min((b.w/2+2)/ax,(b.h/2+2)/ay);
+        const A=leadStart(best.box,fx,fy);
         r0.leadIdx=lblsvg.length;
-        lblsvg.push('<line x1="'+(cx+dx*k)+'" y1="'+(cy+dy*k)+'" x2="'+fx+'" y2="'+fy+
+        lblsvg.push('<line x1="'+A[0]+'" y1="'+A[1]+'" x2="'+fx+'" y2="'+fy+
                     '" stroke="'+r0.col+'" stroke-width="'+TK.swLeader+'" opacity="'+TK.opLeader+'"/>');
-        occ.add('leader',{pts:[[cx+dx*k,cy+dy*k],[fx,fy]],sw:TK.swLeader},null);
+        occ.add('leader',{pts:[A,[fx,fy]],sw:TK.swLeader},null);
       };
       if(r0.kind!=='end'&&best.car&&segBoxGap(best.car[0],best.car[1],best.box)>STANDOFF_CAP){
         const b=best.box, cx=b.x+b.w/2, cy=b.y+b.h/2;
@@ -10237,8 +11060,8 @@ function renderScene(doc,y0,extra){
       const R=rings.get(t);
       if(!R||t.label===null||t.label===undefined||t.label==='') continue;
       const lines=String(t.label).split('\n'), nL=lines.length;
-      const w=maxOf(lines.map(cw))*6.5*11.5/11, lh=11.5*1.3;
-      const h=(nL-1)*lh+11.5*1.1, up=(nL-1)*lh/2+11.5*0.85;
+      const w=textWMax(t.label,TK.fsCaption,false), lh=lineH(TK.fsCaption);
+      const h=(nL-1)*lh+TK.fsCaption*1.1, up=(nL-1)*lh/2+TK.fsCaption*0.85;
       let best=null, bestS=Infinity;
       for(const tier of [0,1]){
         const gap=tier?30:7;
@@ -10715,6 +11538,7 @@ function renderScene(doc,y0,extra){
           lblsvg[i]=lblsvg[i].replace('fill="'+TK.edge+'"','fill="'+col2+'"');
         for(const q of lblReq) if(q.e===e2&&q.win){
           lblsvg[q.idx]=textEl(q.win.x,q.win.y,q.fs,q.win.anchor,col2,q.text,q.halo);
+          q.ink=col2; q.toned=true;
           // a standoff leader (item 59) is part of the label, so it takes the
           // label's tone with it — otherwise the one line drawn to state the
           // association would be the one line still painted the old colour.
@@ -10723,6 +11547,62 @@ function renderScene(doc,y0,extra){
         }
       }
     }
+  }
+  // THE VEIL (last resort of the label rule). A label is never drawn so that a
+  // line under it disappears: it first takes a clear place, then the other line
+  // makes room, and only a label that is STILL struck by an edge here is written
+  // on a translucent ground. The ground is the colour a reader sees at the label
+  // before any label is drawn, composited in paint order, so the veil is the page
+  // or the group or the band or the node the label stands on, and the line under
+  // it keeps its shape at (1 - TK.opVeil) of its strength.
+  const groundAt=(px,py)=>{
+    let c=hexOfFill(TK.halo);
+    const inBox=(r)=>px>=r[0]&&px<=r[0]+r[2]&&py>=r[1]&&py<=r[1]+r[3];
+    const zoneOver=(id,rect)=>{
+      for(const f of zsort(doc.bands)){
+        if(f.target!==id) continue;
+        const z=bandRect(f,rect[0],rect[1],rect[0]+rect[2],rect[1]+rect[3]), zc=hexOfFill(f.fill);
+        if(zc&&inBox(z)) c=mixHex(zc,c,TK.opBandNode);
+      }
+    };
+    let gb=null, ga=Infinity;
+    for(const g of doc.groups){
+      const B=gBox[g.id]; if(!B) continue;
+      const r=[B.x0,B.yA,B.x1-B.x0,B.yB-B.yA];
+      if(inBox(r)&&hexOfFill(g.fill||TK.groupFill)&&r[2]*r[3]<ga){ ga=r[2]*r[3]; gb={g,r}; }
+    }
+    if(gb){ c=hexOfFill(gb.g.fill||TK.groupFill); zoneOver(gb.g.id,gb.r); }
+    let nb=null, na=Infinity;
+    for(const n of nodes){
+      if(n.boundary) continue;
+      if(outlineNorm(shapeAxes(n),px-(n.x+n.w/2),py-(n.y+n.h/2))>1) continue;
+      if(hexOfFill(n.fill||TK.nodeFill)&&n.w*n.h<na){ na=n.w*n.h; nb=n; }
+    }
+    if(nb){ c=hexOfFill(nb.fill||TK.nodeFill); zoneOver(nb.id,[nb.x,nb.y,nb.w,nb.h]); }
+    return c==='#ffffff'?'#fff':c;
+  };
+  // the ground to write a label on, or undefined when no edge line crosses its ink
+  // (the same box the lint's `struck` axis asks about: the ink box shrunk by 0.5 px)
+  const veilAt=(x,y,fs,anchor,content)=>{
+    const b=inkBoxOf(x,y,fs,anchor,content);
+    const x0=b.x+0.5, y0=b.y+0.5, x1=b.x+b.w-0.5, y1=b.y+b.h-0.5;
+    if(x1<=x0||y1<=y0) return undefined;
+    for(const g of edgeSegs) if(clipSegRect(g.p,g.q,x0,y0,x1,y1)) return groundAt(b.x+b.w/2,b.y+b.h/2);
+    return undefined;
+  };
+  // the ground a label's outline is painted in: the one under its ink box, when the
+  // whole box (its centre and four corners) stands on one ground; a label that
+  // straddles two grounds keeps the white outline (undefined)
+  const groundOf=(x,y,fs,anchor,content)=>{
+    const b=inkBoxOf(x,y,fs,anchor,content), c=groundAt(b.x+b.w/2,b.y+b.h/2);
+    for(const [px,py] of [[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]])
+      if(groundAt(px,py)!==c) return undefined;
+    return c;
+  };
+  for(const q of lblReq){
+    if(!q.win) continue;
+    const gnd=veilAt(q.win.x,q.win.y,q.fs,q.win.anchor,q.text), gOut=groundOf(q.win.x,q.win.y,q.fs,q.win.anchor,q.text);
+    lblsvg[q.idx]=textEl(q.win.x,q.win.y,q.fs,q.win.anchor,q.toned?q.ink:q.col,q.text,q.toned?q.halo:q.extra,gnd,gOut);
   }
   // nodes on top (each wrapped in a draggable, identifiable group)
   const nsvg=[];
@@ -10740,13 +11620,13 @@ function renderScene(doc,y0,extra){
       const bcol=TK.edge;
       const extBox=(x,y,a)=>occ.add('external',occText(x,y,TK.fsSmall,a,n.label),null);
       if(Math.abs(bdx)>=Math.abs(bdy)){
-        if(bdx>=0){ lblsvg.push(textEl(cx+10,cy+3.5,TK.fsSmall,'start',bcol,n.label,bhalo)); extBox(cx+10,cy+3.5,'start'); }
-        else { lblsvg.push(textEl(cx-10,cy+3.5,TK.fsSmall,'end',bcol,n.label,bhalo)); extBox(cx-10,cy+3.5,'end'); }
+        if(bdx>=0){ lblsvg.push(textEl(cx+10,cy+3.5,TK.fsSmall,'start',bcol,n.label,bhalo,undefined,groundOf(cx+10,cy+3.5,TK.fsSmall,'start',n.label))); extBox(cx+10,cy+3.5,'start'); }
+        else { lblsvg.push(textEl(cx-10,cy+3.5,TK.fsSmall,'end',bcol,n.label,bhalo,undefined,groundOf(cx-10,cy+3.5,TK.fsSmall,'end',n.label))); extBox(cx-10,cy+3.5,'end'); }
       } else if(bdy>=0){
         // 0.5: a centred label widens the canvas too, as the
         // right-pointing one above always did (0.7: through the registry).
-        lblsvg.push(textEl(cx,cy+17,TK.fsSmall,'middle',bcol,n.label,bhalo)); extBox(cx,cy+17,'middle');
-      } else { lblsvg.push(textEl(cx,cy-10,TK.fsSmall,'middle',bcol,n.label,bhalo)); extBox(cx,cy-10,'middle'); }
+        lblsvg.push(textEl(cx,cy+17,TK.fsSmall,'middle',bcol,n.label,bhalo,undefined,groundOf(cx,cy+17,TK.fsSmall,'middle',n.label))); extBox(cx,cy+17,'middle');
+      } else { lblsvg.push(textEl(cx,cy-10,TK.fsSmall,'middle',bcol,n.label,bhalo,undefined,groundOf(cx,cy-10,TK.fsSmall,'middle',n.label))); extBox(cx,cy-10,'middle'); }
       continue;
     }
     nsvg.push('<g data-node="'+n.id+'" data-x="'+n.x+'" data-y="'+n.y+'"'
@@ -10759,12 +11639,16 @@ function renderScene(doc,y0,extra){
       const cx=n.x+n.w/2, cy=n.y+n.h/2;
       nsvg.push('<polygon points="'+cx+','+n.y+' '+(n.x+n.w)+','+cy+' '+cx+','+(n.y+n.h)+' '+n.x+','+cy+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+nsw+'/>');
     } else if(n.shape==='rounded'){
-      nsvg.push('<rect x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" rx="'+Math.min(TK.rRounded,n.h/2)+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+' stroke-width="'+weightW(n.weight,TK.swNodeRounded)+'"/>');
+      nsvg.push('<rect x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" rx="'+cornerR(n)+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+nsw+'/>');
     } else if(n.shape==='ellipse'||n.shape==='circle'){
       nsvg.push('<ellipse cx="'+(n.x+n.w/2)+'" cy="'+(n.y+n.h/2)+'" rx="'+(n.w/2)+'" ry="'+(n.shape==='circle'?n.w/2:n.h/2)+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+nsw+'/>');
     } else if(n.shape==='cylinder'){
-      nsvg.push('<rect x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" rx="'+TK.rCylinder+'" fill="'+fill+'" stroke="'+stroke+'"'+ndash+nsw+'/>'
-        +'<line x1="'+n.x+'" y1="'+(n.y+7)+'" x2="'+(n.x+n.w)+'" y2="'+(n.y+7)+'" stroke="'+stroke+'"'+nsw+'/>');
+      // a real cylinder: the outline (filled) and the front edge of the lid (an
+      // open arc), both with the node's stroke, dash and weight; the label sits on
+      // the body below the cap
+      const q3=v=>Math.round(v*1000)/1000, k=q3(cylCap(n)), x0=q3(n.x), x1=q3(n.x+n.w), yT=q3(n.y+k), yB=q3(n.y+n.h-k), rxc=q3((x1-x0)/2);
+      nsvg.push('<path d="M'+x0+' '+yT+'A'+rxc+' '+k+' 0 0 1 '+x1+' '+yT+'V'+yB+'A'+rxc+' '+k+' 0 0 1 '+x0+' '+yB+'Z" fill="'+fill+'" stroke="'+stroke+'"'+ndash+nsw+'/>'
+        +'<path d="M'+x0+' '+yT+'A'+rxc+' '+k+' 0 0 0 '+x1+' '+yT+'" fill="none" stroke="'+stroke+'"'+ndash+nsw+'/>');
     } else {
       // box = right-angle rectangle (the mainstream default: Mermaid/
       // Graphviz rects, hardware block diagrams); use shape=rounded for corners
@@ -10779,16 +11663,12 @@ function renderScene(doc,y0,extra){
       occ.add('band',occStroked(bx,by,bw,bh,(f.stroke||f.style)?1:0),n.id);
     }
     // label with shrink-to-fit when size is rigid (`UNDECLARED-ATTRIBUTE-BEHAVIOUR`); multi-line via "\n"
-    let fs=FONT;
-    const nl=String(n.label).split('\n');
-    const need=maxOf(nl.map(cw))*CH;
-    // budget = the width the OUTLINE offers at the label's own height, minus
-    // 8 px clearance each side. For a box that is n.w-16, exactly as before;
-    // for a rhombus or an ellipse it is the inscribed width, so a rigid
-    // shaped node shrinks its text to what the reader can actually see.
-    const avail=2*inscribedHalfW(shapeAxes(n),nl.length*8)-16;
-    if(n.rigid && need>avail) fs=Math.max(8, FONT*avail/need);
-    nsvg.push(textEl(n.x+n.w/2, n.y+n.h/2+fs*0.35, fs, 'middle', txt, n.label));
+    // The size is `fitNode`'s: the first whole size of the ladder at which the
+    // label sits inside what the OUTLINE offers at the block's own height, less
+    // 8 px clearance each side (for a rhombus or an ellipse that is the inscribed
+    // width). A text that fits at no size is drawn at the floor and recorded.
+    const fs=fitNode(n).fs;
+    nsvg.push(textEl(n.x+n.w/2, n.y+n.h/2+bodyDy(n)+fs*TEXT_BASE, fs, 'middle', txt, n.label));
     // The node's own label as INK, for whoever else wants to write inside this
     // box — today the zone-band captions (item 49). Recorded here rather than
     // recomputed there, because `fs` is the shrink-to-fit size and only this
@@ -10817,7 +11697,9 @@ function renderScene(doc,y0,extra){
       tsvg.push('<ellipse cx="'+rnd3(R.cx)+'" cy="'+rnd3(R.cy)+'" rx="'+rnd3(R.rL)+'" ry="'+rnd3(R.rA)+'" data-lasso="'+t.id+'" fill="transparent" stroke="'+(t.stroke||col)+'"'+dashOf(t.style,TK.dashDashed)+' stroke-width="'+TK.swBundle+'"'+rot+'/>');
     }
     const L=ringLbl.get(t);
-    if(L){ tsvg.push(textEl(rnd3(L.tx), rnd3(L.ty), TK.fsCaption, 'middle', col, t.label,HALO_ATTR));
+    if(L){ tsvg.push(textEl(rnd3(L.tx), rnd3(L.ty), TK.fsCaption, 'middle', col, t.label,HALO_ATTR,
+                            veilAt(rnd3(L.tx), rnd3(L.ty), TK.fsCaption, 'middle', t.label),
+                            groundOf(rnd3(L.tx), rnd3(L.ty), TK.fsCaption, 'middle', t.label)));
            occ.add('ringCaption',{x:L.cb.x,y:L.cb.y,w:L.cb.w,h:L.cb.h},null); }
   }
   // the caption's leader, when no rim station was clear (item 43)
@@ -10834,10 +11716,10 @@ function renderScene(doc,y0,extra){
     tsvg.push('<g data-gline="'+gl.line+'" data-gtop="'+B.yA+'" data-gbot="'+B.yB+'" style="cursor:ns-resize">'
       +'<line x1="'+B.x0+'" y1="'+ly+'" x2="'+B.x1+'" y2="'+ly+'" stroke="'+(gl.stroke||col)+'" stroke-width="'+(gl.pct>=100?TK.swThresholdFull:TK.swThreshold)+'"'+dashOf(gl.style,TK.dashThreshold)+'/>'
       +'<line x1="'+B.x0+'" y1="'+ly+'" x2="'+B.x1+'" y2="'+ly+'" stroke="transparent" stroke-width="'+TK.swHit+'"/>'
-      +textEl(B.x1+8, ly+4, TK.fsLabel, 'start', col, gl.label,HALO_ATTR)+'</g>');
+      +textEl(B.x1+8, ly+4, TK.fsLabel, 'start', col, gl.label,HALO_ATTR,veilAt(B.x1+8, ly+4, TK.fsLabel, 'start', gl.label),groundOf(B.x1+8, ly+4, TK.fsLabel, 'start', gl.label))+'</g>');
   }
   // the band captions were placed and registered before the label pass
-  for(const x of bandSvg) tsvg.push(x);
+  for(const x of bandSvg) tsvg.push(x());
   // Only a box actually past an edge moves the scene: one that merely sits
   // near it is on the page, and shifting for it would move every connector.
   if(!(extra&&extra.x!==undefined)&&(lblMinX<0||lblMinY<y0))
@@ -10867,6 +11749,21 @@ function borderPoint(n,tx,ty){
   // a rounded node: the rectangle exit above lands on the bounding box, up to
   // r(sqrt2-1) outside the arc when the ray leaves through a corner zone
   // — there the exit is the outer root on that corner's circle
+  if(n.shape==='cylinder'){
+    // the rectangle exit above lies on the box; where the ray leaves through a
+    // cap band it leaves the cap ellipse instead (the larger root, kept when it
+    // is on the outer half)
+    const k=cylCap(n), sy=dy>=0?1:-1;
+    if(Math.abs(py-cy)>g.b-k){
+      const qy=sy*(g.b-k), ex=dx/g.a, ey=dy/k, oy=-qy/k;
+      const A=ex*ex+ey*ey, B=2*ey*oy, C=oy*oy-1, D=B*B-4*A*C;
+      if(D>=0){
+        const t=(-B+Math.sqrt(D))/(2*A);
+        if((t*dy-qy)*sy>=-1e-9&&t<=s+1e-9) return [cx+t*dx, cy+t*dy];
+      }
+    }
+    return [px,py];
+  }
   if(n.shape==='rounded'){
     const r=cornerR(n), sx=px>=cx?1:-1, sy=py>=cy?1:-1;
     if(r>0&&Math.abs(px-cx)>g.a-r&&Math.abs(py-cy)>g.b-r){
@@ -11050,17 +11947,50 @@ function routeAround(p,q,obs){
 // at 1×.
 //
 // `edges` are runs produced by edgeRuns(); `def` is the block's grid colour.
-function edgeSvg(edges, def){
+function edgeSvg(edges, def, once, look){
   const W=1, out=[];
   const L=(v,p,s,e,col,dash,w)=>'<line x1="'+(v?p:s)+'" y1="'+(v?s:p)+'" x2="'+(v?p:e)+'" y2="'+(v?e:p)
     +'" stroke="'+col+'"'+(w!==1?' stroke-width="'+w+'"':'')+(dash?' stroke-dasharray="'+TK.dashPresent+'"':'')+'/>';
+  // `once` (the bit-field): a marked cell's border is drawn ONCE, in its class
+  // colour, 2 px wide, on the grid rule itself and the pixel inside its own
+  // cell — not as two rings beside a third line. The border of one cell is
+  // one stroke along the whole side it owns (a neighbour that changes does not
+  // cut it) and turns its corners square. Where both sides of a rule are
+  // marked each cell still draws its own band, and the later (right or lower)
+  // cell shows on the shared pixel. The default rule is not drawn under a mark;
+  // only a dashed (`present=`) rule is, on top, so the dash is never erased
+  // (`STYLE-KEY-SCOPE`). Every coordinate lands on the pixel grid inside the root half-pixel.
+  if(once){
+    const mk=(k)=>{
+      const lines=[]; let cur=null;
+      for(const g of edges){
+        const o=g[k];
+        if(!(o&&o.c)){ cur=null; continue; }
+        if(cur && cur.v===g.v && cur.p===g.p && cur.e===g.s && (k==='a'?g.ca0:g.cb0)) cur.e=g.e;
+        else { cur={v:g.v,p:g.p,s:g.s,e:g.e,c:o.c}; lines.push(cur); }
+      }
+      return lines;
+    };
+    const band=(l,d)=>L(l.v, l.p+d, l.s-0.5, l.e+0.5, l.c, false, 2*W);
+    const mark=(g)=>(g.a&&g.a.c)||(g.b&&g.b.c), dsh=(g)=>(g.a&&g.a.d)||(g.b&&g.b.d);
+    for(const g of edges) if(!mark(g)) out.push(L(g.v, g.p, g.s, g.e, def, dsh(g), W));
+    for(const l of mk('a')) out.push(band(l,-0.5));
+    for(const l of mk('b')) out.push(band(l,0.5));
+    for(const g of edges) if(mark(g)&&dsh(g)) out.push(L(g.v, g.p, g.s, g.e, def, true, W));
+    return out.join('');
+  }
   for(const g of edges){
     const A=g.a, B=g.b;
     // The shared line: default colour, full weight, dashed iff EITHER owner
     // carries `present=`. A field with both `stroke=` and `present=` therefore
     // gets a dashed boundary AND a separate coloured ring, not a coloured
     // dash — the two marks answer different questions and must not merge.
-    out.push(L(g.v, g.p, g.s, g.e, def, (A&&A.d)||(B&&B.d), W));
+    // `look` (the table, default grid colour only): a vertical rule inside the
+    // table takes the lighter colour (its two outer sides keep the frame's), and the rule on `look.hy` (under the last header tier) is
+    // drawn 2 px wide, on its own pixel and the one below it. A cell mark's
+    // ring is drawn after, so it still shows on the pixel it always did.
+    if(look && !g.v && g.p===look.hy) out.push(L(g.v, g.p+0.5, g.s, g.e, look.head, false, look.hw));
+    else out.push(L(g.v, g.p, g.s, g.e, (look&&look.v&&g.v&&g.p>look.x0&&g.p<look.x1)?look.v:def, (A&&A.d)||(B&&B.d), W));
     // The class marks: solid, full weight, inset INSIDE their own cell. An end
     // pulls in by W/2 where the owner stops and the ring turns the corner;
     // it is left long where the owner continues past that end and the next run
@@ -11158,13 +12088,25 @@ function renderSequence(doc,y0){
   const nExtra=(s)=>Math.max(0,String(s===null||s===undefined?'':s).split('\n').length-1);
   // A head is 32 for one line and its lines plus 4 px air above and below
   // beyond that (a two-line head at 32 touched both borders).
-  const HEAD_H=Math.max(32,(1+Math.max(0,...lls.map(l=>nExtra(lblOf(l)))))*13*1.3+8), HEAD_PADX=13, HEAD_MINW=76;
+  const HEAD_H=Math.max(32,(1+Math.max(0,...lls.map(l=>nExtra(lblOf(l)))))*lineH(13)+8), HEAD_PADX=13, HEAD_MINW=76;
   const ROW_H=34;              // base row pitch. See the F5 note below.
   const SELF_W=40, SELF_EXTRA=26, STATE_H=22;
-  const stateH=(el)=>STATE_H+nExtra(el.name)*11*1.3;   // LBL_FS, declared below
+  const stateH=(el)=>STATE_H+nExtra(el.name)*lineH(11);   // LBL_FS, declared below
   const LBL_FS=TK.fsLabel, LBL_LIFT=8; // label sits LBL_LIFT px above its own arrow
   const FRAG_TOP=26, FRAG_BOT=12, OPERAND_TOP=26, FRAG_PADX=22, FRAG_INSET=9;
-  const CAP_LH=10.5*1.3;       // a caption's or guard's extra lines grow the box top down
+  const CAP_LH=lineH(TK.fsGuard);       // a caption's or guard's extra lines grow the box top down
+  // A text written along a row is never crossed by a lifeline when the row has a
+  // place for it: `alongRow(lo,w,hi)` is the first x, from `lo` rightwards, whose
+  // ink box [x, x+w] keeps LL_CLEAR from every lifeline and ends by `hi`; the
+  // candidates are `lo` and the right side of each lifeline. When no such place
+  // exists it answers `lo`, where the text has always stood.
+  const LL_CLEAR=3;
+  const alongRow=(lo,w,hi)=>{
+    const free=(s)=>s+w<=hi&&!x.some(lx=>lx>s-LL_CLEAR&&lx<s+w+LL_CLEAR);
+    if(free(lo)) return lo;
+    for(const lx of x){ const s=lx+LL_CLEAR; if(s>lo&&free(s)) return s; }
+    return lo;
+  };
   const ENC_PAD=6;             // clearance a container's frame keeps off its members
   // F5 (spec/core.md §14.3) is a CONSTRAINT ON ROW_H, not an afterthought.
   // A message label's centre sits LBL_LIFT + fs*0.55 ≈ 14 px above its own
@@ -11175,13 +12117,13 @@ function renderSequence(doc,y0){
   // ladder is F5-cheap: the geometry separates labels by CONSTRUCTION, so the
   // margin is a property of the row pitch and not of any per-figure search.
 
-  const headW=lls.map(l=>Math.max(HEAD_MINW, cwMax(lblOf(l))*CH+2*HEAD_PADX));
-  const lblPx=(s)=>s?cwMax(s)*(6.5*LBL_FS/11)+8:0;
+  const headW=lls.map(l=>Math.max(HEAD_MINW, fitW(lblOf(l),FONT,false)+2*HEAD_PADX));
+  const lblPx=(s)=>s?fitW(s,LBL_FS,false)+8:0;
   // A state pill's width is needed in TWO passes — the container-enclosure
   // pass and the paint pass — so it is written once. A pill wider than its
   // container's padding is exactly the case that made the enclosure pass
   // necessary (see PASS 4).
-  const statePillW=(el)=>Math.max(46, cwMax(el.name)*6.6+18);
+  const statePillW=(el)=>Math.max(46, fitW(el.name,TK.fsLabel,false)+18);
   const STATE_CLEAR=10;                           // air between a pill and the lifeline beside it
 
   // ── PASS 1 — container column spans (needed BEFORE the column axis,
@@ -11206,10 +12148,10 @@ function renderSequence(doc,y0){
     if(p&&cspan[p]&&cspan[id]){ cspan[p].cmin=Math.min(cspan[p].cmin,cspan[id].cmin);
                                 cspan[p].cmax=Math.max(cspan[p].cmax,cspan[id].cmax); }
   }
-  const tabW=(id)=>cwMax(M.cont[id].el.type||'')*6.6+16;
+  const tabW=(id)=>fitW(M.cont[id].el.type||'',TK.fsGuard,false)+16;
   const capW=(id)=>{ const c=M.cont[id];
     const lab=(c.el.label===null||c.el.label===undefined)?'':('['+c.el.label+']');
-    return (c.kind==='fragment'?tabW(id)+14:8)+cwMax(lab)*6.6+10; };
+    return (c.kind==='fragment'?tabW(id)+14:8)+fitW(lab,TK.fsGuard,false)+10; };
 
   // ── PASS 2 — the column axis: centre-to-centre distances ────────────────
   const nc=lls.length, cd=[];
@@ -11296,7 +12238,7 @@ function renderSequence(doc,y0){
     // The extra lines go ABOVE the arrow (the label grows upward from it), so
     // the arrow sits that much lower in its row, not at the row's centre.
     let ext=0;
-    if(r.kind==='message'){ ext=nExtra(r.el.label)*LBL_FS*1.3; h+=ext; }
+    if(r.kind==='message'){ ext=nExtra(r.el.label)*lineH(LBL_FS); h+=ext; }
     if(r.kind==='state') h+=stateH(r.el)-STATE_H;
     // NOTE what is NOT here: `description=` reserves no row height, because it
     // puts NO INK on the page (core §10, §12.7 — "description= addresses the
@@ -11373,14 +12315,12 @@ function renderSequence(doc,y0){
   // ── PASS 5 — paint ──────────────────────────────────────────────────────
   const bg=[], mid=[], ink=[];
   const HALO=HALO_ATTR;
-  const arrowTri=(tip,from,c)=>{
-    const dx=tip[0]-from[0], dy=tip[1]-from[1], L=Math.hypot(dx,dy)||1;
-    const ux=dx/L, uy=dy/L, arm=10.08, hw=5.6;
-    const bx=tip[0]-ux*arm, by=tip[1]-uy*arm;
-    ink.push('<path d="M'+r2(tip[0])+' '+r2(tip[1])+' L'+r2(bx-uy*hw)+' '+r2(by+ux*hw)
-            +' L'+r2(bx+uy*hw)+' '+r2(by-ux*hw)+' z" fill="'+c+'" stroke="none"/>');
+  const arrowTri=(tip,from,c,w,scale)=>{
+    const hp=headPts(tip,from,w,scale);
+    ink.push('<path d="M'+r2(tip[0])+' '+r2(tip[1])+' L'+r2(hp[1][0])+' '+r2(hp[1][1])
+            +' L'+r2(hp[2][0])+' '+r2(hp[2][1])+' z" fill="'+c+'" stroke="none"/>');
   };
-  const inkExtent=[];
+  const inkExtent=[], pillL=[];   // right edges past the last head; left edges of the state pills
   // `description=` → an SVG <title> and nothing else (core §10). `DESCRIPTION-KEY-SPELLING`'s rule
   // applies: a <title> names its PARENT, so it is never a loose sibling in the
   // figure's single <g> — where every description in the figure would name the
@@ -11406,7 +12346,7 @@ function renderSequence(doc,y0){
     bg.push('<g data-node="'+esc(l.id)+'" data-x="'+r2(hx)+'" data-y="'+r2(yTop+8)+'">'
       +titleEl(l.desc)
       +'<rect x="'+r2(hx)+'" y="'+r2(yTop+8)+'" width="'+r2(w)+'" height="'+HEAD_H
-      +'" rx="'+TK.seq.rHead+'" fill="'+f+'" stroke="'+st+'"'+dashOf(chan(l,'style'),'')+weightAttr(chan(l,'weight'))+'/>'
+      +'" rx="'+TK.seq.rHead+'" fill="'+f+'" stroke="'+st+'"'+dashOf(chan(l,'style'),'')+weightAttr(chan(l,'weight'),TK.seq.swHead)+'/>'
       +textEl(x[i], yTop+8+HEAD_H/2+4.5, TK.fsNode, 'middle', labelInk(f,TK.text), lab, '')
       +'</g>');
     // the leader lands on the lifeline just under its head: the band above
@@ -11429,12 +12369,12 @@ function renderSequence(doc,y0){
         +'" fill="none" stroke="'+st+'" stroke-width="'+weightW(chan(c.el,'weight'),TK.seq.swFrame)+'"'+dashOf(chan(c.el,'style'),'')+'/>'));
       // the operator tab — UML's pentagon in the top-left corner (§17.12.3;
       // the operator vocabulary itself is §17.12.15.3's InteractionOperatorKind)
-      const tw0=cwMax(c.el.type)*6.6+16, th=15;
+      const tw0=fitW(c.el.type,TK.fsGuard,false)+16, th=15;
       mid.push('<path d="M'+r2(B.x0)+' '+r2(B.y0)+' h'+r2(tw0)+' l6,'+r2(th-6)+' v'+r2(6)
         +' h'+r2(-tw0-6)+' z" fill="'+TK.seq.tabFill+'" stroke="'+st+'" stroke-width="'+TK.seq.swTab+'"/>');
       mid.push(textEl(B.x0+7, B.y0+11, TK.fsGuard, 'start', TK.seq.tabInk, c.el.type, ''));
       if(c.el.label!==null&&c.el.label!==undefined)
-        mid.push(textEl(B.x0+tw0+14, B.y0+11+nExtra(c.el.label)*CAP_LH/2, TK.fsGuard, 'start', TK.seq.guard, '['+c.el.label+']', HALO));
+        mid.push(textEl(alongRow(B.x0+tw0+14,fitW('['+c.el.label+']',TK.fsGuard,false),B.x1-4), B.y0+11+nExtra(c.el.label)*CAP_LH/2, TK.fsGuard, 'start', TK.seq.guard, '['+c.el.label+']', HALO));
     } else {
       // an operand compartment: a dashed rule above it (except the first) and
       // its guard at the left. UML draws the guard in square brackets.
@@ -11444,7 +12384,7 @@ function renderSequence(doc,y0){
         :'<line x1="'+r2(B.x0)+'" y1="'+r2(B.y0+4)+'" x2="'+r2(B.x1)+'" y2="'+r2(B.y0+4)
          +'" stroke="'+st+'" stroke-width="'+weightW(chan(c.el,'weight'),TK.seq.swFrame)+'" stroke-dasharray="'+TK.seq.dashRule+'"/>';
       const guard=(c.el.label!==null&&c.el.label!==undefined)
-        ? textEl(B.x0+8, B.y0+19+nExtra(c.el.label)*CAP_LH/2, TK.fsGuard, 'start', TK.seq.guard, '['+c.el.label+']', HALO) : '';
+        ? textEl(alongRow(B.x0+8,fitW('['+c.el.label+']',TK.fsGuard,false),B.x1-4), B.y0+19+nExtra(c.el.label)*CAP_LH/2, TK.fsGuard, 'start', TK.seq.guard, '['+c.el.label+']', HALO) : '';
       // An operand has no box of its own, so its <title> names the group
       // holding the two marks it DOES draw — the separator rule and the guard.
       if(rule||guard) mid.push(withTitle(c.el.desc, rule+guard));
@@ -11461,9 +12401,9 @@ function renderSequence(doc,y0){
       const w=statePillW(r.el);
       mid.push(withTitle(r.el.desc,
         '<rect x="'+r2(x[ci]-w/2)+'" y="'+r2(r.yMid-stateH(r.el)/2)+'" width="'+r2(w)+'" height="'+r2(stateH(r.el))
-        +'" rx="'+TK.seq.rPill+'" fill="'+f+'" stroke="'+st+'" stroke-width="'+weightW(chan(r.el,'weight'),TK.swNode)+'"'+dashOf(chan(r.el,'style'),'')+'/>'));
+        +'" rx="'+r2(stateH(r.el)/2)+'" fill="'+f+'" stroke="'+st+'" stroke-width="'+weightW(chan(r.el,'weight'),TK.seq.swPill)+'"'+dashOf(chan(r.el,'style'),'')+'/>'));
       ink.push(textEl(x[ci], r.yMid+4, LBL_FS, 'middle', labelInk(f,TK.seq.pillText), r.el.name, ''));
-      inkExtent.push(x[ci]+w/2);
+      inkExtent.push(x[ci]+w/2); pillL.push(x[ci]-w/2);
       noteOn(r.el,'state',r.el.line,x[ci]+w/2,r.yMid);
       continue;
     }
@@ -11482,11 +12422,12 @@ function renderSequence(doc,y0){
       // `<->` is one shaft with two heads here too (reading rule 3): the
       // loop then starts under its second head, as it ends under its first.
       const sx=x[ci], top=r.yMid-11, bot=r.yMid+11, ex=sx+SELF_W, bi=e.op==='<->';
+      const hsc=headScale(2*(ex-sx)+22,bi?2:1,msw), sin=sx+2+SHAFT_IN*headDims(msw).len*hsc;   // shaft ends inside the head
       mid.push(withTitle(e.desc,
-        '<path data-edge="'+edgeRef(e)+'" d="M'+r2(bi?sx+11:sx)+' '+r2(top)+' L'+r2(ex)+' '+r2(top)+' L'+r2(ex)+' '+r2(bot)
-        +' L'+r2(sx+11)+' '+r2(bot)+'" fill="none" stroke="'+st+'" stroke-width="'+msw+'"'+dash+'/>'));
-      arrowTri([sx+2,bot],[sx+12,bot],st);
-      if(bi) arrowTri([sx+2,top],[sx+12,top],st);
+        '<path data-edge="'+edgeRef(e)+'" d="M'+r2(bi?sin:sx)+' '+r2(top)+' L'+r2(ex)+' '+r2(top)+' L'+r2(ex)+' '+r2(bot)
+        +' L'+r2(sin)+' '+r2(bot)+'" fill="none" stroke="'+st+'" stroke-width="'+msw+'"'+dash+'/>'));
+      arrowTri([sx+2,bot],[sx+12,bot],st,msw,hsc);
+      if(bi) arrowTri([sx+2,top],[sx+12,top],st,msw,hsc);
       // the leader lands on the loop's top corner, clear of the label beside it
       noteOn(e,'message',edgeRef(e),ex,top);
       if(e.label){ ink.push(textEl(ex+8, r.yMid+4, LBL_FS, 'start', TK.text, e.label, HALO));
@@ -11503,17 +12444,31 @@ function renderSequence(doc,y0){
     const dir=Math.sign(tx0-sx)||1;
     sx+=dir*1.5;
     const ex=tx0-dir*1.5;
+    const bi2=e.op==='<->', hsc=headScale(Math.abs(ex-sx),bi2?2:1,msw);
+    const cut=Math.min(SHAFT_IN*headDims(msw).len*hsc,0.45*Math.abs(ex-sx));   // the shaft ends inside its heads
     mid.push(withTitle(e.desc,
-      '<line data-edge="'+edgeRef(e)+'" x1="'+r2(sx)+'" y1="'+r2(r.yMid)+'" x2="'+r2(ex)+'" y2="'+r2(r.yMid)
+      '<line data-edge="'+edgeRef(e)+'" x1="'+r2(bi2?sx+dir*cut:sx)+'" y1="'+r2(r.yMid)+'" x2="'+r2(ex-dir*cut)+'" y2="'+r2(r.yMid)
       +'" stroke="'+st+'" stroke-width="'+msw+'"'+dash+'/>'));
-    arrowTri([ex,r.yMid],[ex-dir*10,r.yMid],st);
+    arrowTri([ex,r.yMid],[ex-dir*10,r.yMid],st,msw,hsc);
     // `<->` is ONE shaft with TWO heads: the model says one occurrence, so
     // the drawing must not show two lines and invite a reader to count two.
-    if(e.op==='<->') arrowTri([sx,r.yMid],[sx+dir*10,r.yMid],st);
+    if(bi2) arrowTri([sx,r.yMid],[sx+dir*10,r.yMid],st,msw,hsc);
     noteOn(e,'message',edgeRef(e),Math.max(sx,ex),r.yMid);
     if(e.label){
       const nl=String(e.label).split('\n').length;
-      ink.push(textEl((sx+ex)/2, r.yMid-LBL_LIFT-(nl-1)*LBL_FS*1.3/2, LBL_FS, 'middle', TK.text, e.label, HALO));
+      // centred on the message, unless a lifeline it passes crosses the label: then
+      // centred in the widest stretch between two lifelines of its span that holds it
+      let lx=(sx+ex)/2;
+      const lw=fitW(e.label,LBL_FS,false), c0=Math.min(ci,cj), c1=Math.max(ci,cj);
+      const hit=(cx)=>{ for(let k=c0+1;k<c1;k++) if(x[k]>cx-lw/2-LL_CLEAR&&x[k]<cx+lw/2+LL_CLEAR) return true; return false; };
+      if(hit(lx)){
+        let best=null;
+        for(let k=c0;k<c1;k++){ const g=x[k+1]-x[k]; if(g<lw+2*LL_CLEAR) continue;
+          const mx=(x[k]+x[k+1])/2;
+          if(!best||g>best.g+0.01||(Math.abs(g-best.g)<=0.01&&Math.abs(mx-lx)<Math.abs(best.mx-lx))) best={g,mx}; }
+        if(best) lx=best.mx;
+      }
+      ink.push(textEl(lx, r.yMid-LBL_LIFT-(nl-1)*lineH(LBL_FS)/2, LBL_FS, 'middle', TK.text, e.label, HALO));
     }
   }
 
@@ -11530,8 +12485,8 @@ function renderSequence(doc,y0){
   // message label, a one-column fragment caption) that inkR already measures,
   // so adding it again doubled the right margin.
   let W=inkR+4, yEnd=bottom;
-  // The block's ink box (no trailing space): heads and frames left/top, lifelines bottom, notes
-  let exL=Math.min(x[0]-headW[0]/2, ...Object.keys(fbox).map(k=>fbox[k].x0));
+  // The block's ink box (no trailing space): heads, pills and frames left, heads and frames top, lifelines bottom, notes
+  let exL=Math.min(x[0]-headW[0]/2, ...pillL, ...Object.keys(fbox).map(k=>fbox[k].x0));
   let exT=Math.min(yTop+8, ...Object.keys(fbox).map(k=>fbox[k].y0)), exR=inkR, exB=bottom;
   if(noteC.length){
     noteC.sort((p,q)=>p.line-q.line);
@@ -11569,28 +12524,44 @@ function r2(v){ return Math.round(v*100)/100; }
 // bitfield/timing title or a chart's own top caption — reported from
 // downstream production authoring).
 //
-// ONE MEASUREMENT, used by all four renderers below, so the calibration lives
-// in one place rather than four. Bold text at this size is measured ~8%
-// wider than the plain per-character estimate `cwMax(...)*CH` gives at
-// regular weight — verified against the raster, not assumed, the same
-// allowance `renderTable`'s caption fix already established.
-function typedBlockTitleW(label){ return cwMax(label)*CH*1.08+2; }
+// ONE MEASUREMENT, used by all four renderers below, so the title's width lives
+// in one place rather than four: bold at the node size, from the bold table.
+function typedBlockTitleW(label){ return fitW(label,FONT,true)+2; }
+// ... the height its lines after the first add, and the title itself, first baseline
+// 14 px under the block's top.
+function typedBlockTitleH(label){ return (String(label).split('\n').length-1)*lineH(TK.fsNode); }
+function typedBlockTitle(y0,label,attrs){
+  const L=String(label).split('\n');
+  return '<text x="0" y="'+(y0+14)+'" font-size="'+TK.fsNode+'" font-weight="600"'+(attrs||'')+'>'
+    +(L.length===1?esc(label):L.map((l,i)=>'<tspan x="0" dy="'+(i?lineH(TK.fsNode):0)+'">'+esc(l)+'</tspan>').join(''))+'</text>';
+}
 
 // ---- bitfield ----
 function renderBitfield(b,y0){
   const cell=Math.max(18,Math.min(28,Math.floor(760/b.word))), rh=30, ruler=16;
   // A block with no title (`bitfield x ""`) reserves no title line.
   const titled=String(b.label)!=='';
-  const svg=[]; let y=y0+(titled?18:0);
+  const top=titled?18+typedBlockTitleH(b.label):0;
+  const svg=[]; let y=y0+top;
   // §5 on the block: text= is the caption colour, fill=/stroke= are the
   // per-cell defaults a field can override.
-  if(titled) svg.push('<text x="0" y="'+(y-4)+'" font-size="'+TK.fsNode+'" font-weight="600">'+esc(b.label)+'</text>');
+  if(titled) svg.push(typedBlockTitle(y0,b.label));
   // ruler: lsb0 (register style, default) = N-1..0; msb0 (RFC style) = 0..N-1
   for(let i=0;i<b.word;i++){
     const bit=(b.numbering==='msb0') ? i : b.word-1-i;
     svg.push('<text x="'+(i*cell+cell/2)+'" y="'+(y+11)+'" font-size="'+TK.fsRuler+'" text-anchor="middle" fill="'+TK.textMuted+'">'+bit+'</text>');
   }
   y+=ruler;
+  // ticks stand on the grid's top rule (local y, the rule's pixel row starts
+  // at y-0.5 inside the root half-pixel): 3 px per bit boundary, 5 px at a byte
+  // boundary counted from the numbering's own origin
+  { let d='';
+    for(let c=0;c<=b.word;c++){
+      const n=b.numbering==='msb0' ? c : b.word-c;
+      const t=(n%8===0)?TK.bitTickByte:TK.bitTick;
+      d+='M'+(c*cell)+' '+(y-0.5-t)+'V'+(y-0.5);
+    }
+    svg.push('<path d="'+d+'" stroke="'+TK.textMuted+'" fill="none"/>'); }
   // `BITFIELD-REPETITION-CONSTRUCT`: the DERIVED elision row. A field carrying `index=` is
   // ONE ELEMENT of a repeated run, and the engine draws what that means. Same
   // division of labour as `present=`: the author names the meaning, the engine
@@ -11801,6 +12772,7 @@ function renderBitfield(b,y0){
   // emitted once, edge by edge, after the fields — see edgeSvg() above.
   const BOWN=new Map(), BDEF=b.stroke||TK.bitGrid;
   const bkey=(rw,cl)=>rw+':'+cl; let BOXN=0;
+  const caps=[];   // the field captions: {at (index in svg), set (row, box width, name or continuation), shrinks, fs, draw(fs)}
   let pos=0; // bit cursor
   for(const f of b.fields){
     if(f.wrap){ pos=Math.ceil((pos||1)/b.word)*b.word; continue; }
@@ -11897,27 +12869,38 @@ function renderBitfield(b,y0){
       // fits at 9px or more wins: the whole name, then the name cut to a
       // `…` prefix of at least 3 characters, then the bare mark.
       let cap;
-      if(bi===0) cap=String(f.name)+suffix;
+      if(bi===0) cap=String(f.name)+oneLine(suffix);
       else {
-        const nm=Array.from(String(f.name)), room=(lead.w-6)/(9*6.2/11);
+        const nm=Array.from(oneLine(f.name)), room=lead.w-BIT_PAD;
         cap=CONT;
-        if(cw(nm.join('')+' '+CONT)<=room) cap=nm.join('')+' '+CONT;
+        if(textW(nm.join('')+' '+CONT,9,false)<=room) cap=nm.join('')+' '+CONT;
         else for(let k=nm.length-1;k>=3;k--){
           const t=nm.slice(0,k).join('').trimEnd()+'\u2026 '+CONT;
-          if(cw(t)<=room){ cap=t; break; }
+          if(textW(t,9,false)<=room){ cap=t; break; }
         }
       }
       const ly=flat ? bx[0].y+bx.length*rh/2 : lead.y+rh/2;
-      let fs=TK.fsLabel; const need=cw(cap)*6.2;
-      // The font shrinks to fit the segment that carries it, floor 7px — the
+      // The font steps down BIT_STEPS to the first whole size that fits the
+      // segment that carries it, floor 7px — the
       // rule a too-narrow one-row field has always had. Below the floor the
       // caption overflows its box rather than vanishing: a name half outside
       // its box is legible, an undrawn one leaves a box no reader can
       // identify — and that applies to `(cont.)` for the same reason, since a
       // one-column continuation (`field "x" 2` starting at the last column)
       // is narrower than the mark at any size.
-      if(need>lead.w-6) fs=Math.max(7,TK.fsLabel*(lead.w-6)/need);
-      svg.push('<text x="'+(lead.x+lead.w/2)+'" y="'+(ly+fs*0.35)+'" font-size="'+fs+'" text-anchor="middle"'+(bi?' font-style="italic"':'')+inkAttr(cfill)+'>'+esc(cap)+'</text>');
+      // The name's own line breaks are kept while its lines fit the height of the box
+      // (`boxH`) at some size of the ladder; otherwise they are spaces.
+      const boxH=(flat?bx.length:1)*rh, nl=cap.split('\n').length;
+      const tall=z=>(nl-1)*lineH(z)+(INK_CAP+INK_DESC)*z<=boxH-4;
+      const txt=BIT_STEPS.some(tall)?cap:oneLine(cap), multi=txt.indexOf('\n')>=0;
+      const fitIn=pad=>fitLadder(BIT_STEPS,z=>textWMax(txt,z,false)<=lead.w-pad&&(!multi||tall(z)));
+      let fit=fitIn(BIT_PAD); const shrinks=fit.fs<BIT_STEPS[0];
+      if(lead.w<=cell){ const tight=fitIn(BIT_PAD_TIGHT); if(tight.fs>fit.fs) fit=tight; }
+      if(fit.over) noteOver('bitfield',f.name,txt,textWMax(txt,fit.fs,false),lead.w-BIT_PAD);
+      caps.push({at:svg.length, set:lead.row+'|'+lead.w+(bi?'|cont':''), shrinks:shrinks, fs:fit.fs, draw:fs=>{
+        const open='<text x="'+(lead.x+lead.w/2)+'" y="'+(ly+fs*TEXT_BASE-(multi?(nl-1)*lineH(fs)/2:0))+'" font-size="'+fs+'" text-anchor="middle"'+(bi?' font-style="italic"':'')+inkAttr(cfill)+'>';
+        return open+(multi?txt.split('\n').map((l,i)=>'<tspan x="'+(lead.x+lead.w/2)+'" dy="'+(i?lineH(fs):0)+'">'+esc(l)+'</tspan>').join(''):esc(txt))+'</text>'; }});
+      svg.push('');   // drawn below, when the sizes of its row are known
     });
     };
     const ix=f.index;
@@ -11950,6 +12933,14 @@ function renderBitfield(b,y0){
       }
     }
   }
+  // CAPTIONS OF ONE ROW IN BOXES OF ONE WIDTH SHARE A SIZE. Each name steps down only
+  // as far as it must, so eight one-bit flags came out in three sizes and read as
+  // three ranks. The names that do not fit at the full size with BIT_PAD of air take
+  // the smallest size any of them needs; a name that fits keeps the full size.
+  // A `(cont.)` caption is cut to its box already and is no peer of a name.
+  const least=new Map();
+  for(const c of caps) if(c.shrinks) least.set(c.set,Math.min(c.fs,least.get(c.set)||c.fs));
+  for(const c of caps) svg[c.at]=c.draw(c.shrinks?least.get(c.set):c.fs);
   // The shared-edge grid for the bitfield: one pass over every vertical bit
   // boundary and every horizontal row boundary, each emitted once.
   let maxRow=-1;
@@ -11972,7 +12963,7 @@ function renderBitfield(b,y0){
   for(const hbe of hb)
     BE.push.apply(BE, edgeRuns(0, hbe.y, b.word,
       i=>[i*cell, (i+1)*cell], i=>[hbe.ar<0?null:at(hbe.ar,i), hbe.br<0?null:at(hbe.br,i)]));
-  svg.push(edgeSvg(BE, BDEF));
+  svg.push(edgeSvg(BE, BDEF, true));
   for(const e of elis){
     const st=(b.stroke||TK.bitGrid);
     // `ELISION-MARK-EXTENT`: THE SIDE DOTS ARE ALWAYS DRAWN. This reverses `ELISION-MARK-EXTENT`,
@@ -11983,7 +12974,7 @@ function renderBitfield(b,y0){
     // occupying every column, and removed them. What it never asked is what
     // the dots DO. They have a second job that was never written down: they
     // make the gap read as part of the figure. Without them a full-word
-    // elision is two boxes with whitespace between and a 10.5px grey ellipsis
+    // elision is two boxes with whitespace between and a 10px grey ellipsis
     // floating in it, which reads as a rendering artefact rather than as a
     // deliberate mark. That is the reading the maintainer had on seeing it,
     // and the author of a convention misreading its own output is the
@@ -12002,9 +12993,9 @@ function renderBitfield(b,y0){
     // job.
     svg.push('<line x1="'+e.x+'" y1="'+e.y+'" x2="'+e.x+'" y2="'+(e.y+EL_H)+'" stroke="'+st+'" stroke-dasharray="'+TK.dashElision+'"/>');
     svg.push('<line x1="'+(e.x+e.w)+'" y1="'+e.y+'" x2="'+(e.x+e.w)+'" y2="'+(e.y+EL_H)+'" stroke="'+st+'" stroke-dasharray="'+TK.dashElision+'"/>');
-    let fs=TK.fsGuard; const need=cw(e.text)*6.2;
-    if(need>e.w-6) fs=Math.max(7,TK.fsGuard*(e.w-6)/need);
-    svg.push('<text x="'+(e.x+e.w/2)+'" y="'+(e.y+EL_H/2+fs*0.35)+'" font-size="'+fs+'" text-anchor="middle" fill="'+TK.textMuted+'">'+esc(e.text)+'</text>');
+    const fit=fitLadder([TK.fsGuard,9,8,7],z=>textW(e.text,z,false)<=e.w-6), fs=fit.fs;
+    if(fit.over) noteOver('bitfield',b.id,e.text,textW(e.text,fs,false),e.w-6);
+    svg.push('<text x="'+(e.x+e.w/2)+'" y="'+(e.y+EL_H/2+fs*TEXT_BASE)+'" font-size="'+fs+'" text-anchor="middle" fill="'+TK.textMuted+'">'+esc(e.text)+'</text>');
   }
   const rows=Math.max(1,Math.ceil(pos/b.word));
   let yb=y+rows*rh+elisBands(null)*EL_H+6, wb=b.word*cell+2;
@@ -12021,10 +13012,13 @@ function renderBitfield(b,y0){
   if(capt.length){
     yb+=4;
     for(const f of capt){
-      const s=f.name+' — present: '+f.present;
-      svg.push('<text x="0" y="'+(yb+9)+'" font-size="'+TK.fsGuard+'" fill="'+TK.textMuted+'">'+esc(s)+'</text>');
+      const s=oneLine(f.name)+' — present: '+f.present;
+      s.split('\n').forEach((l,i)=>{
+        if(i) yb+=lineH(TK.fsGuard);
+        svg.push('<text x="0" y="'+(yb+9)+'" font-size="'+TK.fsGuard+'" fill="'+TK.textMuted+'">'+esc(l)+'</text>');
+      });
       inkB=yb+9+0.25*TK.fsGuard;
-      wb=Math.max(wb, cw(s)*6.3+2); yb+=14;
+      wb=Math.max(wb, fitW(s,TK.fsGuard,false)+2); yb+=14;
     }
     yb+=2;
   }
@@ -12034,7 +13028,7 @@ function renderBitfield(b,y0){
   // `threshold`/`band` is a statement about the data, not about the title
   // that names it. Only the returned canvas width grows for the caption.
   return {svg:svg.join(''), y:yb, w:Math.max(wb, typedBlockTitleW(b.label)),
-          box:{x0:0, x1:wb, yA:y0+(titled?18:0), yB:yb},
+          box:{x0:0, x1:wb, yA:y0+top, yB:yb},
           ext:{x0:0, y0:titled?y0+14-0.85*TK.fsNode:y0+11-0.85*TK.fsRuler, x1:Math.max(wb,typedBlockTitleW(b.label))-2, y1:inkB}};
 }
 
@@ -12042,10 +13036,10 @@ function renderBitfield(b,y0){
 function renderTable(t,y0){
   // Per-row height grows with multi-line cells (<br> → U+000A at parse).
   // Single-line rows keep the historical 26px so existing figures stay put.
-  const CFS=TK.fsCell, CLH=CFS*1.3, CMIN=26;
+  const CFS=TK.fsCell, CLH=lineH(CFS), CMIN=26;
   const titled=String(t.label)!=='';          // no title, no title line
-  const svg=[]; let y=y0+(titled?18:-4);
-  if(titled) svg.push('<text x="0" y="'+(y-4)+'" font-size="'+TK.fsNode+'" font-weight="600" fill="'+TK.text+'">'+esc(t.label)+'</text>');
+  const svg=[]; let y=y0+(titled?18+typedBlockTitleH(t.label):-4);
+  if(titled) svg.push(typedBlockTitle(y0,t.label,' fill="'+TK.text+'"'));
   // grid: header tiers (from `head`/`cols` lines) then data rows
   const H=t.heads.length;
   const grid=t.heads.map(hr=>hr.map(c=>({v:c.v,m:c.m,hdr:true})))
@@ -12055,8 +13049,8 @@ function renderTable(t,y0){
   const nLines=v=>Math.max(1,String(v==null?'':v).split('\n').length);
   const widths=t.cols.map((c,i)=>{
     let w=30;
-    for(const hr of t.heads) if(!hr[i].m) w=Math.max(w,tw(hr[i].v));
-    for(const r of t.rows) if(!r.cells[i].m) w=Math.max(w,tw(r.cells[i].v));
+    for(const hr of t.heads) if(!hr[i].m) w=Math.max(w,fitW(hr[i].v,CFS,true)+14);
+    for(const r of t.rows) if(!r.cells[i].m) w=Math.max(w,fitW(r.cells[i].v,CFS,false)+14);
     return Math.ceil(w);               // whole-pixel columns, so every grid line lands on an integer
   });
   if(t.width){                      // width: auto = natural, px fixed, % of natural total
@@ -12080,8 +13074,8 @@ function renderTable(t,y0){
       let all=true; for(let k=c;k<c+cs;k++) if(!expl[k]) all=false;
       if(!all) continue;
       // the room a cell really has: 7px of padding a side, 12px text (CFS)
-      const maxU=(widths.slice(c,c+cs).reduce((a,b)=>a+b,0)-14)/(CH*CFS/FONT);
-      cell.v=String(cell.v).split('\n').map(l=>wrapToUnits(l,maxU)).join('\n');
+      const maxPx=widths.slice(c,c+cs).reduce((a,b)=>a+b,0)-14;
+      cell.v=String(cell.v).split('\n').map(l=>wrapToPx(l,maxPx,CFS,!!cell.hdr)).join('\n');
     }
   }
   // row heights from max line-count among anchors that start on that row
@@ -12152,7 +13146,13 @@ function renderTable(t,y0){
   for(let r=0;r<=grid.length;r++)
     EDG.push.apply(EDG, edgeRuns(0, yTop+yAt[r], NC,
       i=>[xAt[i], xAt[i+1]], i=>[cellAt(r-1,i), cellAt(r,i)]));
-  svg.push(edgeSvg(EDG, DEF));
+  // Rules: a table with its own `stroke=` keeps one weight and colour. Any other
+  // table has a stronger rule under its last header tier, and the horizontal
+  // rules stay as they were. Its vertical rules are lighter, except in a wide
+  // table (five columns or more: a state by event matrix, a frame of fields),
+  // where every vertical rule separates something and keeps the full grid.
+  const look=!t.stroke?{v:NC<5?TK.gridV:null, head:TK.gridHead, hw:TK.swGridHead, x0:0, x1:totalW, hy:(H>0&&H<grid.length)?yTop+yAt[H]:null}:null;
+  svg.push(edgeSvg(EDG, DEF, false, look));
   const yEnd=yTop+yAt[grid.length];
   // `MARKER-TARGET-KINDS`: the GRID's box, so a region-scope `threshold`/`band`
   // can be drawn across it. It is the grid and not the returned slot: the slot
@@ -12172,11 +13172,9 @@ function renderTable(t,y0){
   // shipped as "Feature Matrix — rowspan/colspan merges with c", losing 86 px
   // of a sentence that is the only place the figure says what it is about. The
   // grid is not the figure; the caption is not decoration.
-  // Bold at 13 px is wider than `CH` (a regular-weight advance), so the caption
-  // is measured with the same 8% allowance the raster needed — verified by
-  // rendering, not assumed. `typedBlockTitleW` (`TYPED-BLOCK-TITLE-CANVAS`) is that
-  // same measurement, now shared by all four typed-block renderers rather
-  // than kept as this one's own private copy.
+  // The caption is bold at 13 px and measured with the bold table.
+  // `typedBlockTitleW` (`TYPED-BLOCK-TITLE-CANVAS`) is that measurement, shared by all
+  // four typed-block renderers.
   return {svg:svg.join(''), y:yEnd+6, w:Math.max(totalW+2,typedBlockTitleW(t.label)),
           box:{x0:0, x1:totalW, yA:yTop+yAt[H], yB:yEnd},
           ext:{x0:0, y0:titled?y0+14-0.85*TK.fsNode:yTop, x1:Math.max(totalW,typedBlockTitleW(t.label)-2), y1:yEnd}};
@@ -12231,15 +13229,16 @@ function renderChart(b,y0,doc){
   // label at the left edge of the floor can avoid needing a margin, and the
   // gutter costs only the width it actually uses (0 when no label overhangs,
   // so every chart whose labels already fitted is byte-unchanged).
-  const rLabPx=l=>cwMax(l)*6.5*10/11;          // textEl draws these at font-size 10
-  const oy=y0+18+ZS*zmax+6;
+  const rLabPx=l=>textWMax(l,10,false);          // textEl draws these at font-size 10
+  const title=t.label+' — bar3d';
+  const oy=y0+18+typedBlockTitleH(title)+ZS*zmax+6;
   // EVERYTHING BELOW IS COMPUTED IN A FRAME WHOSE x IS RELATIVE TO THE FLOOR
   // ORIGIN `ox`, because the gutter that fixes `ox` is not known until the
   // labels have been placed, and label placement is invariant to it: a nudge
   // is a shift relative to the bars, and the bars shift with the origin.
   const PR=(r,c,z)=>[(c-r)*W2, oy+(c+r)*H2-z*ZS];
   const svg=[], lsvg=[];
-  svg.push('<text x="0" y="'+(y0+14)+'" font-size="'+TK.fsNode+'" font-weight="600">'+esc(t.label)+' — bar3d</text>');
+  svg.push(typedBlockTitle(y0,title));
   // bars, far to near — polygons kept for the label occlusion test below
   const order=[], faces=[];
   for(let r=0;r<R;r++)for(let c=0;c<C;c++)order.push([r,c]);
@@ -12336,7 +13335,7 @@ function renderChart(b,y0,doc){
   // counts them; and a tick never names a value above the data maximum
   // (Math.round put "10" over a 9.6 ruler top).
   const zTicks=[...new Set([0, Math.floor(zmax/2), Math.floor(zmax)])];
-  const zTickR=zr[0]+21+Math.max(...zTicks.map(z=>cwMax(String(z))*6.5*9.5/11))+4;
+  const zTickR=zr[0]+21+Math.max(...zTicks.map(z=>textWMax(String(z),TK.fsPort,false)))+4;
   for(const z of zTicks){
     svg.push('<line x1="'+(zr[0]+11)+'" y1="'+(zr[1]-z*ZS)+'" x2="'+(zr[0]+17)+'" y2="'+(zr[1]-z*ZS)+'" stroke="'+TK.chart3d.axis+'"/>');
     svg.push(textEl(zr[0]+21, zr[1]-z*ZS+3.5, TK.fsPort, 'start', TK.textMuted, String(z)));
@@ -12349,21 +13348,39 @@ function renderChart(b,y0,doc){
   // a `chart` whose table name is long enough still ran the caption off the
   // right edge under its own data floor. The caption is never shifted (it is
   // already the section's leftmost, topmost ink); only the canvas grows.
-  const w=Math.max(near[0]+70, farRight+ox+4, zTickR, typedBlockTitleW(t.label+' — bar3d'));
+  const w=Math.max(near[0]+70, farRight+ox+4, zTickR, typedBlockTitleW(title));
   const hgt=Math.max(near[1]+24, farDown+6)-y0;
   // Ink box — title top-left, floor / bars / tick labels / axis labels, no trailing slack
-  const exR=Math.max(farRight+ox, zTickR-4, ...F.map(p=>p[0]+ox), typedBlockTitleW(t.label+' — bar3d')-2);
+  const exR=Math.max(farRight+ox, zTickR-4, ...F.map(p=>p[0]+ox), typedBlockTitleW(title)-2);
   return {svg:svg.join('')+lsvg.join(''), y:y0+hgt, w:w,
           ext:{x0:0, y0:y0+14-0.85*TK.fsNode, x1:exR, y1:Math.max(near[1], farDown)}};
 }
 
 // ---- timing ----
 function renderTiming(w,y0){
-  const cycleW=26, laneH=30, laneGap=12, nameW=Math.ceil(Math.max(maxOf(w.signals.map(s=>tw(s.name))),60));  // whole pixels
+  const cycleW=26, laneH=30, laneGap=12, nameW=Math.ceil(Math.max(maxOf(w.signals.map(s=>fitW(oneLine(s.name),TK.fsCaption,false)+20)),60));  // whole pixels
   const titled=String(w.label)!=='';          // no title, no title line
-  const svg=[]; let y=y0+(titled?18:0);
-  if(titled) svg.push('<text x="0" y="'+(y-4)+'" font-size="'+TK.fsNode+'" font-weight="600">'+esc(w.label)+'</text>');
+  const top=titled?18+typedBlockTitleH(w.label):0;
+  const svg=[]; let y=y0+top;
+  if(titled) svg.push(typedBlockTitle(y0,w.label));
   const cycles=maxOf(w.signals.map(s=>s.lane.length));
+  // THE TIME GRID: a dotted hairline at every cycle boundary, first lane to
+  // last, drawn first so every wave and box sits over it. A GAP is a slot
+  // `gapSlot` wide centred on its boundary; nothing of any lane is drawn in it
+  // (the wave is cut, a box is two boxes), and two short strokes mark the cut.
+  const laneTop=y+8, laneBot=y+8+(w.signals.length-1)*(laneH+laneGap)+laneH-8;
+  { let gd='';
+    for(let k=0;k<=cycles;k++) gd+=(gd?' ':'')+'M'+(nameW+k*cycleW+0.5)+','+laneTop+' V'+laneBot;
+    svg.push('<path d="'+gd+'" fill="none" stroke="'+TK.timing.grid+'" stroke-width="'+TK.timing.swGrid+'" stroke-dasharray="'+TK.timing.dashGrid+'"/>'); }
+  const slots=w.gaps.map(g=>{ const c=(g&&typeof g==='object')?g.t:g, gx=nameW+c*cycleW, h=TK.timing.gapSlot/2; return {gx:gx, lo:gx-h, hi:gx+h}; })
+    .sort((a,b)=>a.gx-b.gx);
+  // the parts of [a,b] that lie outside every slot
+  const cutSpan=(a,b)=>{
+    const out=[]; let pos=a;
+    for(const t of slots){ if(t.hi<=pos) continue; if(t.lo>=b) break; if(t.lo>pos) out.push([pos,t.lo]); pos=Math.max(pos,t.hi); }
+    if(pos<b) out.push([pos,b]);
+    return out.filter(q=>q[1]-q[0]>=1);
+  };
   w.signals.forEach((s,si)=>{
     const top=y+8+si*(laneH+laneGap), bot=top+laneH-8;
     // §5 per signal: fill= data-box fill, stroke= the waveform colour.
@@ -12372,12 +13389,41 @@ function renderTiming(w,y0){
     // left gutter, on the canvas, so it takes the canvas ink; only the data
     // labels sit on `sbox` and derive from it.
     const sbox=s.fill||w.fill||TK.timing.dataFill, spath=s.stroke||w.stroke||TK.timing.wave;
-    svg.push('<text x="'+(nameW-10)+'" y="'+(top+(laneH-8)/2+4)+'" font-size="'+TK.fsCaption+'" text-anchor="end" font-family="monospace">'+esc(s.name)+'</text>');
+    svg.push('<text x="'+(nameW-10)+'" y="'+(top+(laneH-8)/2+4)+'" font-size="'+TK.fsCaption+'" text-anchor="end">'+esc(oneLine(s.name))+'</text>');
     // One sub-path per UNBROKEN RUN of 0/1/p/n cells (a run ends at
     // `x`, `=`, any other cell, or the lane end), so every corner is a join,
     // not two butt ends. Collinear points are merged: a run of `0` is one L.
     let d='', prev=null, dataIdx=0, run=null;
-    const endRun=()=>{ if(run){ d+=(d?' ':'')+'M'+run.map(q=>q[0]+','+q[1]).join(' L')+''; run=null; } };
+    // A run is cut where it crosses a gap slot: a level step inside a slot is
+    // dropped, a level held across one is two pieces that stop at its edges.
+    const endRun=()=>{
+      if(!run) return;
+      const pieces=[]; let cur=null;
+      const push=(q)=>{
+        if(!cur){ cur=[q]; return; }
+        const n=cur.length, l=cur[n-1];
+        if(l[0]===q[0]&&l[1]===q[1]) return;
+        if(n>=2){ const k=cur[n-2]; if((k[0]===l[0]&&l[0]===q[0])||(k[1]===l[1]&&l[1]===q[1])){ cur[n-1]=q; return; } }
+        cur.push(q);
+      };
+      const brk=()=>{ if(cur&&cur.length>1) pieces.push(cur); cur=null; };
+      const inSlot=x=>slots.some(t=>x>t.lo&&x<t.hi);
+      if(!inSlot(run[0][0])||slots.length===0) cur=[run[0]];
+      for(let m=1;m<run.length;m++){
+        const p=run[m-1], q=run[m];
+        if(p[0]===q[0]){ if(inSlot(q[0])) brk(); else { if(!cur) cur=[p]; push(q); } continue; }
+        let pos=p[0];
+        for(const t of slots){
+          if(t.hi<=pos) continue; if(t.lo>=q[0]) break;
+          if(t.lo>=pos){ if(t.lo>pos){ if(!cur) cur=[[pos,p[1]]]; push([t.lo,p[1]]); } brk(); }
+          pos=Math.max(pos,t.hi);
+        }
+        if(pos<q[0]){ if(!cur) cur=[[pos,p[1]]]; push(q); }
+      }
+      brk();
+      for(const c of pieces) d+=(d?' ':'')+'M'+c.map(q=>q[0]+','+q[1]).join(' L');
+      run=null;
+    };
     const pt=(x,y)=>{
       if(!run){ run=[[x,y]]; return; }
       const n=run.length, l=run[n-1];
@@ -12403,14 +13449,27 @@ function renderTiming(w,y0){
       } else {
         endRun();
         if(ch==='x'){
-        svg.push('<rect x="'+x+'" y="'+top+'" width="'+cycleW+'" height="'+(bot-top)+'" fill="url(#hatch)" stroke="'+TK.timing.unknown+'"/>');
+        // consecutive unknown cycles are ONE hatched box, not one per cycle
+        let j=i; while(j+1<s.lane.length && (s.lane[j+1]==='x'||s.lane[j+1]==='.')) j++;
+        for(const [a,b] of cutSpan(x,x+cycleW*(j-i+1)))
+          svg.push('<rect x="'+a+'" y="'+top+'" width="'+(b-a)+'" height="'+(bot-top)+'" fill="url(#hatch)" stroke="'+TK.timing.unknown+'"/>');
+        i=j;
       } else if(ch==='='){
         // merge consecutive identical data chars
         let j=i; while(j+1<s.lane.length && s.lane[j+1]==='.') j++;
         const span=j-i+1;
-        svg.push('<rect x="'+x+'" y="'+top+'" width="'+(cycleW*span)+'" height="'+(bot-top)+'" fill="'+sbox+'" stroke="'+(s.stroke||w.stroke||TK.timing.dataStroke)+'"/>');
-        const lbl = (s.labels&&s.labels[dataIdx++])||'';
-        if(lbl) svg.push('<text x="'+(x+cycleW*span/2)+'" y="'+((top+bot)/2+4)+'" font-size="'+TK.fsGuard+'" text-anchor="middle"'+inkAttr(sbox)+'>'+esc(lbl)+'</text>');
+        const parts=cutSpan(x,x+cycleW*span);
+        for(const [a,b] of parts)
+          svg.push('<rect x="'+a+'" y="'+top+'" width="'+(b-a)+'" height="'+(bot-top)+'" fill="'+sbox+'" stroke="'+(s.stroke||w.stroke||TK.timing.dataStroke)+'"/>');
+        const lbl = oneLine((s.labels&&s.labels[dataIdx++])||'');   // the box is one line high
+        if(lbl&&parts.length){
+          // the label steps down whole sizes until it fits the box it sits in (3 px a side);
+          // a box a gap cut in two carries it in the wider piece
+          const wide=parts.reduce((m,q)=>(q[1]-q[0]>m[1]-m[0]?q:m));
+          const room=wide[1]-wide[0]-6, fit=fitLadder([TK.fsGuard,9,8],z=>textW(lbl,z,false)<=room);
+          if(fit.over) noteOver('timing',s.name,lbl,textW(lbl,fit.fs,false),room);
+          svg.push('<text x="'+((wide[0]+wide[1])/2)+'" y="'+((top+bot)/2+(fit.fs===TK.fsGuard?4:fit.fs*TEXT_BASE))+'" font-size="'+fit.fs+'" text-anchor="middle"'+inkAttr(sbox)+'>'+esc(lbl)+'</text>');
+        }
         i=j;
       }
       }
@@ -12419,12 +13478,15 @@ function renderTiming(w,y0){
     endRun();
     if(d) svg.push('<path d="'+d+'" fill="none" stroke="'+spath+'" stroke-width="'+TK.timing.swWave+'"/>');
   });
-  for(const g of w.gaps){
-    const cycle=(g&&typeof g==='object')?g.t:g;
-    const x=nameW+cycle*cycleW;
-    const hTotal=w.signals.length*(laneH+laneGap);
-    svg.push('<path d="M'+x+','+(y+4)+' q4,'+(hTotal/4)+' 0,'+(hTotal/2)+' q-4,'+(hTotal/4)+' 0,'+(hTotal/2)+'" fill="none" stroke="'+TK.timing.gap+'" stroke-width="'+TK.timing.swGap+'"/>');
-  }
+  // the cut mark, per lane that reaches the gap: two short slanted strokes
+  // `gapTick` apart, centred on the lane's middle
+  { let md='';
+    for(const t of slots) w.signals.forEach((s,si)=>{
+      if(nameW+s.lane.length*cycleW<t.gx) return;
+      const top=y+8+si*(laneH+laneGap), mid=(top+top+laneH-8)/2, hh=TK.timing.gapTickH/2, o=TK.timing.gapTick/2;
+      for(const sx of [-o,o]) md+=(md?' ':'')+'M'+(t.gx+sx-1.5)+','+(mid+hh)+' L'+(t.gx+sx+1.5)+','+(mid-hh);
+    });
+    if(md) svg.push('<path d="'+md+'" fill="none" stroke="'+TK.timing.gap+'" stroke-width="'+TK.timing.swGap+'"/>'); }
   const H=y+8+w.signals.length*(laneH+laneGap);
   // THE SECTION IS AS WIDE AS ITS WIDEST INK, AND THE TITLE IS INK (`TYPED-BLOCK-TITLE-CANVAS`,
   // 0.5). `nameW+cycles*cycleW+2` is the DATA extent alone (the
@@ -12432,9 +13494,9 @@ function renderTiming(w,y0){
   // against it, unchanged, for the same reason a table's region box stays
   // measured against the grid and not the caption.
   return {svg:svg.join(''), y:H, w:Math.max(nameW+cycles*cycleW+2, typedBlockTitleW(w.label)),
-          box:{x0:nameW, x1:nameW+cycles*cycleW, yA:y0+(titled?18:0), yB:H},
-          ext:{x0:0, y0:titled?y0+14-0.85*TK.fsNode:(w.gaps.length?y+4:y+8), x1:Math.max(nameW+cycles*cycleW,typedBlockTitleW(w.label)-2),
-               y1:Math.max(y+8+(w.signals.length-1)*(laneH+laneGap)+laneH-8, w.gaps.length?y+4+w.signals.length*(laneH+laneGap):-Infinity)}};
+          box:{x0:nameW, x1:nameW+cycles*cycleW, yA:y0+top, yB:H},
+          ext:{x0:0, y0:titled?y0+14-0.85*TK.fsNode:y+8, x1:Math.max(nameW+cycles*cycleW,typedBlockTitleW(w.label)-2),
+               y1:laneBot}};
 }
 
 // ============================================================

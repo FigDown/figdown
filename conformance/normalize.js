@@ -100,7 +100,7 @@
 //   plane : id, label, z                     (no source line: the engine
 //                                             does not record one)
 //   node  : id, label, role, shape, group, plane, fill, stroke, style,
-//           class, line
+//           class, note, description, line
 //           (`role` is 0.1, FLOWCHART-ROLE-KEYWORDS: "process" | "decision" |
 //            "terminator", written by the three `flowchart` role keywords
 //            and OMITTED for a bare `node` — a bare node is role-UNSTATED,
@@ -358,7 +358,8 @@ function normalize(doc) {
     ['id', n.id], ['label', n.label], ['role', n.role], ['shape', n.shape],
     ['group', n.group], ['plane', n.plane], ['fill', n.fill],
     ['stroke', n.stroke], ['style', n.style],
-    ['class', cls(n.cls)], ['note', n.note], ['line', n.line]]));
+    ['class', cls(n.cls)], ['note', n.note], ['description', n.desc],
+    ['line', n.line]]));
   model.groups = (doc.groups || []).map(g => o([
     ['id', g.id], ['label', g.label], ['gap', g.gap], ['plane', g.plane],
     ['fill', g.fill], ['stroke', g.stroke],

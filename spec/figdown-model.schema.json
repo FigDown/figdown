@@ -162,6 +162,7 @@
         "style": { "$ref": "#/$defs/style" },
         "class": { "$ref": "#/$defs/classRefs" },
         "note": { "$ref": "#/$defs/note" },
+        "description": { "type": "string", "$comment": "Never-drawn authored prose for the machine; node directives from figdown 0.6." },
         "line": { "$ref": "#/$defs/line" }
       }
     },
